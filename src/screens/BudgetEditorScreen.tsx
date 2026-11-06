@@ -33,8 +33,10 @@ import {
   type DraftCategory,
 } from './CategorySheet';
 import { TemplateSheet } from './TemplateSheet';
+import { tr } from '../i18n';
 
-const bucketLabel: Record<CategoryBucket, string> = { needs: 'Needs', wants: 'Wants', savings: 'Savings' };
+const bucketLabel = (bucket: CategoryBucket) =>
+  bucket === 'needs' ? tr('Needs') : bucket === 'wants' ? tr('Wants') : tr('Savings');
 
 const snapshot = (income: number, cats: DraftCategory[]) => JSON.stringify({ income, cats: cats.map(fromDraft) });
 
@@ -104,7 +106,7 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
   return (
     <Screen>
       <Header
-        title={isTrip ? 'Trip budget' : 'Budget'}
+        title={isTrip ? tr('Trip budget') : tr('Budget')}
         onBack={back}
         right={
           isTrip ? undefined : (
@@ -117,7 +119,7 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: space.xl }}>
           <View style={styles.incomeRow}>
-            <Text style={[t.body, { color: p.text, flex: 1 }]}>{isTrip ? 'Trip total' : 'Monthly income'}</Text>
+            <Text style={[t.body, { color: p.text, flex: 1 }]}>{isTrip ? tr('Trip total') : tr('Monthly income')}</Text>
             <TextInput
               value={income}
               onChangeText={(v) => setIncome(cleanAmountInput(v))}
@@ -129,7 +131,7 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
 
           <View style={styles.summary}>
             <Text style={[t.caption, { color: p.textSecondary }]}>
-              {diff === 0 ? 'Fully assigned' : diff > 0 ? 'Left to assign' : 'Over-assigned by'}
+              {diff === 0 ? tr('Fully assigned') : diff > 0 ? tr('Left to assign') : tr('Over-assigned by')}
             </Text>
             <Text
               style={[
@@ -140,7 +142,7 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
               {currency(Math.abs(diff), currencyCode)}
             </Text>
             <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>
-              {currency(assigned, currencyCode)} of {currency(incomeValue, currencyCode)} assigned
+              {tr('{spent} of {planned} assigned', { spent: currency(assigned, currencyCode), planned: currency(incomeValue, currencyCode) })}
             </Text>
           </View>
 
@@ -157,11 +159,11 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
                     isTrip ? undefined : <Text style={[t.caption, { color: p.textSecondary }]}>
                       {currency(total, currencyCode)} ·{' '}
                       <Text style={{ color: offTarget ? p.warning : p.textSecondary }}>{share}%</Text>
-                      <Text style={{ color: p.textTertiary }}> of {target}%</Text>
+                      <Text style={{ color: p.textTertiary }}> {tr('of {percent}%', { percent: target })}</Text>
                     </Text>
                   }
                 >
-                  {isTrip ? 'Categories' : bucketLabel[bucket]}
+                  {isTrip ? tr('Categories') : bucketLabel(bucket)}
                 </SectionLabel>
                 {inBucket.map((c) => (
                   <View key={c.id}>
@@ -171,7 +173,7 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
                           {c.name}
                         </Text>
                         <Text style={[t.caption, { color: p.textTertiary, marginTop: 2 }]} numberOfLines={1}>
-                          {c.subs.length ? c.subs.map((s) => s.name).join(', ') : 'No subcategories'}
+                          {c.subs.length ? c.subs.map((s) => s.name).join(', ') : tr('No subcategories')}
                         </Text>
                       </Pressable>
                       <TextInput
@@ -187,7 +189,7 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
                         selectTextOnFocus
                         style={[t.amount, styles.input, { color: p.text, backgroundColor: p.fill }]}
                       />
-                      <Pressable onPress={() => setEditing(c)} hitSlop={8} accessibilityLabel={`Edit ${c.name}`}>
+                      <Pressable onPress={() => setEditing(c)} hitSlop={8} accessibilityLabel={tr('Edit {name}', { name: c.name })}>
                         <Feather name="chevron-right" size={18} color={p.textTertiary} />
                       </Pressable>
                     </View>
@@ -196,7 +198,7 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
                 ))}
                 <Pressable onPress={() => newCategory(bucket)} style={styles.addRow}>
                   <Feather name="plus" size={18} color={p.accent} />
-                  <Text style={[t.body, { color: p.accent }]}>Add category</Text>
+                  <Text style={[t.body, { color: p.accent }]}>{tr('Add category')}</Text>
                 </Pressable>
               </View>
             );
@@ -204,7 +206,7 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
         </ScrollView>
 
         <View style={[styles.footer, { borderTopColor: p.hairline, paddingBottom: Math.max(insets.bottom, space.lg) }]}>
-          <Button label={dirty ? 'Save' : 'No changes'} onPress={save} disabled={!dirty || incomeValue <= 0} />
+          <Button label={dirty ? tr('Save') : tr('No changes')} onPress={save} disabled={!dirty || incomeValue <= 0} />
         </View>
       </KeyboardAvoidingView>
 
@@ -230,14 +232,14 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
 
       <Sheet visible={discardOpen} onClose={() => setDiscardOpen(false)}>
         <View style={styles.discard}>
-          <Text style={[t.title, { color: p.text }]}>Discard changes?</Text>
+          <Text style={[t.title, { color: p.text }]}>{tr('Discard changes?')}</Text>
           <Text style={[t.caption, { color: p.textSecondary, marginTop: space.xs, marginBottom: space.xl }]}>
-            Your budget edits haven't been saved.
+            {tr("Your budget edits haven't been saved.")}
           </Text>
           <View style={{ gap: space.sm }}>
-            <Button label="Keep editing" onPress={() => setDiscardOpen(false)} />
+            <Button label={tr('Keep editing')} onPress={() => setDiscardOpen(false)} />
             <Button
-              label="Discard"
+              label={tr('Discard')}
               variant="secondary"
               onPress={() => {
                 setDiscardOpen(false);

@@ -1,6 +1,6 @@
 import { getDaysInMonth, parseMonthId } from '../../budgetModel';
 import type { TripDates } from './books';
-import { deviceLocale } from './locale';
+import { appLocale } from './locale';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -44,7 +44,7 @@ export function daysLeftInPeriod(p: Period, today = new Date()): number | null {
   return daysBetween(t, p.end) + 1;
 }
 
-export function formatTripRange(trip: TripDates, locale = deviceLocale) {
+export function formatTripRange(trip: TripDates, locale = appLocale()) {
   const start = fromDateKey(trip.start);
   const end = fromDateKey(trip.end);
   const sameYear = start.getFullYear() === end.getFullYear();

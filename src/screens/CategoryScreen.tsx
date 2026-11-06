@@ -5,6 +5,7 @@ import { currency, sortTransactions, type Transaction } from '../../budgetModel'
 import { usePalette, type as t, space, toneColor } from '../ui/theme';
 import { Screen, Header, SectionLabel, ProgressBar, Divider } from '../ui/primitives';
 import { TransactionRow } from '../ui/TransactionRow';
+import { tr } from '../i18n';
 
 export function CategoryScreen({
   monthId,
@@ -27,7 +28,7 @@ export function CategoryScreen({
   if (!month || !category) {
     return (
       <Screen>
-        <Header title="Category" onBack={onBack} />
+        <Header title={tr('Category')} onBack={onBack} />
       </Screen>
     );
   }
@@ -55,13 +56,13 @@ export function CategoryScreen({
         onBack={onBack}
         right={
           <Pressable onPress={onEditBudget} hitSlop={10}>
-            <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>Edit</Text>
+            <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Edit')}</Text>
           </Pressable>
         }
       />
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
         <View style={styles.hero}>
-          <Text style={[t.caption, { color: p.textSecondary }]}>{left >= 0 ? 'Left to spend' : 'Over budget'}</Text>
+          <Text style={[t.caption, { color: p.textSecondary }]}>{left >= 0 ? tr('Left to spend') : tr('Over budget')}</Text>
           <Text style={[t.display, { color: left >= 0 ? p.text : p.negative, marginVertical: space.xs }]}>
             {currency(Math.abs(left), currencyCode)}
           </Text>
@@ -69,13 +70,13 @@ export function CategoryScreen({
             <ProgressBar ratio={ratio} color={toneColor(p, ratio)} height={6} />
           </View>
           <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>
-            {currency(spent, currencyCode)} of {currency(category.planned, currencyCode)}
+            {tr('{spent} of {planned}', { spent: currency(spent, currencyCode), planned: currency(category.planned, currencyCode) })}
           </Text>
         </View>
 
         {bySub.length > 0 && (
           <>
-            <SectionLabel>Subcategories</SectionLabel>
+            <SectionLabel>{tr('Subcategories')}</SectionLabel>
             {bySub.map((s) => (
               <View key={s.name} style={styles.subRow}>
                 <View style={styles.subLine}>
@@ -95,7 +96,7 @@ export function CategoryScreen({
             {unsorted > 0 && (
               <View style={styles.subRow}>
                 <View style={styles.subLine}>
-                  <Text style={[t.body, { color: p.textSecondary, flex: 1 }]}>No subcategory</Text>
+                  <Text style={[t.body, { color: p.textSecondary, flex: 1 }]}>{tr('No subcategory')}</Text>
                   <Text style={[t.amount, { color: p.textSecondary }]}>{currency(unsorted, currencyCode)}</Text>
                 </View>
               </View>
@@ -103,10 +104,10 @@ export function CategoryScreen({
           </>
         )}
 
-        <SectionLabel>Transactions</SectionLabel>
+        <SectionLabel>{tr('Transactions')}</SectionLabel>
         {transactions.length === 0 ? (
           <Text style={[t.body, { color: p.textSecondary, paddingHorizontal: space.xl }]}>
-            Nothing spent here yet.
+            {tr('Nothing spent here yet.')}
           </Text>
         ) : (
           transactions.map((tx, i) => (

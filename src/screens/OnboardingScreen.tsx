@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBudgetStore } from '../store/useBudgetStore';
@@ -10,6 +10,12 @@ import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, Button } from '../ui/primitives';
 import { BudgetWizard, guessCurrency } from './BudgetWizard';
+import { cloudSupported } from '../logic/cloud';
+import { findCloudData, startFromCloud } from '../logic/sync';
+import { tr } from '../i18n';
+import { parseCsv, type CsvTable } from '../logic/csvImport';
+import { CsvImportSheet } from './CsvImportSheet';
+import { useToast } from '../ui/Toast';
 
 export function OnboardingScreen() {
   const p = usePalette();
@@ -18,6 +24,18 @@ export function OnboardingScreen() {
   const restoreBackup = useBudgetStore((s) => s.restoreBackup);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [checkingCloud, setCheckingCloud] = useState(false);
+  const [csvTable, setCsvTable] = useState<CsvTable | null>(null);
+
+  const importCsv = async () => {
+    setError(null);
+    try {
+      const text = await pickTextFile();
+      if (text !== null) setCsvTable(parseCsv(text));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : tr('Something went wrong.'));
+    }
+  };
 
   const restore = async () => {
     setError(null);
@@ -27,7 +45,25 @@ export function OnboardingScreen() {
       restoreBackup(parseBackup(text));
       triggerHaptic('success');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'That file could not be restored.');
+      setError(e instanceof Error ? e.message : tr('That file could not be restored.'));
+    }
+  };
+
+  const restoreFromCloud = async () => {
+    setError(null);
+    setCheckingCloud(true);
+    try {
+      const incoming = await findCloudData();
+      if (!incoming) {
+        setError(tr('No Budget Buddy data in iCloud yet. Turn on Sync with iCloud in Menu on your other device first.'));
+        return;
+      }
+      startFromCloud(incoming);
+      triggerHaptic('success');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : tr('Something went wrong.'));
+    } finally {
+      setCheckingCloud(false);
     }
   };
 
@@ -37,7 +73,7 @@ export function OnboardingScreen() {
         <BudgetWizard
           monthId={getMonthId(new Date())}
           defaultCurrency={guessCurrency()}
-          defaultName="Personal"
+          defaultName={tr('Personal')}
           onCancel={() => setCreating(false)}
           onCreate={(result) => {
             startWith(result, []);
@@ -50,26 +86,41 @@ export function OnboardingScreen() {
 
   return (
     <Screen style={{ paddingBottom: Math.max(insets.bottom, space.lg) }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
       <View style={styles.hero}>
         <View style={[styles.logo, { backgroundColor: p.accent }]}>
           <Feather name="pie-chart" size={36} color={p.onAccent} />
         </View>
         <Text style={[t.title, { color: p.text, fontSize: 32, textAlign: 'center' }]}>Budget Buddy</Text>
         <Text style={[t.body, { color: p.textSecondary, textAlign: 'center', marginTop: space.md }]}>
-          Give every euro, dollar or yen a job. Plan your month, track spending in a few taps, and save for what
-          matters.
+          {tr('Give every euro, dollar or yen a job. Plan your month, track spending in a few taps, and save for what matters.')}
         </Text>
         <View style={styles.points}>
-          <Point icon="sliders" text="Start from the 50/30/20 rule or your own categories" />
-          <Point icon="map" text="Separate budgets for trips and events" />
-          <Point icon="lock" text="Your data stays on your phone" />
+          <Point icon="sliders" text={tr('Start from the 50/30/20 rule or your own categories')} />
+          <Point icon="map" text={tr('Separate budgets for trips and events')} />
+          <Point icon="lock" text={tr('No account, no ads, no servers')} />
         </View>
       </View>
       <View style={styles.actions}>
         {error && <Text style={[t.caption, { color: p.negative, textAlign: 'center' }]}>{error}</Text>}
-        <Button label="Create my first budget" onPress={() => setCreating(true)} />
-        <Button label="Restore from a backup" variant="secondary" onPress={restore} />
+        <Button label={tr('Create my first budget')} onPress={() => setCreating(true)} />
+        <Button label={tr('Import CSV')} variant="secondary" onPress={importCsv} />
+        {cloudSupported && (
+          <Button
+            label={checkingCloud ? tr('Looking in iCloud…') : tr('Continue from iCloud')}
+            variant="secondary"
+            onPress={restoreFromCloud}
+            disabled={checkingCloud}
+          />
+        )}
+        <Button label={tr('Restore from a backup')} variant="secondary" onPress={restore} />
       </View>
+      </ScrollView>
+      {csvTable && <CsvImportSheet table={csvTable} createBudget onClose={() => setCsvTable(null)} onImported={(count, planOnly) => {
+        setCsvTable(null);
+        useToast.getState().show(planOnly ? tr('Budget created.') : tr('{n} transactions added.', { n: count }), 'success');
+        triggerHaptic('success');
+      }} />}
     </Screen>
   );
 }

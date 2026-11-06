@@ -3,7 +3,8 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { currency, type Transaction } from '../../budgetModel';
 import { usePalette, type as t, space } from './theme';
-import { deviceLocale } from '../logic/locale';
+import { appLocale } from '../logic/locale';
+import { tr } from '../i18n';
 
 export function TransactionRow({
   transaction,
@@ -21,8 +22,8 @@ export function TransactionRow({
   const p = usePalette();
   const income = transaction.kind === 'income';
   const note = transaction.note?.trim();
-  const title = note || (income ? 'Income' : transaction.subcategory || categoryName);
-  const date = new Date(transaction.happenedAt).toLocaleDateString(deviceLocale, { month: 'short', day: 'numeric' });
+  const title = note || (income ? tr('Income') : transaction.subcategory || categoryName);
+  const date = new Date(transaction.happenedAt).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' });
   const context = income
     ? null
     : note
@@ -55,7 +56,7 @@ export function TransactionRow({
           <View style={styles.subtitle}>
             {transaction.recurring && <Feather name="repeat" size={12} color={p.textSecondary} />}
             <Text style={[t.caption, { color: p.textSecondary, flexShrink: 1 }]} numberOfLines={1}>
-              {subtitle || 'Monthly'}
+              {subtitle || tr('Monthly')}
             </Text>
           </View>
         )}

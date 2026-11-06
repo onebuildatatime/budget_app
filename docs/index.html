@@ -1,98 +1,47 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Budget Buddy – Local-first Budget Tracking</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Budget Buddy</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      line-height: 1.6;
-      color: #333;
-      background: linear-gradient(135deg, #f6f1ea 0%, #fef3c7 100%);
-      min-height: 100vh;
-    }
-    .container {
-      max-width: 600px;
-      margin: 0 auto;
-      padding: 3rem 2rem;
-      text-align: center;
-    }
-    h1 { font-size: 2.5rem; margin-bottom: 0.5rem; color: #1a1a1a; }
-    p { font-size: 1.1rem; color: #666; margin-bottom: 2rem; }
-    .links {
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-      margin: 2rem 0;
-    }
-    a {
-      display: block;
-      padding: 1rem 1.5rem;
-      background: #fff;
-      color: #0284c7;
-      text-decoration: none;
-      border-radius: 8px;
-      font-weight: 500;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-      transition: all 0.2s;
-    }
-    a:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
-    }
-    .icon { font-size: 1.5rem; margin-right: 0.5rem; }
-    .features {
-      background: #fff;
-      padding: 2rem;
-      border-radius: 8px;
-      margin-top: 2rem;
-      text-align: left;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-    }
-    .features h2 { font-size: 1.3rem; margin-bottom: 1rem; }
-    .features ul { list-style: none; padding: 0; }
-    .features li { padding: 0.5rem 0; }
-    .features li:before { content: "✓ "; color: #10b981; font-weight: bold; margin-right: 0.5rem; }
-  </style>
+  :root { --bg: #FAF7F2; --text: #1C1C1F; --muted: #5F5F66; --accent: #C2643A; --rule: #E6E0D8; --card: #FFFFFF; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121214; --text: #F2F2F4; --muted: #A1A1A8; --accent: #E08A5F; --rule: #2C2C30; --card: #1C1C1F; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 40px 20px 64px; }
+  nav { display: flex; gap: 20px; font-size: 15px; margin-bottom: 32px; flex-wrap: wrap; }
+  nav a { color: var(--muted); text-decoration: none; }
+  nav a[aria-current] { color: var(--text); font-weight: 600; }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+  h2 { font-size: 22px; margin: 36px 0 8px; padding-top: 20px; border-top: 1px solid var(--rule); }
+  h3 { font-size: 18px; margin: 24px 0 4px; }
+  p, li { color: var(--text); }
+  ul, ol { padding-left: 22px; }
+  li { margin: 4px 0; }
+  a { color: var(--accent); }
+  code { font-size: 15px; background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 1px 6px; }
+  em { color: var(--muted); }
+  footer { margin-top: 48px; font-size: 14px; color: var(--muted); }
+</style>
 </head>
 <body>
-  <div class="container">
-    <h1>💰 Budget Buddy</h1>
-    <p>Local-first budget tracking. No account required. Your data stays on your device.</p>
-
-    <div class="links">
-      <a href="privacy.html"><span class="icon">🔒</span> Privacy Policy</a>
-      <a href="support.html"><span class="icon">❓</span> Support & FAQ</a>
-      <a href="https://github.com/yourusername/budget-app" target="_blank"><span class="icon">📱</span> GitHub Repository</a>
-    </div>
-
-    <div class="features">
-      <h2>Everything You Need</h2>
-      <ul>
-        <li>Set monthly budget limits</li>
-        <li>Organize spending into categories (Needs, Wants, Savings)</li>
-        <li>Track daily transactions</li>
-        <li>View spending summaries and trends</li>
-        <li>12 beautiful themes</li>
-        <li>50+ currencies worldwide</li>
-        <li>28 languages supported</li>
-        <li>Import/Export as CSV, Excel, PDF</li>
-      </ul>
-
-      <h2 style="margin-top: 1.5rem;">Free &amp; Private</h2>
-      <ul>
-        <li>No account required</li>
-        <li>No advertisements or subscriptions</li>
-        <li>Your budget stays on your device</li>
-      </ul>
-    </div>
-
-    <p style="margin-top: 2rem; font-size: 0.9rem; color: #999;">
-      Download Budget Buddy from the App Store<br>
-      Version 1.0.0 • Local-first • Privacy-focused
-    </p>
-  </div>
+  <main>
+    <nav><a href="index.html" aria-current="page">Budget Buddy</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a></nav>
+<h1>Budget Buddy</h1>
+<p>A calm budget planner for iPhone. Plan your month with the 50/30/20 rule, give trips and events their own budget in any currency, and log spending in a few taps.</p>
+<ul>
+  <li>Monthly and trip budgets side by side, each in its own currency</li>
+  <li>Categories, subcategories and savings goals that fill up as you go</li>
+  <li>Repeating bills, budget alerts, trends and a daily reminder</li>
+  <li>Optional iCloud sync between your own iPhone and iPad</li>
+  <li>English, Deutsch, Español, Français, Português and हिन्दी</li>
+  <li>No account, no ads, no tracking. Face ID lock, backups and CSV export</li>
+</ul>
+<p><a href="support.html">Support and FAQ</a> · <a href="privacy.html">Privacy policy</a></p>
+    <footer>Generated from the Budget Buddy repository. No cookies, no analytics.</footer>
+  </main>
 </body>
 </html>

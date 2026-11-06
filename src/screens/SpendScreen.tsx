@@ -8,7 +8,8 @@ import { Screen, LargeTitle, Segmented, Divider, Chip } from '../ui/primitives';
 import { MonthSwitcher } from '../ui/MonthSwitcher';
 import { TransactionRow } from '../ui/TransactionRow';
 import { BudgetPill } from '../ui/BudgetPill';
-import { deviceLocale } from '../logic/locale';
+import { appLocale } from '../logic/locale';
+import { tr } from '../i18n';
 
 type Sort = 'recent' | 'highest';
 
@@ -55,7 +56,7 @@ export function SpendScreen({
 
   return (
     <Screen>
-      <LargeTitle right={<BudgetPill onPress={onOpenSwitcher} />}>Spending</LargeTitle>
+      <LargeTitle right={<BudgetPill onPress={onOpenSwitcher} />}>{tr('Spending')}</LargeTitle>
       <View style={styles.controls}>
         <View style={styles.row}>
           {trip ? (
@@ -63,28 +64,28 @@ export function SpendScreen({
           ) : (
             <MonthSwitcher monthId={monthId} onChange={changeMonth} onOpenList={onOpenBudgets} />
           )}
-          <Text style={[t.caption, { color: p.textSecondary }]}>{currency(total, currencyCode)} spent</Text>
+          <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{amount} spent', { amount: currency(total, currencyCode) })}</Text>
         </View>
         <Segmented
           value={sort}
           onChange={setSort}
           options={[
-            { value: 'recent', label: 'Recent' },
-            { value: 'highest', label: 'Highest' },
+            { value: 'recent', label: tr('Recent') },
+            { value: 'highest', label: tr('Highest') },
           ]}
         />
       </View>
       {month && month.transactions.length > 0 && (
         <View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-            <Chip label="All" selected={filter === null} onPress={() => setFilter(null)} />
+            <Chip label={tr('All')} selected={filter === null} onPress={() => setFilter(null)} />
             {month.categories
               .filter((c) => month.transactions.some((x) => x.categoryId === c.id))
               .map((c) => (
                 <Chip key={c.id} label={c.name} selected={filter === c.id} onPress={() => setFilter(c.id)} />
               ))}
             {month.transactions.some((x) => x.kind === 'income') && (
-              <Chip label="Income" selected={filter === 'income'} onPress={() => setFilter('income')} />
+              <Chip label={tr('Income')} selected={filter === 'income'} onPress={() => setFilter('income')} />
             )}
           </ScrollView>
         </View>
@@ -104,7 +105,7 @@ export function SpendScreen({
         renderItem={({ item }) => (
           <TransactionRow
             transaction={item}
-            categoryName={categoryNames.get(item.categoryId) ?? 'Uncategorised'}
+            categoryName={categoryNames.get(item.categoryId) ?? tr('Uncategorised')}
             currencyCode={currencyCode}
             showDate={sort === 'highest'}
             onPress={() => onEditTransaction(item)}
@@ -112,9 +113,9 @@ export function SpendScreen({
         )}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={[t.bodyStrong, { color: p.text }]}>No transactions</Text>
+            <Text style={[t.bodyStrong, { color: p.text }]}>{tr('No transactions')}</Text>
             <Text style={[t.caption, { color: p.textSecondary, marginTop: space.xs, textAlign: 'center' }]}>
-              {month ? 'Tap + to add one. Tap a transaction to edit or delete it.' : "This month isn't set up yet."}
+              {month ? tr('Tap + to add one. Tap a transaction to edit or delete it.') : tr("This month isn't set up yet.")}
             </Text>
           </View>
         }
@@ -126,7 +127,7 @@ export function SpendScreen({
 function groupByDay(transactions: Transaction[]) {
   const groups = new Map<string, Transaction[]>();
   for (const tx of transactions) {
-    const label = new Date(tx.happenedAt).toLocaleDateString(deviceLocale, {
+    const label = new Date(tx.happenedAt).toLocaleDateString(appLocale(), {
       weekday: 'short',
       month: 'short',
       day: 'numeric',

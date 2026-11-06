@@ -19,7 +19,7 @@ Tap the budget name (for example **Personal ⌄**) at the top of Home or Spend, 
 
 ### How do I go to another month?
 
-Use the arrows next to the month on Home. Tap the month name to see every month. A new month is set up automatically when it starts, copying your categories and any items marked **Repeats every month**.
+Use the arrows next to the month on Home. Tap the month name to see every month. When the immediately preceding month has a plan, the current month is set up automatically using its categories and items marked **Repeats every month**. Older gaps are not filled automatically.
 
 ### How do I edit or delete a transaction?
 
@@ -29,11 +29,23 @@ Tap it in any list. The sheet that opens lets you change anything or delete it.
 
 Tap **Edit** next to Categories on Home, or go to **Menu → Edit**. Tap a category to rename it, change its amount, add subcategories or link it to a savings goal.
 
+### Can I use Budget Buddy in my language?
+
+Yes: English, Deutsch, Español, Français, Português and हिन्दी. Budget Buddy follows your phone's language. To pick another, go to **Menu → Language**, or **Settings → Budget Buddy → Language** on your iPhone. Dates and numbers follow your phone's region.
+
 ## Your data
 
 ### Where is my data stored?
 
-Only on your phone. Budget Buddy has no servers and never uploads your data.
+On your phone, and in your own iCloud account if you turn on iCloud sync. Budget Buddy has no servers and we never see your data.
+
+### How do I use Budget Buddy on my iPhone and iPad?
+
+On the device that has your data, turn on **Menu → Sync with iCloud**. Then install Budget Buddy on the other device, signed in to the same Apple Account, and tap **Continue from iCloud** on the first screen. From then on, changes made on one device appear on the other when you open the app.
+
+If both devices were changed before they could sync, Budget Buddy asks which data to keep.
+
+iCloud sync needs iCloud Drive turned on: **Settings → [your name] → iCloud → iCloud Drive**.
 
 ### How do I keep a backup?
 
@@ -41,7 +53,7 @@ Automatic backups are on by default: one file a day in **Files → On My iPhone 
 
 ### How do I move to a new phone?
 
-Save a backup to iCloud Drive (or email it to yourself). Install Budget Buddy on the new phone, tap **Restore from a backup** and pick the file.
+With iCloud sync on, install Budget Buddy on the new phone and tap **Continue from iCloud**. Without it, save a backup to iCloud Drive (or email it to yourself), then tap **Restore from a backup** on the new phone and pick the file.
 
 ### Can I use my data in a spreadsheet?
 
@@ -50,6 +62,7 @@ Yes. **Menu → Export transactions** creates a CSV file that opens in Excel, Nu
 ## Troubleshooting
 
 - **Reminders don't arrive:** check that notifications are allowed for Budget Buddy in your phone's Settings, then turn the reminder off and on again in **Menu**.
+- **iCloud sync won't turn on:** check that you're signed in to iCloud and iCloud Drive is on, and that your phone is online.
 - **Face ID lock can't be turned on:** set up Face ID, Touch ID or a passcode on your phone first.
 - **Something else:** close and reopen the app, check iOS is up to date, then email us.
 

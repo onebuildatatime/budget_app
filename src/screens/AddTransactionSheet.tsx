@@ -11,7 +11,8 @@ import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Sheet } from '../ui/Sheet';
 import { Segmented, Chip, Button } from '../ui/primitives';
-import { decimalSeparator, deviceLocale } from '../logic/locale';
+import { appLocale, decimalSeparator } from '../logic/locale';
+import { tr } from '../i18n';
 
 type Kind = 'expense' | 'income';
 
@@ -90,8 +91,8 @@ export function AddTransactionSheet({
   const atStart = sameDay(date, period.start);
   const atEnd = sameDay(date, period.end);
   const dateLabel = sameDay(date, new Date())
-    ? 'Today'
-    : date.toLocaleDateString(deviceLocale, { weekday: 'short', month: 'short', day: 'numeric' });
+    ? tr('Today')
+    : date.toLocaleDateString(appLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
 
   const value = parseFloat(amount);
   const categoryValid = kind === 'income' || month?.categories.some((c) => c.id === categoryId);
@@ -167,10 +168,12 @@ export function AddTransactionSheet({
 
   const saveLabel =
     kind === 'expense' && !categoryValid && value > 0
-      ? 'Pick a category'
+      ? tr('Pick a category')
       : editing
-        ? 'Save changes'
-        : `Add ${kind}`;
+        ? tr('Save changes')
+        : kind === 'income'
+          ? tr('Add income')
+          : tr('Add expense');
 
   return (
     <Sheet visible={visible} onClose={onClose}>
@@ -181,12 +184,12 @@ export function AddTransactionSheet({
               value={kind}
               onChange={setKind}
               options={[
-                { value: 'expense', label: 'Expense' },
-                { value: 'income', label: 'Income' },
+                { value: 'expense', label: tr('Expense') },
+                { value: 'income', label: tr('Income') },
               ]}
             />
           </View>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close">
+          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={tr('Close')}>
             <Feather name="x" size={22} color={p.textSecondary} />
           </Pressable>
         </View>
@@ -200,8 +203,8 @@ export function AddTransactionSheet({
             {(() => {
               const { symbol, before } = currencyLayout(currencyCode);
               const [whole, fraction] = (amount || '0').split('.');
-              const grouped = Number(whole).toLocaleString(deviceLocale);
-              const shown = fraction === undefined ? grouped : `${grouped}${decimalSeparator}${fraction}`;
+              const grouped = Number(whole).toLocaleString(appLocale());
+              const shown = fraction === undefined ? grouped : `${grouped}${decimalSeparator()}${fraction}`;
               return before ? `${symbol}${shown}` : `${shown} ${symbol}`;
             })()}
           </Text>
@@ -215,7 +218,7 @@ export function AddTransactionSheet({
               onPress={() => setDate((d) => addDays(d, -1))}
               disabled={atStart}
               hitSlop={10}
-              accessibilityLabel="Previous day"
+              accessibilityLabel={tr('Previous day')}
             >
               <Feather name="chevron-left" size={18} color={atStart ? p.hairline : p.textSecondary} />
             </Pressable>
@@ -226,7 +229,7 @@ export function AddTransactionSheet({
               onPress={() => setDate((d) => addDays(d, 1))}
               disabled={atEnd}
               hitSlop={10}
-              accessibilityLabel="Next day"
+              accessibilityLabel={tr('Next day')}
             >
               <Feather name="chevron-right" size={18} color={atEnd ? p.hairline : p.textSecondary} />
             </Pressable>
@@ -281,7 +284,7 @@ export function AddTransactionSheet({
         <TextInput
           value={note}
           onChangeText={setNote}
-          placeholder="Add a note"
+          placeholder={tr('Add a note')}
           placeholderTextColor={p.textTertiary}
           returnKeyType="done"
           style={[t.body, styles.note, { color: p.text, backgroundColor: p.fill }]}
@@ -290,12 +293,12 @@ export function AddTransactionSheet({
         {!trip && (
           <View style={styles.repeatRow}>
             <Feather name="repeat" size={16} color={p.textSecondary} />
-            <Text style={[t.body, { color: p.text, flex: 1 }]}>Repeats every month</Text>
+            <Text style={[t.body, { color: p.text, flex: 1 }]}>{tr('Repeats every month')}</Text>
             <Switch
               value={recurring}
               onValueChange={setRecurring}
               trackColor={{ true: p.accent, false: p.hairline }}
-              accessibilityLabel="Repeats every month"
+              accessibilityLabel={tr('Repeats every month')}
             />
           </View>
         )}
@@ -307,13 +310,13 @@ export function AddTransactionSheet({
               onPress={() => press(key)}
               onLongPress={key === 'del' ? () => setAmount('') : undefined}
               style={({ pressed }) => [styles.key, pressed && { backgroundColor: p.fill }]}
-              accessibilityLabel={key === 'del' ? 'Delete' : key}
+              accessibilityLabel={key === 'del' ? tr('Delete') : key}
             >
               {key === 'del' ? (
                 <Feather name="delete" size={22} color={p.text} />
               ) : (
                 <Text style={[t.title, { color: p.text, fontWeight: '400' }]}>
-                  {key === '.' ? decimalSeparator : key}
+                  {key === '.' ? decimalSeparator() : key}
                 </Text>
               )}
             </Pressable>
@@ -324,7 +327,7 @@ export function AddTransactionSheet({
         {editing && (
           <Pressable onPress={remove} style={styles.delete}>
             <Text style={[t.bodyStrong, { color: p.negative }]}>
-              {confirmDelete ? 'Tap again to delete' : 'Delete transaction'}
+              {confirmDelete ? tr('Tap again to delete') : tr('Delete transaction')}
             </Text>
           </Pressable>
         )}

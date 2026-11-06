@@ -1,0 +1,2 @@
+/* Shown by iOS when Budget Buddy first asks to use Face ID. */
+"NSFaceIDUsageDescription" = "Budget Buddy usa Face ID para mantener tu presupuesto en privado.";

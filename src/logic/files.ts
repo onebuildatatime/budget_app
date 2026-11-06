@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
+import { t } from '../i18n';
 
 /** Saves text to a file and opens the share sheet (native) or downloads it (web). */
 export async function shareTextFile(name: string, text: string, mimeType: string) {
@@ -18,7 +19,7 @@ export async function shareTextFile(name: string, text: string, mimeType: string
   if (file.exists) file.delete();
   file.create();
   file.write(text);
-  if (!(await Sharing.isAvailableAsync())) throw new Error("Sharing isn't available on this device.");
+  if (!(await Sharing.isAvailableAsync())) throw new Error(t("Sharing isn't available on this device."));
   await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: name });
 }
 

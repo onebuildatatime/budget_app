@@ -3,12 +3,13 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { fromDateKey, toDateKey } from '../logic/period';
 import { usePalette, type as t } from './theme';
-import { deviceLocale, weekStartsOnSunday } from '../logic/locale';
+import { appLocale, weekStartsOnSunday } from '../logic/locale';
+import { tr } from '../i18n';
 
-// Narrow weekday names in the phone's language, starting on the locale's first day.
-const WEEKDAYS = Array.from({ length: 7 }, (_, i) =>
+// Narrow weekday names in the app language, starting on the locale's first day.
+const weekdays = () => Array.from({ length: 7 }, (_, i) =>
   // Jan 4 2026 is a Sunday.
-  new Date(2026, 0, 4 + i + (weekStartsOnSunday ? 0 : 1)).toLocaleDateString(deviceLocale, { weekday: 'narrow' }),
+  new Date(2026, 0, 4 + i + (weekStartsOnSunday ? 0 : 1)).toLocaleDateString(appLocale(), { weekday: 'narrow' }),
 );
 
 
@@ -48,18 +49,18 @@ export function DateRangePicker({
   return (
     <View>
       <View style={styles.header}>
-        <Pressable onPress={() => setCursor(new Date(year, month - 1, 1))} hitSlop={10} accessibilityLabel="Previous month">
+        <Pressable onPress={() => setCursor(new Date(year, month - 1, 1))} hitSlop={10} accessibilityLabel={tr('Previous month')}>
           <Feather name="chevron-left" size={20} color={p.textSecondary} />
         </Pressable>
         <Text style={[t.bodyStrong, { color: p.text }]}>
-          {cursor.toLocaleDateString(deviceLocale, { month: 'long', year: 'numeric' })}
+          {cursor.toLocaleDateString(appLocale(), { month: 'long', year: 'numeric' })}
         </Text>
-        <Pressable onPress={() => setCursor(new Date(year, month + 1, 1))} hitSlop={10} accessibilityLabel="Next month">
+        <Pressable onPress={() => setCursor(new Date(year, month + 1, 1))} hitSlop={10} accessibilityLabel={tr('Next month')}>
           <Feather name="chevron-right" size={20} color={p.textSecondary} />
         </Pressable>
       </View>
       <View style={styles.grid}>
-        {WEEKDAYS.map((d, i) => (
+        {weekdays().map((d, i) => (
           <Text key={`w${i}`} style={[t.caption, styles.weekday, { color: p.textTertiary }]}>
             {d}
           </Text>
@@ -74,7 +75,7 @@ export function DateRangePicker({
               key={key}
               onPress={() => pick(day)}
               style={styles.cell}
-              accessibilityLabel={fromDateKey(key).toDateString()}
+              accessibilityLabel={fromDateKey(key).toLocaleDateString(appLocale(), { dateStyle: 'full' })}
             >
               {inRange && <View style={[StyleSheet.absoluteFill, styles.band, { backgroundColor: p.fill }]} />}
               {isEdge && start && end && start !== end && (

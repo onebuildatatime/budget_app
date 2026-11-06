@@ -3,6 +3,7 @@ import { View, Text, Pressable, StyleSheet, type ViewStyle } from 'react-native'
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePalette, type as t, space } from './theme';
+import { tr } from '../i18n';
 
 export function Screen({ children, style }: { children: ReactNode; style?: ViewStyle }) {
   const p = usePalette();
@@ -26,7 +27,7 @@ export function Header({
     <View style={styles.header}>
       <View style={styles.headerSide}>
         {onBack && (
-          <Pressable onPress={onBack} hitSlop={12} accessibilityLabel="Back">
+          <Pressable onPress={onBack} hitSlop={12} accessibilityLabel={tr('Back')}>
             <Feather name="chevron-left" size={26} color={p.text} />
           </Pressable>
         )}
@@ -176,7 +177,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: space.lg,
   },
-  headerSide: { width: 64 },
+  headerSide: { width: 88 }, // room for longer labels such as "Bearbeiten"
   largeTitle: {
     flexDirection: 'row',
     alignItems: 'center',

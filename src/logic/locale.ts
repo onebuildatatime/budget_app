@@ -1,24 +1,18 @@
-const detect = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().locale || 'en-US';
-  } catch {
-    return 'en-US';
-  }
-};
+import { appLocale, systemLocale } from '../i18n';
 
-/** The phone's locale, used for dates, month names and number formatting. */
-export const deviceLocale = detect();
+export { appLocale };
 
-const region = deviceLocale.split('-').pop()?.toUpperCase() ?? '';
+const region = systemLocale.split('-').pop()?.toUpperCase() ?? '';
 
 // Regions where calendars conventionally start on Sunday.
 const SUNDAY_FIRST = new Set(['US', 'CA', 'MX', 'BR', 'JP', 'KR', 'TW', 'HK', 'IL', 'PH', 'IN', 'SA', 'ZA']);
 export const weekStartsOnSunday = SUNDAY_FIRST.has(region);
 
-export const decimalSeparator = (() => {
+/** The decimal separator for the current app locale ("." or ","). */
+export const decimalSeparator = () => {
   try {
-    return (1.5).toLocaleString(deviceLocale).replace(/\d/g, '') || '.';
+    return (1.5).toLocaleString(appLocale()).replace(/\d/g, '') || '.';
   } catch {
     return '.';
   }
-})();
+};

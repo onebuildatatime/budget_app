@@ -3,6 +3,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePalette } from './theme';
+import { tr } from '../i18n';
 
 export type TabName = 'Home' | 'Spend' | 'Goals' | 'Menu';
 
@@ -12,6 +13,9 @@ const tabs: { name: TabName; icon: keyof typeof Feather.glyphMap }[] = [
   { name: 'Goals', icon: 'target' },
   { name: 'Menu', icon: 'menu' },
 ];
+
+const tabLabel = (name: TabName) =>
+  name === 'Home' ? tr('Home') : name === 'Spend' ? tr('Spend') : name === 'Goals' ? tr('Goals') : tr('Menu');
 
 export function TabBar({
   current,
@@ -37,7 +41,7 @@ export function TabBar({
         accessibilityState={{ selected: active }}
       >
         <Feather name={tab.icon} size={22} color={color} />
-        <Text style={[styles.label, { color }]}>{tab.name}</Text>
+        <Text style={[styles.label, { color }]}>{tabLabel(tab.name)}</Text>
       </Pressable>
     );
   };
@@ -57,7 +61,7 @@ export function TabBar({
       <View style={styles.tab}>
         <Pressable
           onPress={onAdd}
-          accessibilityLabel="Add transaction"
+          accessibilityLabel={tr('Add transaction')}
           style={({ pressed }) => [styles.add, { backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]}
         >
           <Feather name="plus" size={24} color={p.onAccent} />

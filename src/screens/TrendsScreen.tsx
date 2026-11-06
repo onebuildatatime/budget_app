@@ -7,7 +7,8 @@ import { categoryChanges, categoryShares, dailyTotals, monthlyTotals } from '../
 import { tripPeriod } from '../logic/period';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, Header, SectionLabel, ProgressBar } from '../ui/primitives';
-import { deviceLocale } from '../logic/locale';
+import { appLocale } from '../logic/locale';
+import { tr } from '../i18n';
 
 const CHART_HEIGHT = 140;
 
@@ -28,13 +29,13 @@ export function TrendsScreen({
   const month = months.find((m) => m.id === monthId);
   const previous = months.find((m) => m.id === addMonths(monthId, -1));
   const fmt = (n: number) => currency(n, currencyCode);
-  const shortMonth = (id: string) => parseMonthId(id).toLocaleDateString(deviceLocale, { month: 'short' });
+  const shortMonth = (id: string) => parseMonthId(id).toLocaleDateString(appLocale(), { month: 'short' });
 
   if (!month) {
     return (
       <Screen>
-        <Header title="Trends" onBack={onBack} />
-        <Text style={[t.body, styles.empty, { color: p.textSecondary }]}>Nothing to show for this month yet.</Text>
+        <Header title={tr('Trends')} onBack={onBack} />
+        <Text style={[t.body, styles.empty, { color: p.textSecondary }]}>{tr('Nothing to show for this month yet.')}</Text>
       </Screen>
     );
   }
@@ -48,14 +49,14 @@ export function TrendsScreen({
 
   return (
     <Screen>
-      <Header title={trip ? `${book?.name} trends` : `Trends · ${getMonthLabel(monthId, deviceLocale)}`} onBack={onBack} />
+      <Header title={trip ? tr('{name} trends', { name: book?.name ?? '' }) : `${tr('Trends')} · ${getMonthLabel(monthId, appLocale())}`} onBack={onBack} />
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
         {!trip && (
           <>
-            <SectionLabel>Spent vs planned</SectionLabel>
+            <SectionLabel>{tr('Spent vs planned')}</SectionLabel>
             {history.length < 2 && (
               <Text style={[t.caption, styles.hint, { color: p.textSecondary }]}>
-                Month-by-month comparisons appear once you have two months of data.
+                {tr('Month-by-month comparisons appear once you have two months of data.')}
               </Text>
             )}
             <View style={styles.chart}>
@@ -94,16 +95,16 @@ export function TrendsScreen({
               })}
             </View>
             <View style={styles.legend}>
-              <Legend color={p.fill} label="Planned" />
-              <Legend color={p.accent} label="Spent" />
-              <Legend color={p.negative} label="Over budget" />
+              <Legend color={p.fill} label={tr('Planned')} />
+              <Legend color={p.accent} label={tr('Spent')} />
+              <Legend color={p.negative} label={tr('Over budget')} />
             </View>
           </>
         )}
 
         {trip && (
           <>
-            <SectionLabel>Spending by day</SectionLabel>
+            <SectionLabel>{tr('Spending by day')}</SectionLabel>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayChart}>
               {days.map((d) => (
                 <View key={d.date.toISOString()} style={styles.dayColumn}>
@@ -124,9 +125,9 @@ export function TrendsScreen({
 
         {previous && !trip && (
           <>
-            <SectionLabel>{`Compared with ${getMonthLabel(previous.id, deviceLocale)}`}</SectionLabel>
+            <SectionLabel>{tr('Compared with {month}', { month: getMonthLabel(previous.id, appLocale()) })}</SectionLabel>
             {changes.length === 0 ? (
-              <Text style={[t.caption, styles.hint, { color: p.textSecondary }]}>No changes yet.</Text>
+              <Text style={[t.caption, styles.hint, { color: p.textSecondary }]}>{tr('No changes yet.')}</Text>
             ) : (
               changes.slice(0, 8).map((c) => {
                 const up = c.change > 0;
@@ -149,9 +150,9 @@ export function TrendsScreen({
           </>
         )}
 
-        <SectionLabel>Where the money went</SectionLabel>
+        <SectionLabel>{tr('Where the money went')}</SectionLabel>
         {shares.length === 0 ? (
-          <Text style={[t.caption, styles.hint, { color: p.textSecondary }]}>No spending logged yet.</Text>
+          <Text style={[t.caption, styles.hint, { color: p.textSecondary }]}>{tr('No spending logged yet.')}</Text>
         ) : (
           shares.map((s) => (
             <View key={s.name} style={styles.shareRow}>

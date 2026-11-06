@@ -13,7 +13,8 @@
     "test:model": "node --import tsx --test tests/*.test.ts",
     "check": "npm run typecheck && npm test",
     "build:ios": "npm exec --yes --cache /tmp/npm-cache-eas-build -- eas-cli build --platform ios --profile production --clear-cache",
-    "submit:ios": "npm exec --yes --cache /tmp/npm-cache-eas-submit -- eas-cli submit --platform ios --profile production --latest --wait --verbose"
+    "submit:ios": "npm exec --yes --cache /tmp/npm-cache-eas-submit -- eas-cli submit --platform ios --profile production --latest --wait --verbose",
+    "docs": "node scripts/build-docs.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~57.0.16",

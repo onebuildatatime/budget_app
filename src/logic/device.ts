@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as LocalAuthentication from 'expo-local-authentication';
+import { t } from '../i18n';
 
 const REMINDER_ID = 'daily-reminder';
 export const isNative = Platform.OS === 'ios' || Platform.OS === 'android';
@@ -25,7 +26,7 @@ export async function scheduleDailyReminder(hour: number, minute: number): Promi
   await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => undefined);
   await Notifications.scheduleNotificationAsync({
     identifier: REMINDER_ID,
-    content: { title: 'Budget Buddy', body: 'Anything to log today? It only takes a few taps.' },
+    content: { title: 'Budget Buddy', body: t('Anything to log today? It only takes a few taps.') },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute },
   });
   return true;
@@ -50,18 +51,18 @@ export async function biometricLabel(): Promise<string> {
   if (!isNative) return 'Face ID';
   const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
   if (types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) {
-    return Platform.OS === 'ios' ? 'Face ID' : 'Face unlock';
+    return Platform.OS === 'ios' ? 'Face ID' : t('Face unlock');
   }
   if (types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)) {
-    return Platform.OS === 'ios' ? 'Touch ID' : 'Fingerprint';
+    return Platform.OS === 'ios' ? 'Touch ID' : t('Fingerprint');
   }
-  return 'Passcode';
+  return t('Passcode');
 }
 
 export async function unlock(): Promise<boolean> {
   const result = await LocalAuthentication.authenticateAsync({
-    promptMessage: 'Unlock Budget Buddy',
-    fallbackLabel: 'Use passcode',
+    promptMessage: t('Unlock Budget Buddy'),
+    fallbackLabel: t('Use passcode'),
   });
   return result.success;
 }

@@ -20,6 +20,7 @@ import {
   type TripDates,
 } from '../logic/books';
 import type { BackupData } from '../logic/backup';
+import type { LanguageChoice } from '../i18n';
 
 export type { BudgetBook, BudgetKind, Conversion, TripDates };
 export const getBudgetMonths = getBookMonths;
@@ -38,12 +39,23 @@ export type AppSettings = {
   lock: boolean;
   autoBackup: boolean;
   lastAutoBackup?: string;
+  language: LanguageChoice;
+  /** iCloud sync between this user's devices. Per device: never included in backups. */
+  icloud: {
+    enabled: boolean;
+    /** When this device last pushed or pulled: local changes after this haven't been synced. */
+    lastSyncAt?: number;
+    /** exportedAt of the newest copy from another device that was applied or dismissed. */
+    lastSeenRemote?: string;
+  };
 };
 
 const defaultSettings: AppSettings = {
   reminder: { enabled: false, hour: 20, minute: 0 },
   lock: false,
   autoBackup: true,
+  language: 'system',
+  icloud: { enabled: false },
 };
 
 interface BudgetState extends BudgetAppState {
@@ -52,6 +64,8 @@ interface BudgetState extends BudgetAppState {
   /** False only on a brand-new install, until the first budget is set up. */
   onboarded: boolean;
   settings: AppSettings;
+  /** Random id for this install, so iCloud sync can tell this device's copy from another's. */
+  deviceId: string;
   updateSettings: (patch: Partial<AppSettings>) => void;
   setMonths: (months: MonthRecord[]) => void;
   setAccounts: (accounts: BankAccount[]) => void;
@@ -83,6 +97,7 @@ export const useBudgetStore = create<BudgetState>()(
         activeBudgetId: DEFAULT_BUDGET_ID,
         onboarded: false,
         settings: defaultSettings,
+        deviceId: createId('device'),
         updateSettings: (patch) => set((state) => ({ settings: { ...state.settings, ...patch } })),
         setMonths: (months) => set({ months, updatedAt: Date.now() }),
         setAccounts: (accounts) => set({ accounts, updatedAt: Date.now() }),
@@ -115,8 +130,9 @@ export const useBudgetStore = create<BudgetState>()(
           })),
 
         deleteBudget: (id) => {
-          const next = removeBook(get(), id);
-          if (next) set({ ...next, updatedAt: Date.now() });
+          const state = get();
+          const next = removeBook(state, id);
+          if (next) set({ ...next, ...(state.budgets.length === 1 ? { onboarded: false } : {}), updatedAt: Date.now() });
         },
 
         startWith: (book, accounts) => {
@@ -145,6 +161,19 @@ export const useBudgetStore = create<BudgetState>()(
     {
       name: 'budget-buddy-storage',
       storage: createJSONStorage(() => AsyncStorage),
+      // Settings added in later versions get their defaults instead of being dropped by the shallow merge.
+      merge: (persisted, current) => {
+        const saved = (persisted ?? {}) as Partial<BudgetState>;
+        return {
+          ...current,
+          ...saved,
+          settings: {
+            ...defaultSettings,
+            ...saved.settings,
+            icloud: { ...defaultSettings.icloud, ...saved.settings?.icloud },
+          },
+        };
+      },
     },
   ),
 );

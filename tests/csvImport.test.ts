@@ -1,0 +1,166 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { type MonthRecord, UNCATEGORIZED_CATEGORY_ID } from '../budgetModel';
+import { addMissingCsvMonths, appendCsvTransactions, applyCsvImport, createCsvStarterBudget, createWorksheetBudget, csvStarterMonths, inferCsvDateOrder, inferWorksheetMonth, parseCsv, prepareCsvImport, suggestCsvMapping } from '../src/logic/csvImport';
+import { useImportNavigation } from '../src/store/useImportNavigation';
+import { transactionsCsv } from '../src/logic/backup';
+
+const month: MonthRecord = { id: '2026-11', currencyCode: 'EUR', monthlyLimit: '1000', updatedAt: 0, categories: [{ id: 'groceries', name: 'Groceries', planned: 300, subcategories: [], bucket: 'needs', themeId: 'citrus', recurring: false }], transactions: [{ id: 'existing', kind: 'expense', categoryId: 'groceries', amount: 5, note: '', happenedAt: '2026-11-01T12:00:00.000Z', recurring: false }] };
+
+test('CSV import parses quoted notes and appends to the selected month without changing the budget', () => {
+  const table = parseCsv('\uFEFFDate,Amount,Type,Category,Note,Currency\r\n2026-11-05,-12.50,Expense,groceries,"Shop, ""local""\nmarket",EUR\r\n2026-11-06,100,Income,,Pay,EUR');
+  const rows = prepareCsvImport(table, suggestCsvMapping(table.headers), [month], 'EUR', true);
+  assert.equal(rows[0].note, 'Shop, "local"\nmarket');
+  assert.equal(rows[0].kind, 'expense');
+  assert.equal(rows[1].kind, 'income');
+  const updated = appendCsvTransactions([month], rows)[0];
+  assert.equal(updated.monthlyLimit, '1000');
+  assert.equal(updated.categories, month.categories);
+  assert.equal(updated.transactions.length, 3);
+  assert.equal(updated.transactions[0].id, 'existing');
+  assert.equal(updated.transactions[1].categoryId, 'groceries');
+  assert.equal(month.transactions.length, 1);
+});
+
+test('amount direction is explicit and unknown categories are not invented', () => {
+  const table = parseCsv('Date,Amount,Category\n2026-11-05,12,Unknown\n2026-11-06,-20,');
+  const map = suggestCsvMapping(table.headers);
+  const rows = prepareCsvImport(table, map, [month], 'EUR', false);
+  assert.deepEqual(rows.map((r) => r.kind), ['expense', 'income']);
+  assert.equal(appendCsvTransactions([month], rows)[0].transactions[1].categoryId, UNCATEGORIZED_CATEGORY_ID);
+});
+
+test('invalid rows, missing months, mixed currencies and malformed CSV are rejected before writing', () => {
+  for (const row of ['2026-02-30,10,EUR', '2026-12-01,10,EUR', '2026-11-01,10,USD', '2026-11-01,not-a-number,EUR']) {
+    const table = parseCsv(`Date,Amount,Currency\n${row}`);
+    assert.throws(() => prepareCsvImport(table, suggestCsvMapping(table.headers), [month], 'EUR', true));
+  }
+  assert.throws(() => parseCsv('Date,Amount\n"unfinished,10'));
+  const multi = parseCsv('Date,Amount,Budget\n2026-11-01,-1,Home\n2026-11-02,-2,Trip');
+  assert.throws(() => prepareCsvImport(multi, suggestCsvMapping(multi.headers), [month], 'EUR', true));
+});
+
+test('an exported transaction can be imported back with the same local date and amount', () => {
+  const csv = transactionsCsv([{ id: 'a', name: 'Home', currencyCode: 'EUR', months: [month] }], []);
+  const table = parseCsv(csv);
+  const rows = prepareCsvImport(table, suggestCsvMapping(table.headers), [month], 'EUR', true);
+  assert.equal(rows[0].amount, 5);
+  assert.equal(rows[0].kind, 'expense');
+  assert.equal(rows[0].category, 'Groceries');
+});
+
+test('imported expenses update linked savings goals', () => {
+  const linked = { ...month, categories: [{ ...month.categories[0], goalId: 'goal' }] };
+  const table = parseCsv('Date,Amount,Category\n2026-11-05,-25,Groceries');
+  const rows = prepareCsvImport(table, suggestCsvMapping(table.headers), [linked], 'EUR', true);
+  const result = applyCsvImport([linked], [{ id: 'goal', name: 'Save', target: 500, saved: 10, themeId: 'citrus' }], rows);
+  assert.equal(result.goals[0].saved, 35);
+  assert.equal(result.months[0].transactions.length, 2);
+});
+
+test('first-time import creates zero-allocation months and retains CSV category names', () => {
+  const table = parseCsv('Date,Amount,Category,Currency\n2026-10-05,-10,Food,EUR\n2026-11-06,-25,Food,EUR');
+  const map = suggestCsvMapping(table.headers);
+  const virtual = csvStarterMonths(table, map, 'EUR');
+  const rows = prepareCsvImport(table, map, virtual, 'EUR', true);
+  const created = createCsvStarterBudget(rows, 'EUR');
+  assert.deepEqual(created.map((m) => m.id), ['2026-10', '2026-11']);
+  assert.equal(created[0].monthlyLimit, '0');
+  assert.equal(created[0].categories[0].planned, 0);
+  assert.equal(created[0].categories[0].name, 'Food');
+  assert.equal(created[0].transactions[0].categoryId, created[0].categories[0].id);
+  assert.equal(created[1].transactions[0].amount, 25);
+});
+
+test('importing creates only missing months and keeps existing plans and transactions', () => {
+  const table = parseCsv('Date,Amount,Category\n2026-10-05,-10,Food\n2026-11-06,-25,Groceries');
+  const map = suggestCsvMapping(table.headers);
+  const virtual = [...[month], ...csvStarterMonths(table, map, 'EUR').filter((m) => m.id !== month.id)];
+  const rows = prepareCsvImport(table, map, virtual, 'EUR', true);
+  const ready = addMissingCsvMonths([month], rows, 'EUR');
+  assert.equal(ready.find((m) => m.id === '2026-11'), month);
+  assert.equal(ready.find((m) => m.id === '2026-10')!.transactions.length, 0);
+  const result = applyCsvImport(ready, [], rows);
+  assert.equal(result.months.find((m) => m.id === '2026-11')!.monthlyLimit, '1000');
+  assert.equal(result.months.find((m) => m.id === '2026-11')!.transactions.length, 2);
+  assert.equal(result.months.find((m) => m.id === '2026-10')!.transactions.length, 1);
+});
+
+test('semicolon files can use comma decimals and separate debit and credit columns', () => {
+  const table = parseCsv('Date;Debit;Credit;Description\n06/11/2026;12,50;;Shop\n07/11/2026;;20,00;Refund');
+  const map = suggestCsvMapping(table.headers);
+  assert.throws(() => prepareCsvImport(table, map, [month], 'EUR', true, null, 'comma'));
+  const rows = prepareCsvImport(table, map, [month], 'EUR', true, 'dmy', 'comma');
+  assert.deepEqual(rows.map((row) => [row.date, row.kind, row.amount]), [['2026-11-06', 'expense', 12.5], ['2026-11-07', 'income', 20]]);
+  const both = parseCsv('Date;Debit;Credit\n06/11/2026;1,00;2,00');
+  assert.throws(() => prepareCsvImport(both, suggestCsvMapping(both.headers), [month], 'EUR', true, 'dmy', 'comma'));
+});
+
+test('ambiguous dates require an explicit order and errors identify the original file line', () => {
+  const table = parseCsv('Date,Amount,Note\n\n"11/06/2026",-1,"two\nlines"\n2026-11-07,not-a-number,');
+  const map = suggestCsvMapping(table.headers);
+  assert.throws(() => prepareCsvImport(table, map, [month], 'EUR', true), /Row 3:/);
+  assert.throws(() => prepareCsvImport(table, map, [month], 'EUR', true, 'mdy'), /Row 5:/);
+  const one = parseCsv('Date,Amount\n11/06/2026,-1');
+  const rows = prepareCsvImport(one, suggestCsvMapping(one.headers), [month], 'EUR', true, 'mdy');
+  assert.equal(rows[0].date, '2026-11-06');
+});
+
+test('date order is inferred only when the data is unambiguous', () => {
+  const mdy = parseCsv('Date,Amount\n05/14/2026,-1\n05/02/2026,-2');
+  const dmy = parseCsv('Date,Amount\n14/05/2026,-1');
+  const ambiguous = parseCsv('Date,Amount\n05/06/2026,-1');
+  const conflicting = parseCsv('Date,Amount\n05/14/2026,-1\n14/05/2026,-2');
+  assert.equal(inferCsvDateOrder(mdy, suggestCsvMapping(mdy.headers)), 'mdy');
+  assert.equal(inferCsvDateOrder(dmy, suggestCsvMapping(dmy.headers)), 'dmy');
+  assert.equal(inferCsvDateOrder(ambiguous, suggestCsvMapping(ambiguous.headers)), null);
+  assert.equal(inferCsvDateOrder(conflicting, suggestCsvMapping(conflicting.headers)), null);
+});
+
+test('worksheet month inference requires a dominant matching month and preserves ambiguous titles', () => {
+  const base = { headers: ['Date'], worksheet: { monthId: '2024-11', incomeGoal: 0, reportedIncome: 0, categories: [] } };
+  const table = { ...base, rows: [['11/05/2026'], ['11/14/2026'], ['10/29/2026']] };
+  assert.equal(inferWorksheetMonth(table, 'mdy'), '2026-11');
+  assert.equal(inferWorksheetMonth({ ...table, rows: [['11/05/2026'], ['10/29/2026']] }, 'mdy'), null);
+  assert.equal(inferWorksheetMonth(table, null), null);
+  assert.equal(inferWorksheetMonth({ ...table, worksheet: { ...base.worksheet, monthId: '2024-12' } }, 'mdy'), null);
+});
+
+test('import navigation retains the imported budget and month until consumed', () => {
+  useImportNavigation.getState().showImport({ budgetId: 'imported', monthId: '2026-05' });
+  assert.deepEqual(useImportNavigation.getState().destination, { budgetId: 'imported', monthId: '2026-05' });
+  useImportNavigation.getState().clear();
+  assert.equal(useImportNavigation.getState().destination, null);
+});
+
+test('Numbers worksheet imports plans without counting subtotals or income summaries as transactions', () => {
+  const text = ['May 2026', 'Budget', 'Date,,,Goal,Actual Income,Remaining', 'Net Disposable Income,,,3000,2800,200', 'Date,,,Budget Spent,Actual Budget,Remaining', ',Food,,30,200,170', '5/12/2026,Store,Groceries,10,10,0,,,,', '4/30/2026,Cafe,,20,20,0,,,,', ',Travel,,0,50,50', 'Total Expenditure,,,30,250,220', ',Saving,,50,100,50'].join('\n');
+  const table = parseCsv(text);
+  assert.equal(table.worksheet?.monthId, '2026-05');
+  assert.equal(table.worksheet?.categories.length, 2);
+  assert.equal(table.rows.length, 2);
+  const map = suggestCsvMapping(table.headers);
+  const virtual = csvStarterMonths(table, map, 'EUR', 'mdy');
+  assert.throws(() => prepareCsvImport(table, map, virtual, 'EUR', true));
+  const rows = prepareCsvImport(table, map, virtual, 'EUR', true, 'mdy');
+  assert.equal(rows[1].date, '2026-04-30');
+  assert.equal(rows[1].monthId, '2026-05');
+  const result = createWorksheetBudget(rows, 'EUR', table.worksheet!)[0];
+  assert.equal(result.monthlyLimit, '3000');
+  assert.deepEqual(result.categories.map((c) => [c.name, c.planned]), [['Food', 200], ['Travel', 50]]);
+  assert.equal(result.transactions.length, 2);
+  assert.equal(result.transactions.reduce((sum, tx) => sum + tx.amount, 0), 30);
+  const target = csvStarterMonths(table, map, 'EUR', 'mdy', '2026-11');
+  const movedRows = prepareCsvImport(table, map, target, 'EUR', true, 'mdy', 'dot', '2026-11');
+  const november = createWorksheetBudget(movedRows, 'EUR', table.worksheet!, '2026-11')[0];
+  assert.equal(november.id, '2026-11');
+  assert.equal(november.transactions.length, 2);
+  assert.equal(movedRows[1].date, '2026-04-30', 'transaction dates are not rewritten');
+  const planOnly = createWorksheetBudget([], 'EUR', table.worksheet!, '2026-11')[0];
+  assert.equal(planOnly.id, '2026-11');
+  assert.equal(planOnly.monthlyLimit, '3000');
+  assert.deepEqual(planOnly.categories.map((c) => c.planned), [200, 50]);
+  assert.deepEqual(planOnly.transactions, [], 'a fresh plan must not include past spending');
+  assert.throws(() => prepareCsvImport(table, map, [], 'EUR', true, 'mdy', 'dot', '2026-13'));
+  assert.throws(() => parseCsv(text.replace(',Food,,30,200,170', ',Food,,40,200,160')));
+});

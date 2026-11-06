@@ -18,7 +18,8 @@ import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/primitives';
 import { MonthSwitcher } from '../ui/MonthSwitcher';
 import { cleanAmountInput, toAmount } from './CategorySheet';
-import { deviceLocale } from '../logic/locale';
+import { appLocale } from '../logic/locale';
+import { tr, trn } from '../i18n';
 
 type Start = 'copy' | 'template' | 'empty';
 
@@ -82,28 +83,32 @@ export function NewBudgetSheet({
   const options: { value: Start; title: string; detail: string; hidden?: boolean }[] = [
     {
       value: 'copy',
-      title: source ? `Copy ${getMonthLabel(source.id, deviceLocale)}` : 'Copy a month',
+      title: source ? tr('Copy {month}', { month: getMonthLabel(source.id, appLocale()) }) : tr('Copy a month'),
       detail: source
-        ? `${source.categories.length} categories, ${currency(parseFloat(source.monthlyLimit), currencyCode)} income${
-            recurringCount ? `, ${recurringCount} repeating ${recurringCount === 1 ? 'item' : 'items'}` : ''
-          }. Other transactions aren't copied.`
+        ? [
+            trn(source.categories.length, '{n} category', '{n} categories'),
+            tr('{amount} income', { amount: currency(parseFloat(source.monthlyLimit), currencyCode) }),
+            ...(recurringCount ? [trn(recurringCount, '{n} repeating item', '{n} repeating items')] : []),
+          ].join(', ') +
+          '. ' +
+          tr("Other transactions aren't copied.")
         : '',
       hidden: !source,
     },
     {
       value: 'template',
-      title: '50/30/20 starter',
-      detail: '12 common categories split 50% needs, 30% wants, 20% savings.',
+      title: tr('50/30/20 starter'),
+      detail: tr('12 common categories split 50% needs, 30% wants, 20% savings.'),
     },
-    { value: 'empty', title: 'Start empty', detail: 'Just your income. Add categories yourself.' },
+    { value: 'empty', title: tr('Start empty'), detail: tr('Just your income. Add categories yourself.') },
   ];
 
   return (
     <Sheet visible={visible} onClose={onClose}>
       <View style={styles.content}>
         <View style={styles.titleRow}>
-          <Text style={[t.title, { color: p.text }]}>Set up a month</Text>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close">
+          <Text style={[t.title, { color: p.text }]}>{tr('Set up a month')}</Text>
+          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={tr('Close')}>
             <Feather name="x" size={22} color={p.textSecondary} />
           </Pressable>
         </View>
@@ -114,7 +119,7 @@ export function NewBudgetSheet({
 
         {exists ? (
           <Text style={[t.body, { color: p.textSecondary, textAlign: 'center', marginVertical: space.lg }]}>
-            {getMonthLabel(monthId, deviceLocale)} is already set up.
+            {tr('{month} is already set up.', { month: getMonthLabel(monthId, appLocale()) })}
           </Text>
         ) : (
           <>
@@ -146,7 +151,7 @@ export function NewBudgetSheet({
 
             {start !== 'copy' && (
               <View style={styles.incomeRow}>
-                <Text style={[t.body, { color: p.text, flex: 1 }]}>Monthly income</Text>
+                <Text style={[t.body, { color: p.text, flex: 1 }]}>{tr('Monthly income')}</Text>
                 <TextInput
                   value={income}
                   onChangeText={(v) => setIncome(cleanAmountInput(v))}
@@ -162,10 +167,10 @@ export function NewBudgetSheet({
 
         <View style={{ marginTop: space.lg }}>
           {exists ? (
-            <Button label="Open this month" onPress={() => onCreated(monthId, false)} />
+            <Button label={tr('Open this month')} onPress={() => onCreated(monthId, false)} />
           ) : (
             <Button
-              label={`Create ${getMonthLabel(monthId, deviceLocale)}`}
+              label={tr('Create {month}', { month: getMonthLabel(monthId, appLocale()) })}
               onPress={create}
               disabled={start !== 'copy' && incomeValue <= 0}
             />

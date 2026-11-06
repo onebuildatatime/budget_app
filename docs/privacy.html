@@ -1,81 +1,75 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Budget Buddy Privacy Policy</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      line-height: 1.6;
-      color: #333;
-      max-width: 800px;
-      margin: 0 auto;
-      padding: 2rem;
-      background: #f8f9fa;
-    }
-    h1 { font-size: 2rem; margin: 2rem 0 1rem; }
-    h2 { font-size: 1.3rem; margin: 1.5rem 0 0.5rem; }
-    p { margin: 1rem 0; }
-    ul { margin: 1rem 0 1rem 2rem; }
-    li { margin: 0.5rem 0; }
-    a { color: #0284c7; text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    code { background: #e0e7ff; padding: 0.2rem 0.4rem; border-radius: 3px; }
-    .contact { background: #dbeafe; padding: 1rem; border-radius: 6px; margin: 1.5rem 0; }
-  </style>
+  :root { --bg: #FAF7F2; --text: #1C1C1F; --muted: #5F5F66; --accent: #C2643A; --rule: #E6E0D8; --card: #FFFFFF; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121214; --text: #F2F2F4; --muted: #A1A1A8; --accent: #E08A5F; --rule: #2C2C30; --card: #1C1C1F; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 40px 20px 64px; }
+  nav { display: flex; gap: 20px; font-size: 15px; margin-bottom: 32px; flex-wrap: wrap; }
+  nav a { color: var(--muted); text-decoration: none; }
+  nav a[aria-current] { color: var(--text); font-weight: 600; }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+  h2 { font-size: 22px; margin: 36px 0 8px; padding-top: 20px; border-top: 1px solid var(--rule); }
+  h3 { font-size: 18px; margin: 24px 0 4px; }
+  p, li { color: var(--text); }
+  ul, ol { padding-left: 22px; }
+  li { margin: 4px 0; }
+  a { color: var(--accent); }
+  code { font-size: 15px; background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 1px 6px; }
+  em { color: var(--muted); }
+  footer { margin-top: 48px; font-size: 14px; color: var(--muted); }
+</style>
 </head>
 <body>
-  <h1>Budget Buddy Privacy Policy</h1>
-  <p><strong>Last Updated:</strong> August 2026</p>
-
-  <h2>Budget Buddy is local-first</h2>
-  <p>Your budget data stays on your device by default. No account required to use the app.</p>
-
-  <h2>What stays on device</h2>
-  <p>By default, all budget data stays locally on your device:</p>
-  <ul>
-    <li>Monthly limits</li>
-    <li>Categories and subcategories</li>
-    <li>Transactions and expenses</li>
-    <li>Goals</li>
-    <li>Theme, language, and currency preferences</li>
-    <li>Bank account labels</li>
-  </ul>
-
-  <h2>Local-only storage</h2>
-  <p>Budget Buddy does not require an account and does not upload your budget to a cloud service. Calculations, charts, and summaries are created on your device.</p>
-  <p>You can export a copy using the app's data tools. An export leaves the app only when you choose a destination through the system share sheet.</p>
-
-  <h2>Data deletion</h2>
-  <p>You can delete all your data anytime:</p>
-  <ol>
-    <li>Open the app and go to Settings</li>
-    <li>Export a copy first if you want to keep one</li>
-    <li>Delete budgets and transactions you no longer want, or remove the app to erase its local data</li>
-  </ol>
-
-  <h2>What is NOT sold or shared</h2>
-  <p>Budget Buddy does <strong>not</strong>:</p>
-  <ul>
-    <li>Sell your budget data</li>
-    <li>Share your data with advertisers</li>
-    <li>Use your data for marketing</li>
-    <li>Require an account or data sharing to use the app</li>
-  </ul>
-
-  <div class="contact">
-    <h2>Contact & Privacy Questions</h2>
-    <p><strong>Email:</strong> <a href="mailto:namrah.be@gmail.com">namrah.be@gmail.com</a></p>
-    <p>For privacy concerns or to request data access/deletion, please email us with:</p>
-    <ul>
-      <li>Description of your request</li>
-    </ul>
-    <p>We'll respond within 48 hours.</p>
-  </div>
-
-  <h2>Policy updates</h2>
-  <p>This privacy policy may be updated to reflect new features or changes. Any material changes will be communicated through the app, and continued use means acceptance.</p>
+  <main>
+    <nav><a href="index.html">Budget Buddy</a><a href="support.html">Support</a><a href="privacy.html" aria-current="page">Privacy</a></nav>
+<h1>Budget Buddy Privacy Policy</h1>
+<p><em>Last updated: October 29, 2026</em></p>
+<p>Budget Buddy is a local-first budgeting app. It has no accounts, no servers and no analytics. We never see your data.</p>
+<h2>What the app stores, and where</h2>
+<p>Everything you enter stays on your phone, in the app's private storage:</p>
+<ul>
+<li>budgets (monthly and trip/event), months, income and categories</li>
+<li>transactions, notes and the bank-account labels you create</li>
+<li>savings goals</li>
+<li>preferences such as currency, colour, reminder time and app lock</li>
+</ul>
+<p>Budget Buddy never sends any of this to us or to anyone else. The only place it can leave your phone is your own iCloud account, if you turn on iCloud sync.</p>
+<h2>Backups and exports</h2>
+<ul>
+<li><strong>Back up everything</strong> and <strong>Export transactions</strong> create a file and open your phone's share sheet. The file goes only where you choose to send it.</li>
+<li><strong>Automatic backups</strong> (optional, on by default) save one file a day in the app's own folder, visible in the Files app under <em>Budget Buddy › Backups</em>. The last 7 are kept. If your phone's iCloud Backup is turned on, Apple includes this folder in your device backup, under Apple's own privacy terms.</li>
+<li><strong>Restore from a backup</strong> reads only the file you pick.</li>
+</ul>
+<h2>iCloud sync</h2>
+<p><strong>Sync with iCloud</strong> is off unless you turn it on (Menu › Data). When it's on, Budget Buddy keeps one file with your budgets, goals and accounts in your own iCloud Drive, in the app's folder, so your other iPhone or iPad signed in to the same Apple Account can read it. Apple stores and encrypts this file under <a href="https://www.apple.com/legal/privacy/">Apple's iCloud terms and privacy policy</a>. We have no access to your iCloud account or to the file. Turn sync off at any time; delete the file in the Files app under <em>iCloud Drive › Budget Buddy</em>.</p>
+<h2>Reminders</h2>
+<p>Daily reminders are scheduled on your phone as local notifications. No push server is involved and nothing about you is sent anywhere.</p>
+<h2>App lock</h2>
+<p>If you turn on <strong>Lock with Face ID</strong>, your phone's operating system does the authentication. Budget Buddy only learns whether it succeeded. It never receives or stores your face, fingerprint or passcode.</p>
+<h2>What we do not do</h2>
+<p>Budget Buddy does <strong>not</strong>:</p>
+<ul>
+<li>collect, sell or share your data</li>
+<li>show ads or use advertising identifiers</li>
+<li>track you across apps or websites</li>
+<li>require an account</li>
+</ul>
+<p>For the App Store privacy questionnaire, the answer is <strong>Data Not Collected</strong>.</p>
+<h2>Deleting your data</h2>
+<p>Delete the app to erase everything stored on your phone. Backup files you shared elsewhere stay wherever you saved them. If you used iCloud sync, also delete <em>iCloud Drive › Budget Buddy</em> in the Files app, or in Settings › [your name] › iCloud › Manage Account Storage.</p>
+<h2>Contact</h2>
+<p>Questions about privacy: <strong><a href="mailto:namrah.be@gmail.com">namrah.be@gmail.com</a></strong>. We aim to reply within 48 hours.</p>
+<h2>Changes</h2>
+<p>If this policy changes, the updated version will be published here with a new date.</p>
+    <footer>Generated from the Budget Buddy repository. No cookies, no analytics.</footer>
+  </main>
 </body>
 </html>

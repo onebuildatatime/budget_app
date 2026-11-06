@@ -3,7 +3,7 @@
     "name": "Budget Buddy",
     "slug": "budget-buddy",
     "owner": "rahul0083.be",
-    "description": "A calm, local-first monthly budget and expense tracker.",
+    "description": "A calm, local-first budget planner with multiple budgets, trips, goals and iCloud sync.",
     "version": "1.0.0",
     "scheme": "budgetbuddy",
     "orientation": "portrait",
@@ -33,7 +33,34 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSFaceIDUsageDescription": "Budget Buddy uses Face ID to keep your budget private.",
         "UIFileSharingEnabled": true,
-        "LSSupportsOpeningDocumentsInPlace": true
+        "LSSupportsOpeningDocumentsInPlace": true,
+        "CFBundleLocalizations": [
+          "en",
+          "de",
+          "es",
+          "fr",
+          "pt",
+          "hi"
+        ],
+        "NSUbiquitousContainers": {
+          "iCloud.com.rahulkumar.budgetbuddy": {
+            "NSUbiquitousContainerIsDocumentScopePublic": true,
+            "NSUbiquitousContainerName": "Budget Buddy",
+            "NSUbiquitousContainerSupportedFolderLevels": "None"
+          }
+        }
+      },
+      "usesIcloudStorage": true,
+      "entitlements": {
+        "com.apple.developer.icloud-container-identifiers": [
+          "iCloud.com.rahulkumar.budgetbuddy"
+        ],
+        "com.apple.developer.icloud-services": [
+          "CloudDocuments"
+        ],
+        "com.apple.developer.ubiquity-container-identifiers": [
+          "iCloud.com.rahulkumar.budgetbuddy"
+        ]
       }
     },
     "android": {

@@ -87,7 +87,11 @@ test('removeBook switches away from the active budget before deleting it', () =>
   assert.equal(next.activeBudgetId, 'b');
   assert.deepEqual(next.budgets.map((b) => b.id), ['b']);
   assert.deepEqual(next.months.map((m) => m.id), ['2026-12']);
-  assert.equal(removeBook({ ...next } as BooksState, 'b'), null, 'cannot delete the last budget');
+  const empty = removeBook({ ...next } as BooksState, 'b')!;
+  assert.equal(empty.months?.length, 0, 'deleting the last budget leaves an empty workspace');
+  assert.notEqual(empty.activeBudgetId, 'b');
+  assert.equal(empty.budgets?.length, 1);
+  assert.equal(removeBook(booksState(), 'missing'), null);
 });
 
 test('materializeBooks and loadBooks round-trip every budget', () => {
@@ -120,13 +124,14 @@ test('copyMonth gives categories new ids and remaps recurring transactions', () 
   assert.equal(copyMonth(source, '2026-11', false).transactions.length, 0);
 });
 
-test('rollForward fills every missing month up to the current one', () => {
+test('rollForward creates only the next month and never fabricates missing history', () => {
   const months = [month('2026-09', { transactions: [tx({ recurring: true })] })];
-  const result = rollForward(months, '2026-11')!;
-  assert.deepEqual(result.months.map((m) => m.id), ['2026-09', '2026-10', '2026-11']);
-  assert.equal(result.created.length, 2);
-  assert.equal(result.created[1].transactions.length, 1, 'recurring items keep flowing');
-  assert.equal(rollForward(result.months, '2026-11'), null);
+  assert.equal(rollForward(months, '2026-11'), null, 'a gap does not create past or current months');
+  const result = rollForward(months, '2026-10')!;
+  assert.deepEqual(result.months.map((m) => m.id), ['2026-09', '2026-10']);
+  assert.equal(result.created.length, 1);
+  assert.equal(result.created[0].transactions.length, 1, 'recurring items carry forward once');
+  assert.equal(rollForward(result.months, '2026-10'), null);
   assert.equal(rollForward([month('2026-12')], '2026-11'), null, 'never creates from future months');
 });
 

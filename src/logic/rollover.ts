@@ -6,8 +6,6 @@ import {
   type MonthRecord,
 } from '../../budgetModel';
 
-const MAX_GAP_MONTHS = 12;
-
 /** Copies a month's income and categories (new ids) and, optionally, its recurring transactions. */
 export function copyMonth(source: MonthRecord, targetId: string, withRecurring = true): MonthRecord {
   const idMap = new Map<string, string>();
@@ -37,8 +35,7 @@ export function copyMonth(source: MonthRecord, targetId: string, withRecurring =
 }
 
 /**
- * If `currentMonthId` has no budget yet but an earlier month does, creates every missing month up to it,
- * each copied from the one before (so recurring items keep flowing). Returns null when nothing changes.
+ * Creates the current month only when the immediately preceding month has a plan.
  */
 export function rollForward(
   months: MonthRecord[],
@@ -48,22 +45,9 @@ export function rollForward(
   const earlier = months
     .filter((m) => compareMonthIds(m.id, currentMonthId) < 0 && m.categories.length > 0)
     .sort((a, b) => compareMonthIds(a.id, b.id));
-  let previous = earlier[earlier.length - 1];
+  const previous = earlier[earlier.length - 1];
   if (!previous) return null;
-
-  const created: MonthRecord[] = [];
-  let id = addMonths(previous.id, 1);
-  for (let i = 0; i < MAX_GAP_MONTHS && compareMonthIds(id, currentMonthId) <= 0; i++) {
-    const existing = months.find((m) => m.id === id);
-    if (existing) {
-      previous = existing;
-    } else {
-      const month = copyMonth(previous, id);
-      created.push(month);
-      previous = month;
-    }
-    id = addMonths(id, 1);
-  }
-  if (!created.length) return null;
+  if (addMonths(previous.id, 1) !== currentMonthId) return null;
+  const created = [copyMonth(previous, currentMonthId)];
   return { months: [...months, ...created].sort((a, b) => compareMonthIds(a.id, b.id)), created };
 }

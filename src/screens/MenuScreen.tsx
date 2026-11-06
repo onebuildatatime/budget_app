@@ -9,11 +9,16 @@ import { pickTextFile, shareTextFile } from '../logic/files';
 import { formatTripRange, toDateKey } from '../logic/period';
 import { triggerHaptic } from '../utils/haptics';
 import { biometricLabel, canUseLock, cancelDailyReminder, isNative, scheduleDailyReminder, unlock } from '../logic/device';
-import { deviceLocale } from '../logic/locale';
+import { appLocale } from '../logic/locale';
 import { fromDateKey } from '../logic/period';
+import { cloudSupported } from '../logic/cloud';
+import { disableSync, enableSync } from '../logic/sync';
+import { languages, systemLanguage, tr, trn, type LanguageChoice } from '../i18n';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, LargeTitle, SectionLabel, Divider, Button } from '../ui/primitives';
 import { Sheet } from '../ui/Sheet';
+import { parseCsv, type CsvTable } from '../logic/csvImport';
+import { CsvImportSheet } from './CsvImportSheet';
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
 
@@ -50,16 +55,20 @@ export function MenuScreen({
   const settings = useBudgetStore((s) => s.settings);
   const updateSettings = useBudgetStore((s) => s.updateSettings);
   const [lockLabel, setLockLabel] = useState('Face ID');
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
     if (isNative) biometricLabel().then(setLockLabel);
   }, []);
   const currencyLabel = currencyOptions.find((o) => o.code === preferences.currencyCode)?.label;
   const isTrip = book?.kind === 'trip';
-  const budgetName = book?.name ?? 'Budget';
+  const budgetName = book?.name ?? tr('Budget');
+  const languageName = (code: string) => languages.find((l) => l.code === code)?.name ?? code;
 
   const [notice, setNotice] = useState<Notice>(null);
   const [pending, setPending] = useState<BackupData | null>(null);
+  const [csvTable, setCsvTable] = useState<CsvTable | null>(null);
 
   const today = toDateKey(new Date());
 
@@ -69,7 +78,7 @@ export function MenuScreen({
       const message = await action();
       if (message) setNotice({ tone: 'ok', text: message });
     } catch (e) {
-      setNotice({ tone: 'error', text: e instanceof Error ? e.message : 'Something went wrong.' });
+      setNotice({ tone: 'error', text: e instanceof Error ? e.message : tr('Something went wrong.') });
     }
   };
 
@@ -77,20 +86,26 @@ export function MenuScreen({
     run(async () => {
       const backup = buildBackup(useBudgetStore.getState());
       await shareTextFile(`budget-buddy-backup-${today}.json`, JSON.stringify(backup, null, 2), 'application/json');
-      return 'Backup ready. Save it somewhere safe, like iCloud Drive or Google Drive.';
+      return tr('Backup ready. Save it somewhere safe, like iCloud Drive or Google Drive.');
     });
 
   const exportCsv = () =>
     run(async () => {
       const state = useBudgetStore.getState();
       await shareTextFile(`budget-buddy-transactions-${today}.csv`, transactionsCsv(materializeBooks(state), state.accounts), 'text/csv');
-      return 'Transactions exported.';
+      return tr('Transactions exported.');
     });
 
   const chooseBackup = () =>
     run(async () => {
       const text = await pickTextFile();
       if (text !== null) setPending(parseBackup(text));
+    });
+
+  const chooseCsv = () =>
+    run(async () => {
+      const text = await pickTextFile();
+      if (text !== null) setCsvTable(parseCsv(text));
     });
 
   const changeReminderTime = (deltaMinutes: number) =>
@@ -110,9 +125,9 @@ export function MenuScreen({
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
-        <LargeTitle>Menu</LargeTitle>
+        <LargeTitle>{tr('Menu')}</LargeTitle>
 
-        <SectionLabel>Budget</SectionLabel>
+        <SectionLabel>{tr('Budget')}</SectionLabel>
         <Row
           icon={isTrip ? 'map' : 'briefcase'}
           label={budgetName}
@@ -120,15 +135,15 @@ export function MenuScreen({
             isTrip && book?.trip
               ? formatTripRange(book.trip)
               : budgetCount > 1
-                ? `Switch between your ${budgetCount} budgets`
-                : 'Switch or add budgets'
+                ? tr('Switch between your {n} budgets', { n: budgetCount })
+                : tr('Switch or add budgets')
           }
           onPress={onOpenSwitcher}
         />
         <Divider inset={space.xl + 32} />
         {!isTrip && (
           <>
-            <Row icon="calendar" label="Months" value={`${monthCount}`} onPress={onOpenBudgets} />
+            <Row icon="calendar" label={tr('Months')} value={`${monthCount}`} onPress={onOpenBudgets} />
             <Divider inset={space.xl + 32} />
           </>
         )}
@@ -136,40 +151,72 @@ export function MenuScreen({
           <>
             <Row
               icon="sliders"
-              label={isTrip ? 'Edit trip budget' : `Edit ${getMonthLabel(monthId, deviceLocale)}`}
-              detail={isTrip ? 'Total, categories and subcategories' : 'Income, categories and subcategories'}
+              label={isTrip ? tr('Edit trip budget') : tr('Edit {month}', { month: getMonthLabel(monthId, appLocale()) })}
+              detail={isTrip ? tr('Total, categories and subcategories') : tr('Income, categories and subcategories')}
               onPress={onEditBudget}
             />
             <Divider inset={space.xl + 32} />
           </>
         )}
-        <Row icon="bar-chart-2" label="Trends" onPress={onOpenTrends} />
+        <Row icon="bar-chart-2" label={tr('Trends')} onPress={onOpenTrends} />
         <Divider inset={space.xl + 32} />
         {!isTrip && (
           <>
-            <Row icon="plus-circle" label="Set up another month" onPress={onNewBudget} />
+            <Row icon="plus-circle" label={tr('Set up another month')} onPress={onNewBudget} />
             <Divider inset={space.xl + 32} />
           </>
         )}
-        <Row icon="plus-square" label="New budget" detail="Monthly, or for a trip or event" onPress={onNewBook} />
+        <Row icon="plus-square" label={tr('New budget')} detail={tr('Monthly, or for a trip or event')} onPress={onNewBook} />
 
-        <SectionLabel>Money</SectionLabel>
-        <Row icon="credit-card" label="Accounts" value={`${accountCount}`} onPress={onOpenAccounts} />
+        <SectionLabel>{tr('Money')}</SectionLabel>
+        <Row icon="credit-card" label={tr('Accounts')} value={`${accountCount}`} onPress={onOpenAccounts} />
         <Divider inset={space.xl + 32} />
         <Row
           icon="dollar-sign"
-          label="Currency"
-          detail={`For ${budgetName}`}
+          label={tr('Currency')}
+          detail={tr('For {name}', { name: budgetName })}
           value={currencyLabel ?? preferences.currencyCode}
           onPress={onOpenCurrency}
         />
 
-        <SectionLabel>Data</SectionLabel>
-        <Row icon="upload-cloud" label="Back up everything" detail="All budgets, goals and accounts in one file" onPress={backUp} />
+        <SectionLabel>{tr('Data')}</SectionLabel>
+        {cloudSupported && (
+          <>
+            <SwitchRow
+              icon="cloud"
+              label={tr('Sync with iCloud')}
+              detail={
+                settings.icloud.enabled
+                  ? settings.icloud.lastSyncAt
+                    ? tr('On. Last synced {time}', { time: syncTime(settings.icloud.lastSyncAt) })
+                    : tr('On')
+                  : tr('Keep your iPhone and iPad up to date')
+              }
+              value={settings.icloud.enabled}
+              disabled={syncing}
+              onChange={(on) =>
+                run(async () => {
+                  if (!on) return disableSync();
+                  setSyncing(true);
+                  try {
+                    await enableSync();
+                  } finally {
+                    setSyncing(false);
+                  }
+                  return tr('iCloud sync is on. Turn it on with the same Apple Account on your other devices.');
+                })
+              }
+            />
+            <Divider inset={space.xl + 32} />
+          </>
+        )}
+        <Row icon="upload-cloud" label={tr('Back up everything')} detail={tr('All budgets, goals and accounts in one file')} onPress={backUp} />
         <Divider inset={space.xl + 32} />
-        <Row icon="download-cloud" label="Restore from a backup" onPress={chooseBackup} />
+        <Row icon="download-cloud" label={tr('Restore from a backup')} onPress={chooseBackup} />
         <Divider inset={space.xl + 32} />
-        <Row icon="file-text" label="Export transactions" detail="CSV for Excel, Numbers or Sheets" onPress={exportCsv} />
+        <Row icon="file-text" label={tr('Export transactions')} detail={tr('CSV for Excel, Numbers or Sheets')} onPress={exportCsv} />
+        <Divider inset={space.xl + 32} />
+        <Row icon="download" label={tr('Import CSV')} onPress={chooseCsv} />
         {notice && (
           <View style={[styles.notice, { backgroundColor: p.fill }]}>
             <Feather
@@ -181,19 +228,32 @@ export function MenuScreen({
           </View>
         )}
         <Text style={[t.caption, styles.footnote, { color: p.textTertiary }]}>
-          Your data is stored only on this phone. Back up regularly so you can restore it on a new one.
+          {settings.icloud.enabled
+            ? tr('Your data is stored on this phone and in your iCloud account. Budget Buddy has no servers.')
+            : tr('Your data is stored only on this phone. Back up regularly so you can restore it on a new one.')}
         </Text>
 
-        <SectionLabel>Preferences</SectionLabel>
+        <SectionLabel>{tr('Preferences')}</SectionLabel>
+        <Row
+          icon="globe"
+          label={tr('Language')}
+          value={languageName(settings.language === 'system' ? systemLanguage : settings.language)}
+          onPress={() => setLanguageOpen(true)}
+        />
+        <Divider inset={space.xl + 32} />
         {!isNative && (
           <Text style={[t.caption, styles.footnote, { color: p.textTertiary, paddingTop: 0, paddingBottom: space.sm }]}>
-            Reminders, app lock and automatic backups work in the iPhone and Android app.
+            {tr('Reminders, app lock and automatic backups work in the iPhone and Android app.')}
           </Text>
         )}
         <SwitchRow
           icon="bell"
-          label="Daily reminder"
-          detail={settings.reminder.enabled ? `Every day at ${timeLabel(settings.reminder.hour, settings.reminder.minute)}` : 'A nudge to log what you spent'}
+          label={tr('Daily reminder')}
+          detail={
+            settings.reminder.enabled
+              ? tr('Every day at {time}', { time: timeLabel(settings.reminder.hour, settings.reminder.minute) })
+              : tr('A nudge to log what you spent')
+          }
           value={settings.reminder.enabled}
           disabled={!isNative}
           onChange={(on) =>
@@ -204,7 +264,7 @@ export function MenuScreen({
                 return;
               }
               const ok = await scheduleDailyReminder(settings.reminder.hour, settings.reminder.minute);
-              if (!ok) throw new Error('Allow notifications for Budget Buddy in your phone settings to get reminders.');
+              if (!ok) throw new Error(tr('Allow notifications for Budget Buddy in your phone settings to get reminders.'));
               updateSettings({ reminder: { ...settings.reminder, enabled: true } });
             })
           }
@@ -212,7 +272,7 @@ export function MenuScreen({
         {settings.reminder.enabled && (
           <View style={styles.timeRow}>
             <Pressable
-              accessibilityLabel="Earlier"
+              accessibilityLabel={tr('Earlier')}
               hitSlop={10}
               onPress={() => changeReminderTime(-30)}
               style={[styles.timeButton, { backgroundColor: p.fill }]}
@@ -223,7 +283,7 @@ export function MenuScreen({
               {timeLabel(settings.reminder.hour, settings.reminder.minute)}
             </Text>
             <Pressable
-              accessibilityLabel="Later"
+              accessibilityLabel={tr('Later')}
               hitSlop={10}
               onPress={() => changeReminderTime(30)}
               style={[styles.timeButton, { backgroundColor: p.fill }]}
@@ -235,14 +295,14 @@ export function MenuScreen({
         <Divider inset={space.xl + 32} />
         <SwitchRow
           icon="lock"
-          label={`Lock with ${lockLabel}`}
-          detail="Asks when you open the app"
+          label={tr('Lock with {method}', { method: lockLabel })}
+          detail={tr('Asks when you open the app')}
           value={settings.lock}
           disabled={!isNative}
           onChange={(on) =>
             run(async () => {
               if (on) {
-                if (!(await canUseLock())) throw new Error(`Set up ${lockLabel} or a passcode on your phone first.`);
+                if (!(await canUseLock())) throw new Error(tr('Set up {method} or a passcode on your phone first.', { method: lockLabel }));
                 if (!(await unlock())) return;
               }
               updateSettings({ lock: on });
@@ -252,22 +312,24 @@ export function MenuScreen({
         <Divider inset={space.xl + 32} />
         <SwitchRow
           icon="archive"
-          label="Automatic backups"
+          label={tr('Automatic backups')}
           detail={
             settings.autoBackup
-              ? `Daily, last 7 kept in Files › Budget Buddy › Backups${
-                  settings.lastAutoBackup
-                    ? `. Last: ${fromDateKey(settings.lastAutoBackup).toLocaleDateString(deviceLocale, { month: 'short', day: 'numeric' })}`
-                    : ''
-                }`
-              : 'Off'
+              ? tr('Daily, last 7 kept in Files › Budget Buddy › Backups') +
+                (settings.lastAutoBackup
+                  ? '. ' +
+                    tr('Last: {date}', {
+                      date: fromDateKey(settings.lastAutoBackup).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' }),
+                    })
+                  : '')
+              : tr('Off')
           }
           value={settings.autoBackup}
           disabled={!isNative}
           onChange={(on) => updateSettings({ autoBackup: on })}
         />
 
-        <SectionLabel>Appearance</SectionLabel>
+        <SectionLabel>{tr('Appearance')}</SectionLabel>
         <View style={styles.swatches}>
           {appThemeOrder.map((id) => {
             const selected = preferences.appThemeId === id;
@@ -284,43 +346,87 @@ export function MenuScreen({
           })}
         </View>
         <Text style={[t.caption, { color: p.textTertiary, paddingHorizontal: space.xl }]}>
-          Light and dark mode follow your phone's setting.
+          {tr("Light and dark mode follow your phone's setting.")}
         </Text>
       </ScrollView>
 
       <Sheet visible={!!pending} onClose={() => setPending(null)}>
         {pending && pendingStats && (
           <View style={styles.sheet}>
-            <Text style={[t.title, { color: p.text }]}>Replace your data?</Text>
+            <Text style={[t.title, { color: p.text }]}>{tr('Replace your data?')}</Text>
             <Text style={[t.body, { color: p.textSecondary, marginTop: space.sm }]}>
-              This backup has {pendingStats.budgets} {pendingStats.budgets === 1 ? 'budget' : 'budgets'},{' '}
-              {pendingStats.months} {pendingStats.months === 1 ? 'month' : 'months'}, {pendingStats.transactions}{' '}
-              transactions, {pending.goals.length} goals and {pending.accounts.length} accounts.
+              {tr('This backup has: {contents}.', {
+                contents: [
+                  trn(pendingStats.budgets, '{n} budget', '{n} budgets'),
+                  trn(pendingStats.months, '{n} month', '{n} months'),
+                  trn(pendingStats.transactions, '{n} transaction', '{n} transactions'),
+                  trn(pending.goals.length, '{n} goal', '{n} goals'),
+                  trn(pending.accounts.length, '{n} account', '{n} accounts'),
+                ].join(', '),
+              })}
             </Text>
             <Text style={[t.body, { color: p.warning, marginTop: space.md }]}>
-              Everything currently in the app will be replaced. Back up first if you might need it.
+              {tr('Everything currently in the app will be replaced. Back up first if you might need it.')}
             </Text>
             <View style={{ gap: space.sm, marginTop: space.xl }}>
               <Button
-                label="Replace with backup"
+                label={tr('Replace with backup')}
                 onPress={() => {
                   restoreBackup(pending);
                   setPending(null);
                   triggerHaptic('success');
-                  setNotice({ tone: 'ok', text: 'Backup restored.' });
+                  setNotice({ tone: 'ok', text: tr('Backup restored.') });
                 }}
               />
-              <Button label="Cancel" variant="secondary" onPress={() => setPending(null)} />
+              <Button label={tr('Cancel')} variant="secondary" onPress={() => setPending(null)} />
             </View>
           </View>
         )}
+      </Sheet>
+
+      {csvTable && <CsvImportSheet table={csvTable} onClose={() => setCsvTable(null)} onImported={(count, planOnly) => {
+        setCsvTable(null);
+        setNotice({ tone: 'ok', text: planOnly ? tr('Budget created.') : tr('{n} transactions added.', { n: count }) });
+        triggerHaptic('success');
+      }} />}
+
+      <Sheet visible={languageOpen} onClose={() => setLanguageOpen(false)}>
+        <View style={styles.sheet}>
+          <Text style={[t.title, { color: p.text, marginBottom: space.md }]}>{tr('Language')}</Text>
+          {(['system', ...languages.map((l) => l.code)] as LanguageChoice[]).map((code) => {
+            const selected = settings.language === code;
+            return (
+              <Pressable
+                key={code}
+                onPress={() => {
+                  setLanguageOpen(false);
+                  updateSettings({ language: code });
+                }}
+                style={({ pressed }) => [styles.languageRow, pressed && { backgroundColor: p.fill }]}
+              >
+                <Text style={[t.body, { color: p.text, flex: 1 }]}>
+                  {code === 'system' ? tr('Same as phone ({language})', { language: languageName(systemLanguage) }) : languageName(code)}
+                </Text>
+                {selected && <Feather name="check" size={18} color={p.accent} />}
+              </Pressable>
+            );
+          })}
+        </View>
       </Sheet>
     </Screen>
   );
 }
 
+const syncTime = (at: number) => {
+  const date = new Date(at);
+  const today = toDateKey(date) === toDateKey(new Date());
+  return today
+    ? date.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })
+    : date.toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' });
+};
+
 const timeLabel = (hour: number, minute: number) =>
-  new Date(2026, 0, 1, hour, minute).toLocaleTimeString(deviceLocale, { hour: 'numeric', minute: '2-digit' });
+  new Date(2026, 0, 1, hour, minute).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' });
 
 function SwitchRow({
   icon,
@@ -406,5 +512,6 @@ const styles = StyleSheet.create({
     paddingLeft: space.xl + 32,
     paddingBottom: space.md,
   },
+  languageRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderRadius: 10 },
   timeButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

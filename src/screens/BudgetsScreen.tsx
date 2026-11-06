@@ -12,7 +12,8 @@ import {
 } from '../../budgetModel';
 import { usePalette, type as t, space, toneColor } from '../ui/theme';
 import { Screen, Header, Divider, ProgressBar, Button } from '../ui/primitives';
-import { deviceLocale } from '../logic/locale';
+import { appLocale } from '../logic/locale';
+import { tr, trn } from '../i18n';
 
 export function BudgetsScreen({
   viewingMonthId,
@@ -35,17 +36,17 @@ export function BudgetsScreen({
   return (
     <Screen>
       <Header
-        title={budgetName ? `${budgetName} · Months` : 'Months'}
+        title={budgetName ? `${budgetName} · ${tr('Months')}` : tr('Months')}
         onBack={onBack}
         right={
-          <Pressable onPress={onCreate} hitSlop={10} accessibilityLabel="New month">
+          <Pressable onPress={onCreate} hitSlop={10} accessibilityLabel={tr('New month')}>
             <Feather name="plus" size={22} color={p.accent} />
           </Pressable>
         }
       />
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
         <Text style={[t.caption, styles.intro, { color: p.textSecondary }]}>
-          Each month has its own plan. Tap one to open it.
+          {tr('Each month has its own plan. Tap one to open it.')}
         </Text>
         {sorted.map((m, i) => {
           const planned = getTotalPlanned(m);
@@ -59,15 +60,17 @@ export function BudgetsScreen({
                 style={({ pressed }) => [styles.row, pressed && { backgroundColor: p.fill }]}
               >
                 <View style={styles.rowLine}>
-                  <Text style={[t.bodyStrong, { color: p.text, flex: 1 }]}>{getMonthLabel(m.id, deviceLocale)}</Text>
-                  {m.id === currentMonthId && <Badge label="This month" color={p.accent} />}
+                  <Text style={[t.bodyStrong, { color: p.text, flex: 1 }]}>{getMonthLabel(m.id, appLocale())}</Text>
+                  {m.id === currentMonthId && <Badge label={tr('This month')} color={p.accent} />}
                   {viewing && <Feather name="check" size={18} color={p.accent} />}
                 </View>
                 <ProgressBar ratio={ratio} color={toneColor(p, ratio)} />
                 <Text style={[t.caption, { color: p.textSecondary }]}>
-                  {currency(spent, currencyCode)} spent of {currency(planned, currencyCode)} ·{' '}
-                  {plural(m.categories.length, 'category', 'categories')} ·{' '}
-                  {plural(m.transactions.length, 'transaction', 'transactions')}
+                  {[
+                    tr('{spent} spent of {planned}', { spent: currency(spent, currencyCode), planned: currency(planned, currencyCode) }),
+                    trn(m.categories.length, '{n} category', '{n} categories'),
+                    trn(m.transactions.length, '{n} transaction', '{n} transactions'),
+                  ].join(' · ')}
                 </Text>
               </Pressable>
               {i < sorted.length - 1 && <Divider inset={space.xl} />}
@@ -75,14 +78,12 @@ export function BudgetsScreen({
           );
         })}
         <View style={{ paddingHorizontal: space.xl, marginTop: space.xl }}>
-          <Button label="Set up another month" variant="secondary" onPress={onCreate} />
+          <Button label={tr('Set up another month')} variant="secondary" onPress={onCreate} />
         </View>
       </ScrollView>
     </Screen>
   );
 }
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function Badge({ label, color }: { label: string; color: string }) {
   return (

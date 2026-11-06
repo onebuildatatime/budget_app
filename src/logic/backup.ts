@@ -1,6 +1,8 @@
 import type { AppPreferences, BankAccount, Goal, MonthRecord } from '../../budgetModel';
 import { INCOME_CATEGORY_ID } from '../../budgetModel';
 import { materializeBooks, type BooksState, type BudgetBook } from './books';
+import { t } from '../i18n';
+import { toDateKey } from './period';
 
 export const BACKUP_APP_ID = 'budget-buddy';
 export const BACKUP_VERSION = 1;
@@ -47,13 +49,13 @@ export function parseBackup(text: string): BackupData {
   try {
     json = JSON.parse(text);
   } catch {
-    throw new Error("This file isn't a Budget Buddy backup (it's not valid JSON).");
+    throw new Error(t("This file isn't a Budget Buddy backup (it's not valid JSON)."));
   }
   if (!isObject(json) || json.app !== BACKUP_APP_ID || !isObject(json.data)) {
-    throw new Error("This file isn't a Budget Buddy backup.");
+    throw new Error(t("This file isn't a Budget Buddy backup."));
   }
   if (typeof json.version !== 'number' || json.version > BACKUP_VERSION) {
-    throw new Error('This backup was made by a newer version of the app. Update the app and try again.');
+    throw new Error(t('This backup was made by a newer version of the app. Update the app and try again.'));
   }
   const data = json.data;
   const budgets = data.budgets;
@@ -64,10 +66,10 @@ export function parseBackup(text: string): BackupData {
       (b) => isObject(b) && typeof b.id === 'string' && typeof b.name === 'string' && Array.isArray(b.months) && b.months.every(isMonth),
     )
   ) {
-    throw new Error('This backup is damaged: its budgets could not be read.');
+    throw new Error(t('This backup is damaged: its budgets could not be read.'));
   }
   if (!Array.isArray(data.accounts) || !Array.isArray(data.goals) || !isObject(data.preferences)) {
-    throw new Error('This backup is damaged: accounts, goals or settings are missing.');
+    throw new Error(t('This backup is damaged: accounts, goals or settings are missing.'));
   }
   const activeBudgetId =
     typeof data.activeBudgetId === 'string' && budgets.some((b) => b.id === data.activeBudgetId)
@@ -100,7 +102,7 @@ export function transactionsCsv(books: BudgetBook[], accounts: BankAccount[]): s
       for (const t of sorted) {
         const income = t.kind === 'income' || t.categoryId === INCOME_CATEGORY_ID;
         rows.push([
-          t.happenedAt.slice(0, 10),
+          toDateKey(new Date(t.happenedAt)),
           book.name,
           month.id,
           income ? 'Income' : 'Expense',

@@ -17,7 +17,8 @@ import { Screen, SectionLabel, ProgressBar, Button } from '../ui/primitives';
 import { MonthSwitcher } from '../ui/MonthSwitcher';
 import { TransactionRow } from '../ui/TransactionRow';
 import { BudgetPill } from '../ui/BudgetPill';
-import { deviceLocale } from '../logic/locale';
+import { appLocale } from '../logic/locale';
+import { tr, trn } from '../i18n';
 
 export function HomeScreen({
   monthId,
@@ -30,6 +31,7 @@ export function HomeScreen({
   onSeeAll,
   onEditTransaction,
   onOpenTrends,
+  onImportCsv,
 }: {
   monthId: string;
   onMonthChange: (id: string) => void;
@@ -41,6 +43,7 @@ export function HomeScreen({
   onSeeAll: () => void;
   onEditTransaction: (tx: Transaction) => void;
   onOpenTrends: () => void;
+  onImportCsv: () => void;
 }) {
   const p = usePalette();
   const months = useBudgetStore((s) => s.months);
@@ -60,7 +63,7 @@ export function HomeScreen({
     </View>
   );
 
-  if (!month || month.categories.length === 0) {
+  if (!month || (month.categories.length === 0 && month.transactions.length === 0)) {
     return (
       <Screen>
         {top}
@@ -69,19 +72,20 @@ export function HomeScreen({
             <Feather name="pie-chart" size={28} color={p.textSecondary} />
           </View>
           <Text style={[t.title, { color: p.text, textAlign: 'center' }]}>
-            {month ? 'No categories yet' : `${getMonthLabel(monthId, deviceLocale)} isn't set up yet`}
+            {month ? tr('No categories yet') : tr("{month} isn't set up yet", { month: getMonthLabel(monthId, appLocale()) })}
           </Text>
           <Text style={[t.body, { color: p.textSecondary, textAlign: 'center', marginTop: space.sm }]}>
             {month
-              ? 'Add categories to start tracking this month.'
-              : 'Copy a previous month, start from the 50/30/20 rule, or build one from scratch.'}
+              ? tr('Add categories to start tracking this month.')
+              : tr('Copy a previous month, start from the 50/30/20 rule, or build one from scratch.')}
           </Text>
-          <View style={{ alignSelf: 'stretch', marginTop: space.xl }}>
+          <View style={{ alignSelf: 'stretch', marginTop: space.xl, gap: space.sm }}>
             {month ? (
-              <Button label="Set up categories" onPress={onEditBudget} />
+              <Button label={tr('Set up categories')} onPress={onEditBudget} />
             ) : (
-              <Button label={`Set up ${getMonthLabel(monthId, deviceLocale)}`} onPress={onCreateBudget} />
+              <Button label={tr('Set up {month}', { month: getMonthLabel(monthId, appLocale()) })} onPress={onCreateBudget} />
             )}
+            <Button label={tr('Import CSV')} variant="secondary" onPress={onImportCsv} />
           </View>
         </View>
       </Screen>
@@ -106,9 +110,11 @@ export function HomeScreen({
     const { start } = tripPeriod(trip);
     if (today < start) {
       const until = daysBetween(today, start);
-      return `Starts in ${until} ${until === 1 ? 'day' : 'days'} · about ${currency(left / tripLength(trip), currencyCode)} a day`;
+      return trn(until, 'Starts in {n} day · about {amount} a day', 'Starts in {n} days · about {amount} a day', {
+        amount: currency(left / tripLength(trip), currencyCode),
+      });
     }
-    return 'This trip has ended';
+    return tr('This trip has ended');
   })();
 
   return (
@@ -118,36 +124,40 @@ export function HomeScreen({
 
         <View style={styles.hero}>
           <Text style={[t.caption, { color: p.textSecondary }]}>
-            {left < 0 ? 'Over budget' : trip ? 'Left for this trip' : 'Left to spend'}
+            {planned <= 0 ? tr('Spent') : left < 0 ? tr('Over budget') : trip ? tr('Left for this trip') : tr('Left to spend')}
           </Text>
-          <Text style={[t.display, { color: left >= 0 ? p.text : p.negative, marginVertical: space.xs }]}>
-            {currency(Math.abs(left), currencyCode)}
+          <Text style={[t.display, { color: planned <= 0 || left >= 0 ? p.text : p.negative, marginVertical: space.xs }]}>
+            {currency(planned <= 0 ? spent : Math.abs(left), currencyCode)}
           </Text>
-          {trip && book?.conversion && (
+          {trip && book?.conversion && planned > 0 && (
             <Text style={[t.body, { color: p.textSecondary }]}>
               ≈ {currency(Math.abs(left) * book.conversion.rate, book.conversion.currencyCode)}
             </Text>
           )}
-          <View style={{ marginTop: space.md }}>
+          {planned > 0 && <View style={{ marginTop: space.md }}>
             <ProgressBar ratio={ratio} color={toneColor(p, ratio)} height={6} />
-          </View>
+          </View>}
           <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>
-            {currency(spent, currencyCode)} of {currency(planned, currencyCode)}
-            {daysLeft !== null ? ` · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left` : ''}
+            {planned <= 0 ? tr('No budget set yet') : tr('{spent} of {planned}', { spent: currency(spent, currencyCode), planned: currency(planned, currencyCode) })}
+            {planned > 0 && daysLeft !== null ? ` · ${trn(daysLeft, '{n} day left', '{n} days left')}` : ''}
           </Text>
-          {tripNote && <Text style={[t.caption, { color: p.textSecondary, marginTop: 2 }]}>{tripNote}</Text>}
+          {planned > 0 && tripNote && <Text style={[t.caption, { color: p.textSecondary, marginTop: 2 }]}>{tripNote}</Text>}
           {daysLeft !== null && left > 0 && (
             <Text style={[t.caption, { color: p.textSecondary, marginTop: 2 }]}>
-              About {currency(left / daysLeft, currencyCode)} a day
+              {tr('About {amount} a day', { amount: currency(left / daysLeft, currencyCode) })}
             </Text>
           )}
           <Pressable onPress={onOpenTrends} hitSlop={8} style={styles.trendsLink}>
             <Feather name="bar-chart-2" size={16} color={p.accent} />
-            <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>Trends</Text>
+            <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Trends')}</Text>
+          </Pressable>
+          <Pressable onPress={onImportCsv} hitSlop={8} style={styles.trendsLink} accessibilityRole="button">
+            <Feather name="download" size={16} color={p.accent} />
+            <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Import CSV')}</Text>
           </Pressable>
         </View>
 
-        <SectionLabel right={<Link label="Edit" onPress={onEditBudget} />}>Categories</SectionLabel>
+        <SectionLabel right={<Link label={tr('Edit')} onPress={onEditBudget} />}>{tr('Categories')}</SectionLabel>
         {summaries.map((s) => (
           <Pressable
             key={s.category.id}
@@ -170,25 +180,25 @@ export function HomeScreen({
         {uncategorised > 0 && (
           <View style={styles.category}>
             <View style={styles.categoryLine}>
-              <Text style={[t.body, { color: p.textSecondary, flex: 1 }]}>Uncategorised</Text>
+              <Text style={[t.body, { color: p.textSecondary, flex: 1 }]}>{tr('Uncategorised')}</Text>
               <Text style={[t.amount, { color: p.textSecondary }]}>{currency(uncategorised, currencyCode)}</Text>
             </View>
           </View>
         )}
 
-        <SectionLabel right={recent.length > 0 ? <Link label="See all" onPress={onSeeAll} /> : undefined}>
-          Recent
+        <SectionLabel right={recent.length > 0 ? <Link label={tr('See all')} onPress={onSeeAll} /> : undefined}>
+          {tr('Recent')}
         </SectionLabel>
         {recent.length === 0 ? (
           <Text style={[t.body, { color: p.textSecondary, paddingHorizontal: space.xl }]}>
-            Nothing yet. Tap + to log your first expense.
+            {tr('Nothing yet. Tap + to log your first expense.')}
           </Text>
         ) : (
           recent.map((tx) => (
             <TransactionRow
               key={tx.id}
               transaction={tx}
-              categoryName={categoryNames.get(tx.categoryId) ?? 'Uncategorised'}
+              categoryName={categoryNames.get(tx.categoryId) ?? tr('Uncategorised')}
               currencyCode={currencyCode}
               onPress={() => onEditTransaction(tx)}
             />

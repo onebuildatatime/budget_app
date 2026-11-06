@@ -19,7 +19,8 @@ import { usePalette, type as t, space } from '../ui/theme';
 import { Button, Chip } from '../ui/primitives';
 import { DateRangePicker } from '../ui/DateRangePicker';
 import { cleanAmountInput, toAmount } from './CategorySheet';
-import { deviceLocale } from '../logic/locale';
+import { appLocale } from '../logic/locale';
+import { tr, trn } from '../i18n';
 
 export type WizardResult = {
   name: string;
@@ -129,7 +130,7 @@ export function BudgetWizard({
     <View style={styles.root}>
       <View style={styles.header}>
         {step > 0 || onCancel ? (
-          <Pressable onPress={back} hitSlop={12} accessibilityLabel="Back">
+          <Pressable onPress={back} hitSlop={12} accessibilityLabel={tr('Back')}>
             <Feather name="chevron-left" size={26} color={p.text} />
           </Pressable>
         ) : (
@@ -151,20 +152,20 @@ export function BudgetWizard({
       >
         {step === 0 && (
           <>
-            <Text style={[t.title, { color: p.text, fontSize: 26 }]}>What are you budgeting?</Text>
+            <Text style={[t.title, { color: p.text, fontSize: 26 }]}>{tr('What are you budgeting?')}</Text>
             <Text style={[t.body, { color: p.textSecondary, marginTop: space.sm, marginBottom: space.xl }]}>
-              You can add more budgets later and switch between them.
+              {tr('You can add more budgets later and switch between them.')}
             </Text>
             <KindCard
               icon="calendar"
-              title="Monthly budget"
-              detail="Plan each month: income, bills, everyday spending and saving."
+              title={tr('Monthly budget')}
+              detail={tr('Plan each month: income, bills, everyday spending and saving.')}
               onPress={() => chooseKind('monthly')}
             />
             <KindCard
               icon="map"
-              title="Trip or event"
-              detail="One total for a set of dates: a holiday, a wedding, a move."
+              title={tr('Trip or event')}
+              detail={tr('One total for a set of dates: a holiday, a wedding, a move.')}
               onPress={() => chooseKind('trip')}
             />
           </>
@@ -173,28 +174,28 @@ export function BudgetWizard({
         {step === 1 && (
           <>
             <Text style={[t.title, { color: p.text, fontSize: 26 }]}>
-              {kind === 'trip' ? 'Trip details' : 'The basics'}
+              {kind === 'trip' ? tr('Trip details') : tr('The basics')}
             </Text>
 
-            <Label>Name</Label>
+            <Label>{tr('Name')}</Label>
             <TextInput
               value={name}
               onChangeText={setName}
-              placeholder={kind === 'trip' ? 'e.g. Japan 2027' : 'e.g. Personal, Household'}
+              placeholder={kind === 'trip' ? tr('e.g. Japan 2027') : tr('e.g. Personal, Household')}
               placeholderTextColor={p.textTertiary}
               style={[t.body, styles.field, { color: p.text, backgroundColor: p.fill }]}
             />
 
             {kind === 'trip' && (
               <>
-                <Label right={tripDates ? `${tripLength(tripDates)} days` : undefined}>
-                  {tripDates ? formatTripRange(tripDates) : trip.start ? 'Now pick the last day' : 'Pick the first day'}
+                <Label right={tripDates ? trn(tripLength(tripDates), '{n} day', '{n} days') : undefined}>
+                  {tripDates ? formatTripRange(tripDates) : trip.start ? tr('Now pick the last day') : tr('Pick the first day')}
                 </Label>
                 <DateRangePicker start={trip.start} end={trip.end} onChange={(s, e) => setTrip({ start: s, end: e })} />
               </>
             )}
 
-            <Label>Currency</Label>
+            <Label>{tr('Currency')}</Label>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
               {currencies.map((code) => (
                 <Chip
@@ -219,7 +220,7 @@ export function BudgetWizard({
               />
             )}
 
-            <Label>{kind === 'trip' ? 'Total budget for the trip' : 'Monthly take-home income'}</Label>
+            <Label>{kind === 'trip' ? tr('Total budget for the trip') : tr('Monthly take-home income')}</Label>
             <TextInput
               value={amount}
               onChangeText={(v) => setAmount(cleanAmountInput(v))}
@@ -230,12 +231,12 @@ export function BudgetWizard({
             />
             {kind === 'trip' && tripDates && value > 0 && (
               <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>
-                About {currency(value / tripLength(tripDates), currencyCode)} a day
+                {tr('About {amount} a day', { amount: currency(value / tripLength(tripDates), currencyCode) })}
               </Text>
             )}
             {kind === 'monthly' && (
               <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>
-                What lands in your account each month after tax. Starts in {getMonthLabel(monthId, deviceLocale)}.
+                {tr('What lands in your account each month after tax. Starts in {month}.', { month: getMonthLabel(monthId, appLocale()) })}
               </Text>
             )}
           </>
@@ -243,22 +244,22 @@ export function BudgetWizard({
 
         {step === 2 && (
           <>
-            <Text style={[t.title, { color: p.text, fontSize: 26 }]}>How do you want to start?</Text>
+            <Text style={[t.title, { color: p.text, fontSize: 26 }]}>{tr('How do you want to start?')}</Text>
             <View style={{ marginTop: space.lg }}>
               {kind === 'trip' ? (
                 <>
                   <StartCard
                     selected={start === 'template'}
                     onPress={() => setStart('template')}
-                    title="Typical trip"
-                    badge="Recommended"
-                    detail="Travel, accommodation, food, local transport, activities, shopping and a buffer."
+                    title={tr('Typical trip')}
+                    badge={tr('Recommended')}
+                    detail={tr('Travel, accommodation, food, local transport, activities, shopping and a buffer.')}
                   />
                   <StartCard
                     selected={start === 'empty'}
                     onPress={() => setStart('empty')}
-                    title="Start empty"
-                    detail="Add your own categories."
+                    title={tr('Start empty')}
+                    detail={tr('Add your own categories.')}
                   />
                 </>
               ) : (
@@ -266,23 +267,25 @@ export function BudgetWizard({
                   <StartCard
                     selected={start === 'template'}
                     onPress={() => setStart('template')}
-                    title="50/30/20 rule"
-                    badge="Recommended"
-                    detail="Half on needs, 30% on wants, 20% on savings. The most widely used way to budget."
+                    title={tr('50/30/20 rule')}
+                    badge={tr('Recommended')}
+                    detail={tr('Half on needs, 30% on wants, 20% on savings. The most widely used way to budget.')}
                   />
                   {copySource && (
                     <StartCard
                       selected={start === 'copy'}
                       onPress={() => setStart('copy')}
-                      title={`Same categories as ${copySource.budgetName}`}
-                      detail={`${copySource.month.categories.length} categories from ${getMonthLabel(copySource.month.id, deviceLocale)}.`}
+                      title={tr('Same categories as {name}', { name: copySource.budgetName })}
+                      detail={trn(copySource.month.categories.length, '{n} category from {month}.', '{n} categories from {month}.', {
+                        month: getMonthLabel(copySource.month.id, appLocale()),
+                      })}
                     />
                   )}
                   <StartCard
                     selected={start === 'empty'}
                     onPress={() => setStart('empty')}
-                    title="Start empty"
-                    detail="Add your own categories."
+                    title={tr('Start empty')}
+                    detail={tr('Add your own categories.')}
                   />
                 </>
               )}
@@ -290,7 +293,7 @@ export function BudgetWizard({
 
             {preview.length > 0 && (
               <>
-                <Label>You'll start with</Label>
+                <Label>{tr("You'll start with")}</Label>
                 <View style={[styles.preview, { borderColor: p.hairline }]}>
                   {preview.map((c) => (
                     <View key={c.id} style={styles.previewRow}>
@@ -302,7 +305,7 @@ export function BudgetWizard({
                   ))}
                 </View>
                 <Text style={[t.caption, { color: p.textTertiary, marginTop: space.sm }]}>
-                  You can rename, resize or delete any of these afterwards.
+                  {tr('You can rename, resize or delete any of these afterwards.')}
                 </Text>
               </>
             )}
@@ -313,9 +316,9 @@ export function BudgetWizard({
       {step > 0 && (
         <View style={styles.footer}>
           {step === 1 ? (
-            <Button label="Continue" onPress={() => setStep(2)} disabled={!detailsValid} />
+            <Button label={tr('Continue')} onPress={() => setStep(2)} disabled={!detailsValid} />
           ) : (
-            <Button label={kind === 'trip' ? 'Create trip budget' : 'Create budget'} onPress={create} />
+            <Button label={kind === 'trip' ? tr('Create trip budget') : tr('Create budget')} onPress={create} />
           )}
         </View>
       )}

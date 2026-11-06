@@ -9,6 +9,7 @@ import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, LargeTitle, ProgressBar, Button } from '../ui/primitives';
 import { Sheet } from '../ui/Sheet';
 import { cleanAmountInput, toAmount } from './CategorySheet';
+import { tr, trn } from '../i18n';
 
 export function GoalsScreen() {
   const p = usePalette();
@@ -57,25 +58,25 @@ export function GoalsScreen() {
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} showsVerticalScrollIndicator={false}>
         <LargeTitle
           right={
-            <Pressable onPress={() => setFormGoal('new')} hitSlop={10} accessibilityLabel="New goal">
+            <Pressable onPress={() => setFormGoal('new')} hitSlop={10} accessibilityLabel={tr('New goal')}>
               <Feather name="plus" size={24} color={p.accent} />
             </Pressable>
           }
         >
-          Goals
+          {tr('Goals')}
         </LargeTitle>
 
         {goals.length === 0 ? (
           <View style={styles.empty}>
             <Text style={[t.body, { color: p.textSecondary, textAlign: 'center', marginBottom: space.lg }]}>
-              Save towards something: a trip, an emergency fund, a new laptop.
+              {tr('Save towards something: a trip, an emergency fund, a new laptop.')}
             </Text>
-            <Button label="Create a goal" onPress={() => setFormGoal('new')} />
+            <Button label={tr('Create a goal')} onPress={() => setFormGoal('new')} />
           </View>
         ) : (
           <>
             <View style={styles.summary}>
-              <Text style={[t.caption, { color: p.textSecondary }]}>Total saved</Text>
+              <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Total saved')}</Text>
               <Text style={[t.display, { color: p.text, marginVertical: space.xs }]}>
                 {currency(totalSaved, currencyCode)}
               </Text>
@@ -83,7 +84,7 @@ export function GoalsScreen() {
                 <ProgressBar ratio={totalTarget ? totalSaved / totalTarget : 0} color={p.positive} height={6} />
               </View>
               <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>
-                of {currency(totalTarget, currencyCode)} across {goals.length} {goals.length === 1 ? 'goal' : 'goals'}
+                {trn(goals.length, 'of {amount} across {n} goal', 'of {amount} across {n} goals', { amount: currency(totalTarget, currencyCode) })}
               </Text>
             </View>
 
@@ -116,11 +117,11 @@ export function GoalsScreen() {
                 }}
                 hitSlop={10}
               >
-                <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>Edit goal</Text>
+                <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Edit goal')}</Text>
               </Pressable>
             </View>
             <Text style={[t.caption, { color: p.textSecondary, marginTop: space.xs }]}>
-              {currency(selected.saved, currencyCode)} of {currency(selected.target, currencyCode)}
+              {tr('{spent} of {planned}', { spent: currency(selected.saved, currencyCode), planned: currency(selected.target, currencyCode) })}
             </Text>
             <TextInput
               value={amount}
@@ -132,9 +133,9 @@ export function GoalsScreen() {
               style={[t.display, styles.input, { color: p.text, borderBottomColor: p.hairline }]}
             />
             <View style={{ gap: space.sm }}>
-              <Button label="Add to goal" onPress={() => apply(1)} disabled={parsed <= 0} />
+              <Button label={tr('Add to goal')} onPress={() => apply(1)} disabled={parsed <= 0} />
               <Button
-                label="Withdraw"
+                label={tr('Withdraw')}
                 variant="secondary"
                 onPress={() => apply(-1)}
                 disabled={parsed <= 0 || parsed > selected.saved}
@@ -200,23 +201,23 @@ function GoalFormSheet({
     <Sheet visible={!!goal} onClose={onClose}>
       <View style={styles.sheet}>
         <View style={styles.titleRow}>
-          <Text style={[t.title, { color: p.text }]}>{isNew ? 'New goal' : 'Edit goal'}</Text>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close">
+          <Text style={[t.title, { color: p.text }]}>{isNew ? tr('New goal') : tr('Edit goal')}</Text>
+          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={tr('Close')}>
             <Feather name="x" size={22} color={p.textSecondary} />
           </Pressable>
         </View>
-        <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>Name</Text>
+        <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{tr('Name')}</Text>
         <TextInput
           value={name}
           onChangeText={setName}
-          placeholder="e.g. Summer trip"
+          placeholder={tr('e.g. Summer trip')}
           placeholderTextColor={p.textTertiary}
           autoFocus={isNew}
           style={[t.body, styles.field, { color: p.text, backgroundColor: p.fill }]}
         />
         <View style={styles.pair}>
           <View style={{ flex: 1 }}>
-            <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>Target</Text>
+            <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{tr('Target')}</Text>
             <TextInput
               value={target}
               onChangeText={(v) => setTarget(cleanAmountInput(v))}
@@ -227,7 +228,7 @@ function GoalFormSheet({
             />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>Saved so far</Text>
+            <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{tr('Saved so far')}</Text>
             <TextInput
               value={saved}
               onChangeText={(v) => setSaved(cleanAmountInput(v))}
@@ -239,7 +240,7 @@ function GoalFormSheet({
           </View>
         </View>
         <View style={{ marginTop: space.xl }}>
-          <Button label={isNew ? 'Create goal' : 'Save'} onPress={submit} disabled={!valid} />
+          <Button label={isNew ? tr('Create goal') : tr('Save')} onPress={submit} disabled={!valid} />
         </View>
         {!isNew && goal && (
           <Pressable
@@ -247,7 +248,7 @@ function GoalFormSheet({
             style={styles.delete}
           >
             <Text style={[t.bodyStrong, { color: p.negative }]}>
-              {confirmDelete ? 'Tap again to delete' : 'Delete goal'}
+              {confirmDelete ? tr('Tap again to delete') : tr('Delete goal')}
             </Text>
           </Pressable>
         )}
@@ -283,13 +284,13 @@ function GoalRow({
       </View>
       <ProgressBar ratio={ratio} color={done ? p.positive : p.accent} />
       <Text style={[t.caption, { color: done ? p.positive : p.textSecondary }]}>
-        {done ? 'Reached' : `${Math.round(ratio * 100)}% · ${currency(goal.target - goal.saved, currencyCode)} to go`}
+        {done ? tr('Reached') : tr('{percent}% · {amount} to go', { percent: Math.round(ratio * 100), amount: currency(goal.target - goal.saved, currencyCode) })}
       </Text>
       {fundedBy && (
         <View style={styles.funded}>
           <Feather name="link" size={12} color={p.textTertiary} />
           <Text style={[t.caption, { color: p.textTertiary, flexShrink: 1 }]} numberOfLines={1}>
-            Funded from {fundedBy.join(', ')}
+            {tr('Funded from {names}', { names: fundedBy.join(', ') })}
           </Text>
         </View>
       )}

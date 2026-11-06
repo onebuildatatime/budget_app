@@ -1,4 +1,4 @@
-import type { AppPreferences, MonthRecord } from '../../budgetModel';
+import { createId, getMonthId, type AppPreferences, type MonthRecord } from '../../budgetModel';
 
 export type BudgetKind = 'monthly' | 'trip';
 export type TripDates = { start: string; end: string }; // YYYY-MM-DD, inclusive
@@ -54,7 +54,11 @@ export function switchBook(state: BooksState, id: string): Partial<BooksState> |
 }
 
 export function removeBook(state: BooksState, id: string): Partial<BooksState> | null {
-  if (state.budgets.length <= 1 || !state.budgets.some((b) => b.id === id)) return null;
+  if (!state.budgets.some((b) => b.id === id)) return null;
+  if (state.budgets.length === 1) {
+    const newId = createId('budget');
+    return { budgets: [{ id: newId, name: 'Personal', currencyCode: state.preferences.currencyCode, months: [] }], activeBudgetId: newId, months: [], activeMonthId: getMonthId(new Date()) };
+  }
   let next: BooksState = state;
   if (id === state.activeBudgetId) {
     next = { ...state, ...switchBook(state, state.budgets.find((b) => b.id !== id)!.id) };

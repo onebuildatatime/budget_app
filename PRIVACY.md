@@ -1,6 +1,6 @@
 # Budget Buddy Privacy Policy
 
-_Last updated: October 24, 2026_
+_Last updated: October 29, 2026_
 
 Budget Buddy is a local-first budgeting app. It has no accounts, no servers and no analytics. We never see your data.
 
@@ -13,13 +13,17 @@ Everything you enter stays on your phone, in the app's private storage:
 - savings goals
 - preferences such as currency, colour, reminder time and app lock
 
-Budget Buddy does not upload any of this anywhere. It makes no network requests with your data.
+Budget Buddy never sends any of this to us or to anyone else. The only place it can leave your phone is your own iCloud account, if you turn on iCloud sync.
 
 ## Backups and exports
 
 - **Back up everything** and **Export transactions** create a file and open your phone's share sheet. The file goes only where you choose to send it.
 - **Automatic backups** (optional, on by default) save one file a day in the app's own folder, visible in the Files app under _Budget Buddy › Backups_. The last 7 are kept. If your phone's iCloud Backup is turned on, Apple includes this folder in your device backup, under Apple's own privacy terms.
 - **Restore from a backup** reads only the file you pick.
+
+## iCloud sync
+
+**Sync with iCloud** is off unless you turn it on (Menu › Data). When it's on, Budget Buddy keeps one file with your budgets, goals and accounts in your own iCloud Drive, in the app's folder, so your other iPhone or iPad signed in to the same Apple Account can read it. Apple stores and encrypts this file under [Apple's iCloud terms and privacy policy](https://www.apple.com/legal/privacy/). We have no access to your iCloud account or to the file. Turn sync off at any time; delete the file in the Files app under _iCloud Drive › Budget Buddy_.
 
 ## Reminders
 
@@ -42,7 +46,7 @@ For the App Store privacy questionnaire, the answer is **Data Not Collected**.
 
 ## Deleting your data
 
-Delete the app to erase everything stored by it. Backup files you shared elsewhere stay wherever you saved them.
+Delete the app to erase everything stored on your phone. Backup files you shared elsewhere stay wherever you saved them. If you used iCloud sync, also delete _iCloud Drive › Budget Buddy_ in the Files app, or in Settings › [your name] › iCloud › Manage Account Storage.
 
 ## Contact
 

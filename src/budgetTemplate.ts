@@ -5,6 +5,7 @@ import {
   type Category,
   type CategoryBucket,
 } from '../budgetModel';
+import { t } from './i18n';
 
 export const bucketTargets: Record<CategoryBucket, number> = { needs: 0.5, wants: 0.3, savings: 0.2 };
 
@@ -27,11 +28,12 @@ const items: TemplateItem[] = [
 ];
 
 export function buildTemplateCategories(income: number): Category[] {
+  // Names are translated when the budget is created; after that they're the user's own text.
   const categories = items.map((item, index) => ({
     id: createId('cat'),
-    name: item.name,
+    name: t(item.name),
     planned: Math.floor(income * item.share * 100) / 100,
-    subcategories: item.subcategories,
+    subcategories: item.subcategories.map((s) => t(s)),
     subcategoryBudgets: {},
     bucket: item.bucket,
     themeId: inferThemeId(item.name, index),
@@ -39,7 +41,7 @@ export function buildTemplateCategories(income: number): Category[] {
   }));
   // Rounding leftovers go to the emergency fund so the total equals income exactly.
   const assigned = categories.reduce((sum, c) => sum + c.planned, 0);
-  const emergency = categories.find((c) => c.name === 'Emergency Fund')!;
+  const emergency = categories[items.findIndex((item) => item.name === 'Emergency Fund')];
   emergency.planned = Math.round((emergency.planned + income - assigned) * 100) / 100;
   return categories;
 }
@@ -57,9 +59,9 @@ const tripItems: { name: string; share: number; subcategories: string[] }[] = [
 export function buildTripCategories(total: number): Category[] {
   const categories = tripItems.map((item, index) => ({
     id: createId('cat'),
-    name: item.name,
+    name: t(item.name),
     planned: Math.floor(total * item.share * 100) / 100,
-    subcategories: item.subcategories,
+    subcategories: item.subcategories.map((s) => t(s)),
     subcategoryBudgets: {},
     bucket: 'wants' as CategoryBucket,
     themeId: inferThemeId(item.name, index),

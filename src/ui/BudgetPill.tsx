@@ -3,14 +3,15 @@ import { Text, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { usePalette, type as t } from './theme';
+import { tr } from '../i18n';
 
 export function BudgetPill({ onPress }: { onPress: () => void }) {
   const p = usePalette();
-  const name = useBudgetStore((s) => s.budgets.find((b) => b.id === s.activeBudgetId)?.name ?? 'Budget');
+  const name = useBudgetStore((s) => s.budgets.find((b) => b.id === s.activeBudgetId)?.name ?? tr('Budget'));
   return (
     <Pressable
       onPress={onPress}
-      accessibilityLabel={`Budget: ${name}. Switch budget`}
+      accessibilityLabel={tr('Budget: {name}. Switch budget', { name })}
       style={({ pressed }) => [styles.pill, { backgroundColor: pressed ? p.hairline : p.fill }]}
     >
       <Text style={[t.caption, { color: p.text, fontWeight: '600', maxWidth: 130 }]} numberOfLines={1}>

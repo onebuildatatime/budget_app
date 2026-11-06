@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TextInput, Switch, StyleSheet } from 'react-native';
 import { usePalette, type as t, space } from './theme';
+import { tr } from '../i18n';
 
 /** For trips in a foreign currency: optionally show amounts in the user's main currency too. */
 export function ConversionField({
@@ -21,12 +22,12 @@ export function ConversionField({
   return (
     <View style={styles.root}>
       <View style={styles.switchRow}>
-        <Text style={[t.body, { color: p.text, flex: 1 }]}>Also show amounts in {homeCurrency}</Text>
+        <Text style={[t.body, { color: p.text, flex: 1 }]}>{tr('Also show amounts in {currency}', { currency: homeCurrency })}</Text>
         <Switch
           value={enabled}
           onValueChange={(v) => onChange(v, rate)}
           trackColor={{ true: p.accent, false: p.hairline }}
-          accessibilityLabel={`Also show amounts in ${homeCurrency}`}
+          accessibilityLabel={tr('Also show amounts in {currency}', { currency: homeCurrency })}
         />
       </View>
       {enabled && (
@@ -39,13 +40,13 @@ export function ConversionField({
               placeholder="0.00"
               placeholderTextColor={p.textTertiary}
               keyboardType="decimal-pad"
-              accessibilityLabel="Exchange rate"
+              accessibilityLabel={tr('Exchange rate')}
               style={[t.amount, styles.input, { color: p.text, backgroundColor: p.fill }]}
             />
             <Text style={[t.body, { color: p.text }]}>{homeCurrency}</Text>
           </View>
           <Text style={[t.caption, { color: p.textTertiary, marginTop: space.xs }]}>
-            Check today's rate in your banking app. You can update it any time.
+            {tr("Check today's rate in your banking app. You can update it any time.")}
           </Text>
         </>
       )}

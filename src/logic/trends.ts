@@ -1,5 +1,6 @@
 import { compareMonthIds, getTotalPlanned, getTotalSpent, type MonthRecord } from '../../budgetModel';
 import { addDays, daysBetween, toDateKey, type Period } from './period';
+import { tr } from '../i18n';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -16,7 +17,7 @@ const spentByCategoryName = (month: MonthRecord) => {
   const totals = new Map<string, number>();
   for (const t of month.transactions) {
     if (t.kind === 'income') continue;
-    const name = names.get(t.categoryId) ?? 'Uncategorised';
+    const name = names.get(t.categoryId) ?? tr('Uncategorised');
     totals.set(name, round2((totals.get(name) ?? 0) + t.amount));
   }
   return totals;

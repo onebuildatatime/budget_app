@@ -11,8 +11,9 @@ import { Button, Chip } from '../ui/primitives';
 import { DateRangePicker } from '../ui/DateRangePicker';
 import { BudgetWizard } from './BudgetWizard';
 import { ConversionField, parseRate } from '../ui/ConversionField';
+import { tr, trn } from '../i18n';
 
-type Mode = { kind: 'list' } | { kind: 'new' } | { kind: 'edit'; book: BudgetBook };
+type Mode = { kind: 'list' } | { kind: 'new' } | { kind: 'edit'; book: BudgetBook } | { kind: 'delete'; book: BudgetBook };
 
 export function BudgetSwitcherSheet({
   visible,
@@ -48,6 +49,7 @@ export function BudgetSwitcherSheet({
           onClose={onClose}
           onNew={() => setMode({ kind: 'new' })}
           onEdit={(book) => setMode({ kind: 'edit', book })}
+          onDelete={(book) => setMode({ kind: 'delete', book })}
         />
       )}
       {mode.kind === 'new' && (
@@ -64,8 +66,9 @@ export function BudgetSwitcherSheet({
         />
       )}
       {mode.kind === 'edit' && (
-        <EditBudget book={mode.book} onDone={() => setMode({ kind: 'list' })} />
+        <EditBudget book={mode.book} onDone={() => setMode({ kind: 'list' })} onDelete={() => setMode({ kind: 'delete', book: mode.book })} />
       )}
+      {mode.kind === 'delete' && <ConfirmDeleteBudget book={mode.book} onCancel={() => setMode({ kind: 'list' })} onDeleted={onClose} />}
     </Sheet>
   );
 }
@@ -74,25 +77,27 @@ function BudgetList({
   onClose,
   onNew,
   onEdit,
+  onDelete,
 }: {
   onClose: () => void;
   onNew: () => void;
   onEdit: (book: BudgetBook) => void;
+  onDelete: (book: BudgetBook) => void;
 }) {
   const p = usePalette();
   const state = useBudgetStore();
   const { budgets, activeBudgetId, switchBudget } = state;
 
   return (
-    <View style={styles.content}>
+    <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={styles.content}>
       <View style={styles.titleRow}>
-        <Text style={[t.title, { color: p.text }]}>Budgets</Text>
-        <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close">
+        <Text style={[t.title, { color: p.text }]}>{tr('Budgets')}</Text>
+        <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={tr('Close')}>
           <Feather name="x" size={22} color={p.textSecondary} />
         </Pressable>
       </View>
       <Text style={[t.caption, { color: p.textSecondary, marginBottom: space.md }]}>
-        Keep separate budgets side by side, like everyday spending and a trip. Accounts and goals are shared.
+        {tr('Keep separate budgets side by side, like everyday spending and a trip. Accounts and goals are shared.')}
       </Text>
       {budgets.map((book) => {
         const active = book.id === activeBudgetId;
@@ -101,7 +106,7 @@ function BudgetList({
         const detail =
           book.kind === 'trip' && book.trip
             ? `${formatTripRange(book.trip)} · ${code}`
-            : `${months.length} ${months.length === 1 ? 'month' : 'months'} · ${code}`;
+            : `${trn(months.length, '{n} month', '{n} months')} · ${code}`;
         return (
           <View
             key={book.id}
@@ -131,26 +136,43 @@ function BudgetList({
               </View>
               {active && <Feather name="check" size={18} color={p.accent} />}
             </Pressable>
-            <Pressable onPress={() => onEdit(book)} hitSlop={10} style={styles.edit} accessibilityLabel={`Edit ${book.name}`}>
+            <Pressable onPress={() => onEdit(book)} hitSlop={10} style={styles.edit} accessibilityLabel={tr('Edit {name}', { name: book.name })}>
               <Feather name="edit-2" size={16} color={p.textSecondary} />
+            </Pressable>
+            <Pressable onPress={() => onDelete(book)} hitSlop={10} style={styles.edit} accessibilityRole="button" accessibilityLabel={tr('Delete {name}', { name: book.name })}>
+              <Feather name="trash-2" size={18} color={p.negative} />
             </Pressable>
           </View>
         );
       })}
       <View style={{ marginTop: space.md }}>
-        <Button label="New budget" variant="secondary" onPress={onNew} />
+        <Button label={tr('New budget')} variant="secondary" onPress={onNew} />
       </View>
+    </ScrollView>
+  );
+}
+
+function ConfirmDeleteBudget({ book, onCancel, onDeleted }: { book: BudgetBook; onCancel: () => void; onDeleted: () => void }) {
+  const p = usePalette();
+  const deleteBudget = useBudgetStore((s) => s.deleteBudget);
+  return (
+    <View style={[styles.content, { gap: space.md }]}>
+      <Text style={[t.title, { color: p.text }]}>{tr('Delete {name}?', { name: book.name })}</Text>
+      <Text style={[t.body, { color: p.textSecondary }]}>{tr('This permanently removes this budget and its transactions. Shared accounts and goals remain.')}</Text>
+      <Pressable accessibilityRole="button" onPress={() => { deleteBudget(book.id); triggerHaptic('success'); onDeleted(); }} style={styles.delete}>
+        <Text style={[t.bodyStrong, { color: p.negative }]}>{tr('Delete budget')}</Text>
+      </Pressable>
+      <Button label={tr('Cancel')} variant="secondary" onPress={onCancel} />
     </View>
   );
 }
 
-function EditBudget({ book, onDone }: { book: BudgetBook; onDone: () => void }) {
+function EditBudget({ book, onDone, onDelete }: { book: BudgetBook; onDone: () => void; onDelete: () => void }) {
   const p = usePalette();
   const budgets = useBudgetStore((s) => s.budgets);
   const activeBudgetId = useBudgetStore((s) => s.activeBudgetId);
   const preferences = useBudgetStore((s) => s.preferences);
   const updateBudget = useBudgetStore((s) => s.updateBudget);
-  const deleteBudget = useBudgetStore((s) => s.deleteBudget);
   const isActive = book.id === activeBudgetId;
 
   const [name, setName] = useState(book.name);
@@ -159,7 +181,6 @@ function EditBudget({ book, onDone }: { book: BudgetBook; onDone: () => void }) 
     start: book.trip?.start ?? null,
     end: book.trip?.end ?? null,
   });
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const otherCurrency = budgets.find((b) => b.id !== book.id && b.kind !== 'trip');
   const homeCurrency =
     book.conversion?.currencyCode ??
@@ -176,13 +197,13 @@ function EditBudget({ book, onDone }: { book: BudgetBook; onDone: () => void }) 
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} style={{ flexGrow: 0, flexShrink: 1 }}>
       <View style={styles.titleRow}>
-        <Pressable onPress={onDone} hitSlop={12} accessibilityLabel="Back" style={styles.backRow}>
+        <Pressable onPress={onDone} hitSlop={12} accessibilityLabel={tr('Back')} style={styles.backRow}>
           <Feather name="chevron-left" size={24} color={p.text} />
-          <Text style={[t.title, { color: p.text }]}>Edit budget</Text>
+          <Text style={[t.title, { color: p.text }]}>{tr('Edit budget')}</Text>
         </Pressable>
       </View>
 
-      <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>Name</Text>
+      <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{tr('Name')}</Text>
       <TextInput
         value={name}
         onChangeText={setName}
@@ -192,20 +213,20 @@ function EditBudget({ book, onDone }: { book: BudgetBook; onDone: () => void }) 
       {isTrip && (
         <>
           <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>
-            {dates.start && dates.end ? formatTripRange({ start: dates.start, end: dates.end }) : 'Pick the last day'}
+            {dates.start && dates.end ? formatTripRange({ start: dates.start, end: dates.end }) : tr('Pick the last day')}
           </Text>
           <DateRangePicker start={dates.start} end={dates.end} onChange={(s, e) => setDates({ start: s, end: e })} />
         </>
       )}
 
-      <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>Currency</Text>
+      <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{tr('Currency')}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {currencies.map((code) => (
           <Chip key={code} label={code} selected={code === currencyCode} onPress={() => setCurrencyCode(code)} />
         ))}
       </ScrollView>
       <Text style={[t.caption, { color: p.textTertiary, marginTop: space.sm }]}>
-        Changing currency doesn't convert existing amounts.
+        {tr("Changing currency doesn't convert existing amounts.")}
       </Text>
 
       {isTrip && (
@@ -223,7 +244,7 @@ function EditBudget({ book, onDone }: { book: BudgetBook; onDone: () => void }) 
 
       <View style={{ marginTop: space.xl }}>
         <Button
-          label="Save"
+          label={tr('Save')}
           disabled={!valid}
           onPress={() => {
             updateBudget(book.id, {
@@ -243,20 +264,15 @@ function EditBudget({ book, onDone }: { book: BudgetBook; onDone: () => void }) 
           }}
         />
       </View>
-      {budgets.length > 1 && (
         <Pressable
-          onPress={() => {
-            if (!confirmDelete) return setConfirmDelete(true);
-            deleteBudget(book.id);
-            onDone();
-          }}
+          onPress={onDelete}
           style={styles.delete}
+          accessibilityRole="button"
         >
           <Text style={[t.bodyStrong, { color: p.negative }]}>
-            {confirmDelete ? 'Tap again to delete everything in it' : 'Delete budget'}
+            {tr('Delete budget')}
           </Text>
         </Pressable>
-      )}
     </ScrollView>
   );
 }

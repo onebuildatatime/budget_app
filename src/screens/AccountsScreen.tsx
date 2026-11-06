@@ -7,13 +7,16 @@ import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, Header, Divider, Segmented, Button } from '../ui/primitives';
 import { Sheet } from '../ui/Sheet';
+import { tr } from '../i18n';
 
-const kinds: { value: BankAccountKind; label: string }[] = [
-  { value: 'spending', label: 'Spending' },
-  { value: 'recurring', label: 'Bills' },
-  { value: 'savings', label: 'Savings' },
-  { value: 'investing', label: 'Investing' },
+const kinds = (): { value: BankAccountKind; label: string }[] => [
+  { value: 'spending', label: tr('Spending') },
+  { value: 'recurring', label: tr('Bills') },
+  { value: 'savings', label: tr('Savings') },
+  { value: 'investing', label: tr('Investing') },
 ];
+
+const kindLabel = (kind: BankAccountKind) => kinds().find((k) => k.value === kind)?.label ?? kind;
 
 export function AccountsScreen({ onBack }: { onBack: () => void }) {
   const p = usePalette();
@@ -31,17 +34,17 @@ export function AccountsScreen({ onBack }: { onBack: () => void }) {
   return (
     <Screen>
       <Header
-        title="Accounts"
+        title={tr('Accounts')}
         onBack={onBack}
         right={
-          <Pressable onPress={() => setEditing('new')} hitSlop={10} accessibilityLabel="New account">
+          <Pressable onPress={() => setEditing('new')} hitSlop={10} accessibilityLabel={tr('New account')}>
             <Feather name="plus" size={22} color={p.accent} />
           </Pressable>
         }
       />
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
         <Text style={[t.caption, styles.intro, { color: p.textSecondary }]}>
-          Tag each transaction with the account it came from.
+          {tr('Tag each transaction with the account it came from.')}
         </Text>
         {accounts.map((a, i) => (
           <View key={a.id}>
@@ -53,7 +56,7 @@ export function AccountsScreen({ onBack }: { onBack: () => void }) {
               <View style={{ flex: 1 }}>
                 <Text style={[t.body, { color: p.text }]}>{a.name}</Text>
                 <Text style={[t.caption, { color: p.textSecondary }]}>
-                  {a.kinds.map((k) => bankAccountKindMeta[k].label).join(', ')}
+                  {a.kinds.map(kindLabel).join(', ')}
                 </Text>
               </View>
               <Feather name="chevron-right" size={18} color={p.textTertiary} />
@@ -62,7 +65,7 @@ export function AccountsScreen({ onBack }: { onBack: () => void }) {
           </View>
         ))}
         <View style={{ paddingHorizontal: space.xl, marginTop: space.xl }}>
-          <Button label="Add account" variant="secondary" onPress={() => setEditing('new')} />
+          <Button label={tr('Add account')} variant="secondary" onPress={() => setEditing('new')} />
         </View>
       </ScrollView>
 
@@ -107,28 +110,28 @@ function AccountSheet({
     <Sheet visible={!!account} onClose={onClose}>
       <View style={styles.sheet}>
         <View style={styles.titleRow}>
-          <Text style={[t.title, { color: p.text }]}>{isNew ? 'New account' : 'Edit account'}</Text>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close">
+          <Text style={[t.title, { color: p.text }]}>{isNew ? tr('New account') : tr('Edit account')}</Text>
+          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={tr('Close')}>
             <Feather name="x" size={22} color={p.textSecondary} />
           </Pressable>
         </View>
-        <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>Name</Text>
+        <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{tr('Name')}</Text>
         <TextInput
           value={name}
           onChangeText={setName}
-          placeholder="e.g. Main bank"
+          placeholder={tr('e.g. Main bank')}
           placeholderTextColor={p.textTertiary}
           autoFocus={isNew}
           style={[t.body, styles.field, { color: p.text, backgroundColor: p.fill }]}
         />
-        <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>Used for</Text>
-        <Segmented options={kinds} value={kind} onChange={setKind} />
+        <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{tr('Used for')}</Text>
+        <Segmented options={kinds()} value={kind} onChange={setKind} />
         <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>
-          {bankAccountKindMeta[kind].description}
+          {tr(bankAccountKindMeta[kind].description)}
         </Text>
         <View style={{ marginTop: space.xl }}>
           <Button
-            label={isNew ? 'Add account' : 'Save'}
+            label={isNew ? tr('Add account') : tr('Save')}
             disabled={!name.trim()}
             onPress={() =>
               account &&
@@ -147,7 +150,7 @@ function AccountSheet({
             style={styles.delete}
           >
             <Text style={[t.bodyStrong, { color: p.negative }]}>
-              {confirmDelete ? 'Tap again to delete' : 'Delete account'}
+              {confirmDelete ? tr('Tap again to delete') : tr('Delete account')}
             </Text>
           </Pressable>
         )}

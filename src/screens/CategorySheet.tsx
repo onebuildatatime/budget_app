@@ -6,6 +6,7 @@ import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Sheet } from '../ui/Sheet';
 import { Segmented, Button, Chip } from '../ui/primitives';
+import { tr } from '../i18n';
 
 export type DraftSub = { key: string; name: string; amount: string; goalId?: string };
 export type DraftCategory = {
@@ -67,10 +68,10 @@ export function fromDraft(d: DraftCategory): Category {
   };
 }
 
-const buckets: { value: CategoryBucket; label: string }[] = [
-  { value: 'needs', label: 'Needs' },
-  { value: 'wants', label: 'Wants' },
-  { value: 'savings', label: 'Savings' },
+const buckets = (): { value: CategoryBucket; label: string }[] => [
+  { value: 'needs', label: tr('Needs') },
+  { value: 'wants', label: tr('Wants') },
+  { value: 'savings', label: tr('Savings') },
 ];
 
 export function CategorySheet({
@@ -113,17 +114,17 @@ export function CategorySheet({
     <Sheet visible={!!category} onClose={onClose}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
         <View style={styles.titleRow}>
-          <Text style={[t.title, { color: p.text }]}>{draft.isNew ? 'New category' : 'Edit category'}</Text>
-          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel="Close">
+          <Text style={[t.title, { color: p.text }]}>{draft.isNew ? tr('New category') : tr('Edit category')}</Text>
+          <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={tr('Close')}>
             <Feather name="x" size={22} color={p.textSecondary} />
           </Pressable>
         </View>
 
-        <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>Name</Text>
+        <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{tr('Name')}</Text>
         <TextInput
           value={draft.name}
           onChangeText={(name) => update({ name })}
-          placeholder="e.g. Groceries"
+          placeholder={tr('e.g. Groceries')}
           placeholderTextColor={p.textTertiary}
           autoFocus={draft.isNew}
           style={[t.body, styles.field, { color: p.text, backgroundColor: p.fill }]}
@@ -131,12 +132,12 @@ export function CategorySheet({
 
         {!isTrip && (
           <>
-            <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>Type</Text>
-            <Segmented options={buckets} value={draft.bucket} onChange={(bucket) => update({ bucket })} />
+            <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{tr('Type')}</Text>
+            <Segmented options={buckets()} value={draft.bucket} onChange={(bucket) => update({ bucket })} />
           </>
         )}
 
-        <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>Monthly budget</Text>
+        <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{isTrip ? tr('Budget') : tr('Monthly budget')}</Text>
         <TextInput
           value={draft.planned}
           onChangeText={(v) => update({ planned: cleanAmountInput(v) })}
@@ -147,10 +148,10 @@ export function CategorySheet({
         />
 
         <View style={[styles.label, styles.subHeader]}>
-          <Text style={[t.overline, { color: p.textSecondary }]}>Subcategories</Text>
+          <Text style={[t.overline, { color: p.textSecondary }]}>{tr('Subcategories')}</Text>
           {split > 0 && (
             <Text style={[t.caption, { color: split > planned ? p.negative : p.textSecondary }]}>
-              {currency(split, currencyCode)} of {currency(planned, currencyCode)} split
+              {tr('{spent} of {planned} split', { spent: currency(split, currencyCode), planned: currency(planned, currencyCode) })}
             </Text>
           )}
         </View>
@@ -160,14 +161,14 @@ export function CategorySheet({
             <TextInput
               value={s.name}
               onChangeText={(name) => updateSub(s.key, { name })}
-              placeholder="Name"
+              placeholder={tr('Name')}
               placeholderTextColor={p.textTertiary}
               style={[t.body, styles.field, { flex: 1, color: p.text, backgroundColor: p.fill }]}
             />
             <TextInput
               value={s.amount}
               onChangeText={(v) => updateSub(s.key, { amount: cleanAmountInput(v) })}
-              placeholder="Amount"
+              placeholder={tr('Amount')}
               placeholderTextColor={p.textTertiary}
               keyboardType="decimal-pad"
               style={[t.amount, styles.field, styles.subAmount, { color: p.text, backgroundColor: p.fill }]}
@@ -175,7 +176,7 @@ export function CategorySheet({
             <Pressable
               onPress={() => update({ subs: draft.subs.filter((x) => x.key !== s.key) })}
               hitSlop={8}
-              accessibilityLabel={`Remove ${s.name || 'subcategory'}`}
+              accessibilityLabel={tr('Remove {name}', { name: s.name || tr('subcategory') })}
             >
               <Feather name="minus-circle" size={20} color={p.negative} />
             </Pressable>
@@ -184,17 +185,17 @@ export function CategorySheet({
             <Pressable
               onPress={() => setLinkingSub(linkingSub === s.key ? null : s.key)}
               style={styles.subGoal}
-              accessibilityLabel={`Link ${s.name || 'subcategory'} to a goal`}
+              accessibilityLabel={tr('Link {name} to a goal', { name: s.name || tr('subcategory') })}
             >
               <Feather name="target" size={13} color={s.goalId ? p.accent : p.textTertiary} />
               <Text style={[t.caption, { color: s.goalId ? p.accent : p.textTertiary }]}>
-                {s.goalId ? `Pays into ${goalName(s.goalId) ?? 'a goal'}` : 'Link to a goal'}
+                {s.goalId ? tr('Pays into {goal}', { goal: goalName(s.goalId) ?? tr('a goal') }) : tr('Link to a goal')}
               </Text>
             </Pressable>
           )}
           {linkingSub === s.key && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.goalChips}>
-              <Chip label="None" variant="subtle" selected={!s.goalId} onPress={() => updateSub(s.key, { goalId: undefined })} />
+              <Chip label={tr('None')} variant="subtle" selected={!s.goalId} onPress={() => updateSub(s.key, { goalId: undefined })} />
               {goals.map((g) => (
                 <Chip
                   key={g.id}
@@ -216,35 +217,34 @@ export function CategorySheet({
           style={styles.addSub}
         >
           <Feather name="plus-circle" size={20} color={p.accent} />
-          <Text style={[t.body, { color: p.accent }]}>Add subcategory</Text>
+          <Text style={[t.body, { color: p.accent }]}>{tr('Add subcategory')}</Text>
         </Pressable>
-        <Text style={[t.caption, { color: p.textTertiary }]}>Subcategory amounts are optional.</Text>
+        <Text style={[t.caption, { color: p.textTertiary }]}>{tr('Subcategory amounts are optional.')}</Text>
 
         {goals.length > 0 && (
           <>
-            <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>Pays into a goal</Text>
+            <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{tr('Pays into a goal')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.goalChips}>
-              <Chip label="None" selected={!draft.goalId} onPress={() => update({ goalId: undefined })} />
+              <Chip label={tr('None')} selected={!draft.goalId} onPress={() => update({ goalId: undefined })} />
               {goals.map((g) => (
                 <Chip key={g.id} label={g.name} selected={draft.goalId === g.id} onPress={() => update({ goalId: g.id })} />
               ))}
             </ScrollView>
             <Text style={[t.caption, { color: p.textTertiary, marginTop: space.xs }]}>
-              Money you log here from now on is added to the goal automatically. A subcategory's own link takes
-              priority.
+              {tr("Money you log here from now on is added to the goal automatically. A subcategory's own link takes priority.")}
             </Text>
           </>
         )}
 
         <View style={styles.actions}>
-          <Button label={draft.isNew ? 'Add category' : 'Done'} onPress={() => onSave(draft)} disabled={!canSave} />
+          <Button label={draft.isNew ? tr('Add category') : tr('Done')} onPress={() => onSave(draft)} disabled={!canSave} />
           {!draft.isNew && (
             <Pressable
               onPress={() => (confirmDelete ? onDelete(draft.id) : setConfirmDelete(true))}
               style={styles.delete}
             >
               <Text style={[t.bodyStrong, { color: p.negative }]}>
-                {confirmDelete ? 'Tap again to delete' : 'Delete category'}
+                {confirmDelete ? tr('Tap again to delete') : tr('Delete category')}
               </Text>
             </Pressable>
           )}

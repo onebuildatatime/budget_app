@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, View } from 'react-native';
 import { useBudgetStore, useActiveBook } from './src/store/useBudgetStore';
+import { useImportNavigation } from './src/store/useImportNavigation';
 import { rollForward } from './src/logic/rollover';
 import { applyGoalContribution } from './src/logic/goals';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { LockScreen } from './src/screens/LockScreen';
 import { isNative, scheduleDailyReminder } from './src/logic/device';
 import { buildBackup } from './src/logic/backup';
-import { writeAutoBackup } from './src/logic/files';
+import { pickTextFile, writeAutoBackup } from './src/logic/files';
 import { toDateKey } from './src/logic/period';
 import { TrendsScreen } from './src/screens/TrendsScreen';
 import { addMonths, getMonthId, type Transaction } from './budgetModel';
@@ -25,7 +26,13 @@ import { CurrencySheet } from './src/screens/CurrencySheet';
 import { BudgetSwitcherSheet } from './src/screens/BudgetSwitcherSheet';
 import { TabBar, type TabName } from './src/ui/TabBar';
 import { usePalette } from './src/ui/theme';
-import { ToastHost } from './src/ui/Toast';
+import { ToastHost, useToast } from './src/ui/Toast';
+import { parseCsv, type CsvTable } from './src/logic/csvImport';
+import { CsvImportSheet } from './src/screens/CsvImportSheet';
+import { tr } from './src/i18n';
+import { SyncConflictSheet } from './src/screens/SyncConflictSheet';
+import { pushToCloud, syncNow } from './src/logic/sync';
+import { setLanguage } from './src/i18n';
 
 type Route =
   | { name: 'BudgetEditor' }
@@ -42,11 +49,16 @@ export function AppNavigator() {
   const activeMonthId = useBudgetStore((s) => s.activeMonthId);
   const budgetCount = useBudgetStore((s) => s.budgets.length);
   const activeBudgetId = useBudgetStore((s) => s.activeBudgetId);
+  const importDestination = useImportNavigation((s) => s.destination);
   const onboarded = useBudgetStore((s) => s.onboarded);
   const markOnboarded = useBudgetStore((s) => s.markOnboarded);
   const updateState = useBudgetStore((s) => s.updateState);
   const isTrip = useActiveBook()?.kind === 'trip';
   const lockEnabled = useBudgetStore((s) => s.settings.lock) && isNative;
+  const language = useBudgetStore((s) => s.settings.language);
+  const syncEnabled = useBudgetStore((s) => s.settings.icloud.enabled);
+  // Before rendering anything, so every screen reads the chosen language.
+  setLanguage(language);
 
   const [hydrated, setHydrated] = useState(() => useBudgetStore.persist.hasHydrated());
   const [tab, setTab] = useState<TabName>('Home');
@@ -55,6 +67,7 @@ export function AppNavigator() {
   const [txSheet, setTxSheet] = useState<{ transaction: Transaction | null } | null>(null);
   const [newBudgetFor, setNewBudgetFor] = useState<string | null>(null);
   const [currencyOpen, setCurrencyOpen] = useState(false);
+  const [csvTable, setCsvTable] = useState<CsvTable | null>(null);
   const [switcherOpen, setSwitcherOpen] = useState<false | 'list' | 'new'>(false);
   const [locked, setLocked] = useState<boolean | null>(null);
   const backgroundedAt = useRef<number | null>(null);
@@ -83,10 +96,12 @@ export function AppNavigator() {
       if (next === 'background') {
         backgroundedAt.current = Date.now();
         runAutoBackup();
+        pushToCloud().catch(() => undefined);
       } else if (next === 'active' && backgroundedAt.current !== null) {
         const away = Date.now() - backgroundedAt.current;
         backgroundedAt.current = null;
         if (useBudgetStore.getState().settings.lock && isNative && away > 15000) setLocked(true);
+        syncNow();
       }
     });
     return () => sub.remove();
@@ -96,19 +111,24 @@ export function AppNavigator() {
     if (hydrated && onboarded) runAutoBackup();
   }, [hydrated, onboarded]);
 
-  // Re-arm the daily reminder on launch (e.g. after restoring a backup or reinstalling).
+  // Pick up changes made on the user's other devices when the app opens.
+  useEffect(() => {
+    if (hydrated && onboarded && syncEnabled) syncNow();
+  }, [hydrated, onboarded, syncEnabled]);
+
+  // Re-arm the daily reminder on launch (e.g. after restoring a backup) and when the language changes.
   useEffect(() => {
     if (!hydrated) return;
     const { reminder } = useBudgetStore.getState().settings;
     if (reminder.enabled) scheduleDailyReminder(reminder.hour, reminder.minute).catch(() => undefined);
-  }, [hydrated]);
+  }, [hydrated, language]);
 
   // Installs from before onboarding existed already have data: never show them the welcome screen.
   useEffect(() => {
     if (hydrated && !onboarded && hasData) markOnboarded();
   }, [hydrated, onboarded, hasData, markOnboarded]);
 
-  // Carry monthly budgets into the current month (with recurring items) when the app opens.
+  // Carry the immediately preceding monthly budget into the current month when the app opens.
   useEffect(() => {
     if (!hydrated || !onboarded || isTrip) return;
     const state = useBudgetStore.getState();
@@ -127,6 +147,14 @@ export function AppNavigator() {
     setSelectedMonthId(null);
     setStack([]);
   }, [activeBudgetId]);
+
+  useEffect(() => {
+    if (!importDestination || importDestination.budgetId !== activeBudgetId) return;
+    setSelectedMonthId(importDestination.monthId);
+    setStack([]);
+    setTab('Home');
+    useImportNavigation.getState().clear();
+  }, [activeBudgetId, importDestination]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -171,6 +199,14 @@ export function AppNavigator() {
   const openBudgets = () => push({ name: 'Budgets' });
   const editTransaction = (transaction: Transaction) => setTxSheet({ transaction });
   const editBudget = () => push({ name: 'BudgetEditor' });
+  const openCsvImport = async () => {
+    try {
+      const text = await pickTextFile();
+      if (text !== null) setCsvTable(parseCsv(text));
+    } catch (e) {
+      useToast.getState().show(e instanceof Error ? e.message : tr('Something went wrong.'), 'warning');
+    }
+  };
 
   const route = stack[stack.length - 1];
   let screen: React.ReactNode = null;
@@ -196,7 +232,8 @@ export function AppNavigator() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: p.bg }}>
+    // Keyed by language so every screen re-renders with the new text when it changes.
+    <View key={language} style={{ flex: 1, backgroundColor: p.bg }}>
       {screen ?? (
         <>
           <View style={{ flex: 1 }}>
@@ -211,6 +248,7 @@ export function AppNavigator() {
                 onOpenCategory={(categoryId) => push({ name: 'Category', categoryId })}
                 onSeeAll={() => setTab('Spend')}
                 onOpenTrends={() => push({ name: 'Trends' })}
+                onImportCsv={openCsvImport}
                 onEditTransaction={editTransaction}
               />
             )}
@@ -263,6 +301,10 @@ export function AppNavigator() {
         }}
       />
       <CurrencySheet visible={currencyOpen} onClose={() => setCurrencyOpen(false)} />
+      {csvTable && <CsvImportSheet table={csvTable} onClose={() => setCsvTable(null)} onImported={(count, planOnly) => {
+        setCsvTable(null);
+        useToast.getState().show(planOnly ? tr('Budget created.') : tr('{n} transactions added.', { n: count }), 'success');
+      }} />}
       <ToastHost />
       <BudgetSwitcherSheet
         visible={switcherOpen !== false}
@@ -270,6 +312,7 @@ export function AppNavigator() {
         monthId={monthId}
         onClose={() => setSwitcherOpen(false)}
       />
+      <SyncConflictSheet />
     </View>
   );
 }

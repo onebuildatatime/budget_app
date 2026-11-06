@@ -1,60 +1,79 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Budget Buddy Support</title>
   <style>
-    :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    body { margin: 0; background: #faf5ef; color: #2e342f; line-height: 1.6; }
-    main { max-width: 760px; margin: 0 auto; padding: 48px 22px 72px; }
-    h1, h2 { line-height: 1.2; }
-    h1 { font-size: 2.25rem; margin-bottom: 8px; }
-    h2 { font-size: 1.2rem; margin-top: 32px; }
-    .lead { color: #68716a; font-size: 1.05rem; }
-    .card { background: #fffcf8; border: 1px solid #e7ded3; border-radius: 22px; padding: 22px; margin-top: 16px; }
-    a { color: #4c6856; font-weight: 700; }
-    footer { color: #8b938c; margin-top: 40px; font-size: .9rem; }
-  </style>
+  :root { --bg: #FAF7F2; --text: #1C1C1F; --muted: #5F5F66; --accent: #C2643A; --rule: #E6E0D8; --card: #FFFFFF; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121214; --text: #F2F2F4; --muted: #A1A1A8; --accent: #E08A5F; --rule: #2C2C30; --card: #1C1C1F; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 40px 20px 64px; }
+  nav { display: flex; gap: 20px; font-size: 15px; margin-bottom: 32px; flex-wrap: wrap; }
+  nav a { color: var(--muted); text-decoration: none; }
+  nav a[aria-current] { color: var(--text); font-weight: 600; }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+  h2 { font-size: 22px; margin: 36px 0 8px; padding-top: 20px; border-top: 1px solid var(--rule); }
+  h3 { font-size: 18px; margin: 24px 0 4px; }
+  p, li { color: var(--text); }
+  ul, ol { padding-left: 22px; }
+  li { margin: 4px 0; }
+  a { color: var(--accent); }
+  code { font-size: 15px; background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 1px 6px; }
+  em { color: var(--muted); }
+  footer { margin-top: 48px; font-size: 14px; color: var(--muted); }
+</style>
 </head>
 <body>
   <main>
-    <h1>Budget Buddy Support</h1>
-    <p class="lead">A free, local-first budget planner with no account or subscription required.</p>
-
-    <section class="card">
-      <h2>Where is my data stored?</h2>
-      <p>Your budgets, categories, transactions, account labels, and preferences are stored on your device. Budget Buddy does not upload them to a cloud account.</p>
-
-      <h2>How do I keep a backup?</h2>
-      <p>Open <strong>Settings → Import or export</strong> and export a file before replacing your phone, reinstalling the app, or deleting data. Uninstalling can remove data that was not exported.</p>
-
-      <h2>Can I import existing data?</h2>
-      <p>Yes. Open <strong>Settings → Import or export → Import file</strong>. The app supports its own exports and supported spreadsheet, CSV, and PDF formats.</p>
-
-      <h2>Is Budget Buddy free?</h2>
-      <p>Yes. Version 1.0 has no advertisements, subscriptions, or in-app purchases.</p>
-    </section>
-
-    <section class="card">
-      <h2>Troubleshooting</h2>
-      <ol>
-        <li>Close and reopen Budget Buddy.</li>
-        <li>Confirm that iOS is up to date.</li>
-        <li>Note the action that caused the issue and take a screenshot if helpful.</li>
-        <li>Email us with your iPhone model and iOS version.</li>
-      </ol>
-    </section>
-
-    <section class="card">
-      <h2>Contact</h2>
-      <p>Email <a href="mailto:namrah.be@gmail.com">namrah.be@gmail.com</a>. We typically respond within 24–48 hours on business days.</p>
-      <p>Please avoid including sensitive financial details in screenshots or messages.</p>
-    </section>
-
-    <footer>
-      <a href="privacy.html">Privacy Policy</a> · Budget Buddy 1.0.0
-    </footer>
+    <nav><a href="index.html">Budget Buddy</a><a href="support.html" aria-current="page">Support</a><a href="privacy.html">Privacy</a></nav>
+<h1>Budget Buddy Support</h1>
+<p>Budget Buddy is a free, local-first budget planner. There's no account, subscription or advertising.</p>
+<h2>Getting started</h2>
+<h3>How do I create a budget?</h3>
+<p>On first launch, tap <strong>Create my first budget</strong> and choose:</p>
+<ul>
+<li><strong>Monthly budget</strong>: your take-home income and categories. Start from the 50/30/20 rule (50% needs, 30% wants, 20% savings) or from scratch.</li>
+<li><strong>Trip or event</strong>: one total for a set of dates, with travel categories ready to go.</li>
+</ul>
+<p>Later, add more budgets from <strong>Menu → New budget</strong>, or by tapping the budget name at the top of Home.</p>
+<h3>How do I switch between budgets?</h3>
+<p>Tap the budget name (for example <strong>Personal ⌄</strong>) at the top of Home or Spend, then pick another budget.</p>
+<h3>How do I go to another month?</h3>
+<p>Use the arrows next to the month on Home. Tap the month name to see every month. When the immediately preceding month has a plan, the current month is set up automatically using its categories and items marked <strong>Repeats every month</strong>. Older gaps are not filled automatically.</p>
+<h3>How do I edit or delete a transaction?</h3>
+<p>Tap it in any list. The sheet that opens lets you change anything or delete it.</p>
+<h3>How do I change categories and subcategories?</h3>
+<p>Tap <strong>Edit</strong> next to Categories on Home, or go to <strong>Menu → Edit</strong>. Tap a category to rename it, change its amount, add subcategories or link it to a savings goal.</p>
+<h3>Can I use Budget Buddy in my language?</h3>
+<p>Yes: English, Deutsch, Español, Français, Português and हिन्दी. Budget Buddy follows your phone's language. To pick another, go to <strong>Menu → Language</strong>, or <strong>Settings → Budget Buddy → Language</strong> on your iPhone. Dates and numbers follow your phone's region.</p>
+<h2>Your data</h2>
+<h3>Where is my data stored?</h3>
+<p>On your phone, and in your own iCloud account if you turn on iCloud sync. Budget Buddy has no servers and we never see your data.</p>
+<h3>How do I use Budget Buddy on my iPhone and iPad?</h3>
+<p>On the device that has your data, turn on <strong>Menu → Sync with iCloud</strong>. Then install Budget Buddy on the other device, signed in to the same Apple Account, and tap <strong>Continue from iCloud</strong> on the first screen. From then on, changes made on one device appear on the other when you open the app.</p>
+<p>If both devices were changed before they could sync, Budget Buddy asks which data to keep.</p>
+<p>iCloud sync needs iCloud Drive turned on: <strong>Settings → [your name] → iCloud → iCloud Drive</strong>.</p>
+<h3>How do I keep a backup?</h3>
+<p>Automatic backups are on by default: one file a day in <strong>Files → On My iPhone → Budget Buddy → Backups</strong>. You can also tap <strong>Menu → Back up everything</strong> to save a backup somewhere else, such as iCloud Drive.</p>
+<h3>How do I move to a new phone?</h3>
+<p>With iCloud sync on, install Budget Buddy on the new phone and tap <strong>Continue from iCloud</strong>. Without it, save a backup to iCloud Drive (or email it to yourself), then tap <strong>Restore from a backup</strong> on the new phone and pick the file.</p>
+<h3>Can I use my data in a spreadsheet?</h3>
+<p>Yes. <strong>Menu → Export transactions</strong> creates a CSV file that opens in Excel, Numbers and Google Sheets.</p>
+<h2>Troubleshooting</h2>
+<ul>
+<li><strong>Reminders don't arrive:</strong> check that notifications are allowed for Budget Buddy in your phone's Settings, then turn the reminder off and on again in <strong>Menu</strong>.</li>
+<li><strong>iCloud sync won't turn on:</strong> check that you're signed in to iCloud and iCloud Drive is on, and that your phone is online.</li>
+<li><strong>Face ID lock can't be turned on:</strong> set up Face ID, Touch ID or a passcode on your phone first.</li>
+<li><strong>Something else:</strong> close and reopen the app, check iOS is up to date, then email us.</li>
+</ul>
+<h2>Contact</h2>
+<p>Email <strong><a href="mailto:namrah.be@gmail.com">namrah.be@gmail.com</a></strong>. We usually reply within 1–2 business days.</p>
+<p>For bug reports, please include your iPhone model, iOS version, what you tried to do and what happened instead. Leave financial details out of screenshots.</p>
+    <footer>Generated from the Budget Buddy repository. No cookies, no analytics.</footer>
   </main>
 </body>
 </html>

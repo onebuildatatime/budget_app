@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { biometricLabel, unlock } from '../logic/device';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, Button } from '../ui/primitives';
+import { tr } from '../i18n';
 
 export function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
   const p = usePalette();
@@ -27,13 +28,13 @@ export function LockScreen({ onUnlocked }: { onUnlocked: () => void }) {
         <View style={[styles.icon, { backgroundColor: p.fill }]}>
           <Feather name="lock" size={30} color={p.accent} />
         </View>
-        <Text style={[t.title, { color: p.text }]}>Budget Buddy is locked</Text>
+        <Text style={[t.title, { color: p.text }]}>{tr('Budget Buddy is locked')}</Text>
         {failed && (
-          <Text style={[t.body, { color: p.textSecondary, marginTop: space.sm }]}>Couldn't confirm it's you.</Text>
+          <Text style={[t.body, { color: p.textSecondary, marginTop: space.sm }]}>{tr("Couldn't confirm it's you.")}</Text>
         )}
       </View>
       <View style={styles.actions}>
-        <Button label={`Unlock with ${label}`} onPress={attempt} />
+        <Button label={tr('Unlock with {method}', { method: label })} onPress={attempt} />
       </View>
     </Screen>
   );
