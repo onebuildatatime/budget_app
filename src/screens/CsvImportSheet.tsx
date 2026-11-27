@@ -98,6 +98,7 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
       <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }}>
         <Text style={[t.title, { color: p.text }]}>{tr('Import from file')}</Text>
         <Text style={[t.body, { color: p.textSecondary }]}>{isWorksheet ? (intoCurrent ? tr('Budget worksheet detected. It will be added as a month of {name}.', { name: book?.name ?? '' }) : tr('Numbers budget detected. A separate budget will be created.')) : createBudget ? tr('Create a budget from your transactions.') : tr('Import into {name} ({currency}).', { name: book?.name ?? '', currency })}</Text>
+        {!!table.bank && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{bank} export recognised. Columns are matched for you.', { bank: table.bank })}</Text>}
         {!preview ? (
           <>
             {canAddToCurrent && <View style={{ gap: space.sm }}>

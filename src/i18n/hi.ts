@@ -69,6 +69,7 @@ export const hi: Dictionary = {
   "This PDF couldn't be opened.": "यह PDF खोली नहीं जा सकी।",
   "This PDF isn't a budget export this app can read. If it's a bank statement, export it from your bank as CSV instead.": "यह PDF ऐसा बजट एक्सपोर्ट नहीं है जिसे ऐप पढ़ सके। अगर यह बैंक स्टेटमेंट है, तो अपने बैंक से इसे CSV के रूप में एक्सपोर्ट करें।",
   "This Excel file couldn't be read.": "यह Excel फ़ाइल पढ़ी नहीं जा सकी।",
+  "{bank} export recognised. Columns are matched for you.": "{bank} एक्सपोर्ट पहचाना गया। कॉलम अपने-आप मिला दिए गए हैं।",
   "Not a budget worksheet. Import this file on its own.": "यह बजट वर्कशीट नहीं है। इस फ़ाइल को अलग से आयात करें।",
   "{month} already has a budget.": "{month} का बजट पहले से है।",
   "Budget worksheet detected. It will be added as a month of {name}.": "बजट वर्कशीट मिली। इसे {name} के एक महीने के रूप में जोड़ा जाएगा।",

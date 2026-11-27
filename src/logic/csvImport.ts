@@ -1,5 +1,6 @@
 import { createEmptyMonth, createId, isValidMonthId, INCOME_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID, type Goal, type MonthRecord, type Transaction } from '../../budgetModel';
 import { applyGoalContribution } from './goals';
+import { applyBankPreset } from './bankPresets';
 import { t } from '../i18n';
 
 export type CsvField = 'date' | 'amount' | 'debit' | 'credit' | 'type' | 'category' | 'note' | 'currency';
@@ -7,7 +8,8 @@ export type CsvMapping = Record<CsvField, number | null>;
 export type CsvDateOrder = 'mdy' | 'dmy' | null;
 export type CsvDecimal = 'dot' | 'comma';
 export type CsvWorksheet = { monthId: string; incomeGoal: number; categories: { name: string; planned: number; reportedSpent: number }[]; reportedIncome: number };
-export type CsvTable = { headers: string[]; rows: string[][]; rowNumbers?: number[]; worksheet?: CsvWorksheet };
+/** `bank`: the bank whose export was recognised and converted to standard columns. */
+export type CsvTable = { headers: string[]; rows: string[][]; rowNumbers?: number[]; worksheet?: CsvWorksheet; bank?: string };
 export type CsvImportRow = { date: string; amount: number; kind: 'income' | 'expense'; category: string; note: string; monthId: string };
 
 const MONTH_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
@@ -147,7 +149,7 @@ export function tableFromRows(rows: string[][], rowNumbers = rows.map((_, i) => 
   rowNumbers.shift();
   if (rows.some((r) => r.slice(headers.length).some((value) => value.trim()))) throw new Error(t('Each CSV row must have the same number of columns.'));
   rows.forEach((r) => { r.length = headers.length; for (let i = 0; i < headers.length; i++) r[i] ??= ''; });
-  return { headers, rows, rowNumbers };
+  return applyBankPreset({ headers, rows, rowNumbers });
 }
 
 /** `rows`, when given, rule out a type column that isn't Income/Expense (bank types like CARD_PAYMENT). */

@@ -151,3 +151,23 @@ test('several worksheets become months of one budget, skipping clashes and files
   ]);
   assert.equal(next[1].transactions[0].categoryId, next[1].categories[0].id);
 });
+
+test('known bank exports are converted: signs, fees, decimals, dates and skipped rows', () => {
+  const months = ['2026-07', '2026-08'].map((id) => createEmptyMonth(id, '0', 'EUR'));
+  const run = (csv: string) => {
+    const table = parseCsv(csv);
+    return { bank: table.bank, rows: prepareCsvImport(table, suggestCsvMapping(table.headers, table.rows), months, 'EUR', true).map((r) => [r.date, r.kind, r.amount, r.note]) };
+  };
+  assert.deepEqual(run([
+    'Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance',
+    'CARD_PAYMENT,Current,2026-07-17 10:11:12,2026-07-18 09:00:00,Amazon,-6.42,0.50,EUR,COMPLETED,100',
+    'CARD_PAYMENT,Current,2026-07-19 10:11:12,,Shop,-3.00,0.00,EUR,PENDING,97',
+    'CARD_PAYMENT,Current,2026-07-19 10:11:12,2026-07-20 10:00:00,Refunded,-9.00,0.00,EUR,REVERTED,97',
+    'EXCHANGE,Current,2026-07-20 10:00:00,2026-07-20 10:00:00,Exchanged to USD,-50.00,0.00,EUR,COMPLETED,47',
+    'TOPUP,Current,2026-08-01 08:00:00,2026-08-01 08:00:00,Salary,2500.00,0.00,EUR,COMPLETED,2547',
+  ].join('\n')), { bank: 'Revolut', rows: [['2026-07-18', 'expense', 6.92, 'Amazon'], ['2026-08-01', 'income', 2500, 'Salary']] });
+  assert.deepEqual(run('"Booking Date","Value Date","Partner Name","Partner Iban",Type,"Payment Reference","Account Name","Amount (EUR)"\n2026-07-02,2026-07-02,Lidl,,Presentment,"Groceries",Main,-23.5'), { bank: 'N26', rows: [['2026-07-02', 'expense', 23.5, 'Lidl · Groceries']] });
+  assert.deepEqual(run('"TransferWise ID",Date,Amount,Currency,Description,"Payment Reference","Running Balance",Merchant\nCARD-1,03-08-2026,-12.00,EUR,"Card transaction",,88,Delhaize'), { bank: 'Wise', rows: [['2026-08-03', 'expense', 12, 'Delhaize']] });
+  assert.deepEqual(run('Transaction ID,Date,Time,Type,Name,Emoji,Category,Amount,Currency\ntx_1,04/07/2026,10:00:00,Card payment,Pret,,eating_out,-4.25,EUR'), { bank: 'Monzo', rows: [['2026-07-04', 'expense', 4.25, 'Pret']] });
+  assert.deepEqual(run('"Datum";"Naam / Omschrijving";"Rekening";"Tegenrekening";"Code";"Af Bij";"Bedrag (EUR)";"Mutatiesoort";"Mededelingen"\n"20260705";"Albert Heijn";"NL01";"";"BA";"Af";"1.234,56";"Betaalautomaat";"Pas 123"\n"20260725";"Werkgever";"NL01";"NL02";"OV";"Bij";"3000,00";"Overschrijving";"Salaris"'), { bank: 'ING', rows: [['2026-07-05', 'expense', 1234.56, 'Albert Heijn · Pas 123'], ['2026-07-25', 'income', 3000, 'Werkgever · Salaris']] });
+});

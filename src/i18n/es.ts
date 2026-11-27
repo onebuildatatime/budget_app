@@ -69,6 +69,7 @@ export const es: Dictionary = {
   "This PDF couldn't be opened.": "No se pudo abrir este PDF.",
   "This PDF isn't a budget export this app can read. If it's a bank statement, export it from your bank as CSV instead.": "Este PDF no es una exportación de presupuesto que la app pueda leer. Si es un extracto bancario, expórtalo desde tu banco como CSV.",
   "This Excel file couldn't be read.": "No se pudo leer este archivo de Excel.",
+  "{bank} export recognised. Columns are matched for you.": "Exportación de {bank} reconocida. Las columnas se asignan automáticamente.",
   "Not a budget worksheet. Import this file on its own.": "No es una hoja de presupuesto. Importa este archivo por separado.",
   "{month} already has a budget.": "{month} ya tiene un presupuesto.",
   "Budget worksheet detected. It will be added as a month of {name}.": "Hoja de presupuesto detectada. Se añadirá como un mes de {name}.",
