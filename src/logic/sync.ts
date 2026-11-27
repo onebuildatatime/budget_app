@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { buildBackup, parseBackup, type BackupData } from './backup';
 import { cloudAvailable, cloudSupported, readCloudFile, writeCloudFile } from './cloud';
-import { decideSync } from './syncRules';
+import { decideSync, writeSnapshot } from './syncRules';
 import { useToast } from '../ui/Toast';
 import { t } from '../i18n';
 
@@ -28,11 +28,12 @@ const syncOn = () => {
 /** Uploads this device's data if it changed since the last sync (or always, with force). */
 export async function pushToCloud(force = false) {
   if (!syncOn()) return;
+  if (!force && useSyncPrompt.getState().incoming) return;
   const state = useBudgetStore.getState();
   if (!force && state.settings.icloud.lastSyncAt !== undefined && state.updatedAt <= state.settings.icloud.lastSyncAt) return;
   const file = { ...buildBackup(state), deviceId: state.deviceId };
-  await writeCloudFile(SYNC_FILE, JSON.stringify(file));
-  patchIcloud({ lastSyncAt: Date.now() });
+  await writeSnapshot(state.updatedAt, () => writeCloudFile(SYNC_FILE, JSON.stringify(file)),
+    (updatedAt) => patchIcloud({ lastSyncAt: updatedAt }));
 }
 
 /** Reads iCloud and applies or offers newer data from another device. */
@@ -44,9 +45,13 @@ export async function pullFromCloud(): Promise<'none' | 'applied' | 'ask'> {
   try {
     meta = JSON.parse(text);
   } catch {
-    return 'none';
+    throw new Error(t('The iCloud backup could not be read. Your local data was not changed.'));
   }
-  if (typeof meta.exportedAt !== 'string') return 'none';
+  if (!meta || typeof meta !== 'object' || typeof meta.exportedAt !== 'string' || !Number.isFinite(Date.parse(meta.exportedAt))) {
+    throw new Error(t('The iCloud backup could not be read. Your local data was not changed.'));
+  }
+  // Never overwrite a malformed remote file just because its metadata resembles our own.
+  const data = parseBackup(text);
   const state = useBudgetStore.getState();
   const decision = decideSync({
     localDeviceId: state.deviceId,
@@ -57,7 +62,7 @@ export async function pullFromCloud(): Promise<'none' | 'applied' | 'ask'> {
     lastSyncAt: state.settings.icloud.lastSyncAt,
   });
   if (decision === 'ignore') return 'none';
-  const incoming = { data: parseBackup(text), exportedAt: meta.exportedAt };
+  const incoming = { data, exportedAt: meta.exportedAt };
   if (decision === 'apply') {
     applyIncoming(incoming);
     useToast.getState().show(t('Updated with changes from your other device.'), 'success');
@@ -83,14 +88,21 @@ export function acceptIncoming() {
 /** The user kept this phone's data: it replaces the copy in iCloud. */
 export async function keepLocal() {
   const { incoming } = useSyncPrompt.getState();
-  useSyncPrompt.setState({ incoming: null });
-  if (incoming) patchIcloud({ lastSeenRemote: incoming.exportedAt });
-  await pushToCloud(true);
+  if (!incoming) return;
+  if (busy || !syncOn()) throw new Error(t('Something went wrong.'));
+  busy = true;
+  try {
+    await pushToCloud(true);
+    patchIcloud({ lastSeenRemote: incoming.exportedAt });
+    useSyncPrompt.setState({ incoming: null });
+  } finally {
+    busy = false;
+  }
 }
 
 /** Pull, then push. Safe to call often; overlapping calls are skipped. Never throws. */
 export async function syncNow({ quiet = true }: { quiet?: boolean } = {}) {
-  if (busy || !syncOn()) return;
+  if (busy || !syncOn() || useSyncPrompt.getState().incoming) return;
   busy = true;
   try {
     const result = await pullFromCloud();
@@ -108,7 +120,12 @@ export async function enableSync() {
     throw new Error(t("iCloud Drive isn't available. Sign in to iCloud and turn on iCloud Drive in Settings."));
   }
   patchIcloud({ enabled: true });
-  await syncNow({ quiet: false });
+  try {
+    await syncNow({ quiet: false });
+  } catch (error) {
+    patchIcloud({ enabled: false });
+    throw error;
+  }
 }
 
 export function disableSync() {

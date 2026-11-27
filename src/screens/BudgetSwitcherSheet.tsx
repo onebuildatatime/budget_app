@@ -136,10 +136,10 @@ function BudgetList({
               </View>
               {active && <Feather name="check" size={18} color={p.accent} />}
             </Pressable>
-            <Pressable onPress={() => onEdit(book)} hitSlop={10} style={styles.edit} accessibilityLabel={tr('Edit {name}', { name: book.name })}>
+            <Pressable onPress={() => onEdit(book)} style={styles.edit} accessibilityRole="button" accessibilityLabel={tr('Edit {name}', { name: book.name })}>
               <Feather name="edit-2" size={16} color={p.textSecondary} />
             </Pressable>
-            <Pressable onPress={() => onDelete(book)} hitSlop={10} style={styles.edit} accessibilityRole="button" accessibilityLabel={tr('Delete {name}', { name: book.name })}>
+            <Pressable onPress={() => onDelete(book)} style={styles.edit} accessibilityRole="button" accessibilityLabel={tr('Delete {name}', { name: book.name })}>
               <Feather name="trash-2" size={18} color={p.negative} />
             </Pressable>
           </View>
@@ -158,7 +158,7 @@ function ConfirmDeleteBudget({ book, onCancel, onDeleted }: { book: BudgetBook; 
   return (
     <View style={[styles.content, { gap: space.md }]}>
       <Text style={[t.title, { color: p.text }]}>{tr('Delete {name}?', { name: book.name })}</Text>
-      <Text style={[t.body, { color: p.textSecondary }]}>{tr('This permanently removes this budget and its transactions. Shared accounts and goals remain.')}</Text>
+      <Text style={[t.body, { color: p.textSecondary }]}>{tr('This permanently removes this budget and its transactions. Shared accounts and goal balances stay unchanged.')}</Text>
       <Pressable accessibilityRole="button" onPress={() => { deleteBudget(book.id); triggerHaptic('success'); onDeleted(); }} style={styles.delete}>
         <Text style={[t.bodyStrong, { color: p.negative }]}>{tr('Delete budget')}</Text>
       </Pressable>
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
   backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: -6 },
   bookRow: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, marginBottom: space.sm },
   bookMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
-  edit: { padding: space.md },
+  edit: { width: 44, height: 48, alignItems: 'center', justifyContent: 'center' },
   label: { marginTop: space.lg, marginBottom: space.sm },
   field: { borderRadius: 10, paddingHorizontal: space.md, paddingVertical: space.md },
   chips: { gap: space.sm },

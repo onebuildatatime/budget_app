@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, Switch, StyleSheet } from 'react-native';
+import { View, Text, Pressable, ScrollView, TextInput, Switch, StyleSheet, Platform } from 'react-native';
+import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
 import { applyGoalContribution } from '../logic/goals';
 import { budgetAlert } from '../logic/alerts';
 import { useToast } from '../ui/Toast';
 import { clampToPeriod, addDays, isoForDay, monthPeriod, sameDay, tripPeriod } from '../logic/period';
-import { createId, currency, INCOME_CATEGORY_ID, type Transaction } from '../../budgetModel';
+import { createId, currency, INCOME_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID, type Transaction } from '../../budgetModel';
 import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Sheet } from '../ui/Sheet';
@@ -59,6 +60,8 @@ export function AddTransactionSheet({
   const [date, setDate] = useState(() => new Date());
   const [recurring, setRecurring] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
 
   const period = trip ? tripPeriod(trip) : monthPeriod(monthId);
 
@@ -66,6 +69,8 @@ export function AddTransactionSheet({
     if (!visible) return;
     const range = trip ? tripPeriod(trip) : monthPeriod(monthId);
     setConfirmDelete(false);
+    setShowDatePicker(false);
+    setShowDetails(!!transaction && (!!transaction.note || !!transaction.recurring || !!transaction.subcategory || (accounts.length > 1 && !!transaction.accountId)));
     if (transaction) {
       setKind(transaction.kind === 'income' ? 'income' : 'expense');
       setAmount(toAmountString(transaction.amount));
@@ -79,7 +84,7 @@ export function AddTransactionSheet({
       setKind('expense');
       setAmount('');
       setNote('');
-      setCategoryId(undefined);
+      setCategoryId(UNCATEGORIZED_CATEGORY_ID);
       setSubcategory(undefined);
       setAccountId(accounts.find((a) => a.kinds.includes('spending'))?.id ?? accounts[0]?.id);
       setDate(clampToPeriod(new Date(), range));
@@ -88,14 +93,14 @@ export function AddTransactionSheet({
   }, [visible, transaction, accounts, periodKey]);
 
   const subcategories = month?.categories.find((c) => c.id === categoryId)?.subcategories ?? [];
-  const atStart = sameDay(date, period.start);
-  const atEnd = sameDay(date, period.end);
+  const atStart = date <= period.start;
+  const atEnd = date >= period.end;
   const dateLabel = sameDay(date, new Date())
     ? tr('Today')
     : date.toLocaleDateString(appLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
 
   const value = parseFloat(amount);
-  const categoryValid = kind === 'income' || month?.categories.some((c) => c.id === categoryId);
+  const categoryValid = kind === 'income' || categoryId === UNCATEGORIZED_CATEGORY_ID || month?.categories.some((c) => c.id === categoryId);
   const canSave = Number.isFinite(value) && value > 0 && !!categoryValid && !!month;
 
   const press = (key: (typeof KEYS)[number]) => {
@@ -177,12 +182,12 @@ export function AddTransactionSheet({
 
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} bounces={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={styles.content} bounces={false}>
         <View style={styles.topRow}>
           <View style={{ width: 200 }}>
             <Segmented
               value={kind}
-              onChange={setKind}
+              onChange={(next) => { setKind(next); if (next === 'expense' && !categoryId) setCategoryId(UNCATEGORIZED_CATEGORY_ID); }}
               options={[
                 { value: 'expense', label: tr('Expense') },
                 { value: 'income', label: tr('Income') },
@@ -222,9 +227,13 @@ export function AddTransactionSheet({
             >
               <Feather name="chevron-left" size={18} color={atStart ? p.hairline : p.textSecondary} />
             </Pressable>
-            <Text style={[t.caption, { color: p.textSecondary, minWidth: 110, textAlign: 'center' }]}>
-              {dateLabel}
-            </Text>
+            {Platform.OS === 'web' ? (
+              <Text style={[t.caption, { color: p.textSecondary, minWidth: 110, textAlign: 'center' }]}>{dateLabel}</Text>
+            ) : (
+              <Pressable onPress={() => setShowDatePicker((current) => !current)} accessibilityRole="button" accessibilityLabel={tr('Date')}>
+                <Text style={[t.caption, { color: p.accent, minWidth: 110, textAlign: 'center' }]}>{dateLabel} ▾</Text>
+              </Pressable>
+            )}
             <Pressable
               onPress={() => setDate((d) => addDays(d, 1))}
               disabled={atEnd}
@@ -234,10 +243,24 @@ export function AddTransactionSheet({
               <Feather name="chevron-right" size={18} color={atEnd ? p.hairline : p.textSecondary} />
             </Pressable>
           </View>
+          {showDatePicker && Platform.OS !== 'web' && (
+            <DateTimePicker
+              value={clampToPeriod(date, period)}
+              mode="date"
+              display={Platform.OS === 'ios' ? 'inline' : 'default'}
+              minimumDate={period.start}
+              maximumDate={period.end}
+              onChange={(event: DateTimePickerEvent, selected?: Date) => {
+                if (Platform.OS !== 'ios') setShowDatePicker(false);
+                if (event.type === 'set' && selected) setDate(clampToPeriod(selected, period));
+              }}
+            />
+          )}
         </View>
 
         {kind === 'expense' && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            <Chip label={tr('Uncategorised')} selected={categoryId === UNCATEGORIZED_CATEGORY_ID} onPress={() => { setCategoryId(UNCATEGORIZED_CATEGORY_ID); setSubcategory(undefined); }} />
             {month?.categories.map((c) => (
               <Chip
                 key={c.id}
@@ -252,7 +275,12 @@ export function AddTransactionSheet({
           </ScrollView>
         )}
 
-        {kind === 'expense' && subcategories.length > 0 && (
+        <Pressable onPress={() => setShowDetails((current) => !current)} accessibilityRole="button" accessibilityState={{ expanded: showDetails }} style={styles.detailsToggle}>
+          <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{showDetails ? tr('Hide details') : tr('More details')}</Text>
+          <Feather name={showDetails ? 'chevron-up' : 'chevron-down'} size={16} color={p.accent} />
+        </Pressable>
+
+        {showDetails && kind === 'expense' && subcategories.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {subcategories.map((name) => (
               <Chip
@@ -266,7 +294,7 @@ export function AddTransactionSheet({
           </ScrollView>
         )}
 
-        {accounts.length > 1 && (
+        {showDetails && accounts.length > 1 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {accounts.map((a) => (
               <Pressable key={a.id} onPress={() => setAccountId(a.id)} style={styles.account}>
@@ -281,16 +309,16 @@ export function AddTransactionSheet({
           </ScrollView>
         )}
 
-        <TextInput
+        {showDetails && <TextInput
           value={note}
           onChangeText={setNote}
           placeholder={tr('Add a note')}
           placeholderTextColor={p.textTertiary}
           returnKeyType="done"
           style={[t.body, styles.note, { color: p.text, backgroundColor: p.fill }]}
-        />
+        />}
 
-        {!trip && (
+        {showDetails && !trip && (
           <View style={styles.repeatRow}>
             <Feather name="repeat" size={16} color={p.textSecondary} />
             <Text style={[t.body, { color: p.text, flex: 1 }]}>{tr('Repeats every month')}</Text>
@@ -323,6 +351,8 @@ export function AddTransactionSheet({
           ))}
         </View>
 
+      </ScrollView>
+      <View style={styles.footer}>
         <Button label={saveLabel} onPress={save} disabled={!canSave} />
         {editing && (
           <Pressable onPress={remove} style={styles.delete}>
@@ -331,7 +361,7 @@ export function AddTransactionSheet({
             </Text>
           </Pressable>
         )}
-      </ScrollView>
+      </View>
     </Sheet>
   );
 }
@@ -388,5 +418,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   delete: { alignItems: 'center', paddingVertical: space.md },
+  detailsToggle: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 44 },
+  footer: { paddingHorizontal: space.xl, paddingTop: space.sm },
   repeatRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },
 });

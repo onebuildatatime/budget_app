@@ -1,6 +1,16 @@
 /** What to do with the copy of the data found in iCloud. Pure, so it can be unit-tested. */
 export type SyncDecision = 'ignore' | 'apply' | 'ask';
 
+/** Commit only the version that was actually written, and only after the write succeeds. */
+export async function writeSnapshot(
+  snapshotUpdatedAt: number,
+  write: () => Promise<void>,
+  markSynced: (updatedAt: number) => void,
+) {
+  await write();
+  markSynced(snapshotUpdatedAt);
+}
+
 export function decideSync({
   localDeviceId,
   remoteDeviceId,

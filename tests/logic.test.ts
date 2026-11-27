@@ -165,6 +165,18 @@ test('backups round-trip and reject bad files', () => {
   assert.throws(() => parseBackup('{"app":"other"}'), /isn't a Budget Buddy backup/);
   assert.throws(() => parseBackup(text.replace('"version":1', '"version":99')), /newer version/);
   assert.throws(() => parseBackup(text.replace('"months":[{"id":"2026-11"', '"months":[{"id":"bad"')), /damaged/);
+  const invalidCategory = JSON.parse(text);
+  invalidCategory.data.budgets[0].months[0].categories[0] = null;
+  assert.throws(() => parseBackup(JSON.stringify(invalidCategory)), /damaged/);
+  const invalidTransaction = JSON.parse(text);
+  invalidTransaction.data.budgets[0].months[0].transactions = [{ id: 'broken', amount: '12' }];
+  assert.throws(() => parseBackup(JSON.stringify(invalidTransaction)), /damaged/);
+  const invalidAccount = JSON.parse(text);
+  invalidAccount.data.accounts[0].kinds = null;
+  assert.throws(() => parseBackup(JSON.stringify(invalidAccount)), /damaged/);
+  const duplicateBudget = JSON.parse(text);
+  duplicateBudget.data.budgets[1].id = duplicateBudget.data.budgets[0].id;
+  assert.throws(() => parseBackup(JSON.stringify(duplicateBudget)), /damaged/);
 });
 
 test('transactionsCsv escapes cells and signs amounts', () => {

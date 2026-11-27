@@ -1,5 +1,5 @@
 import type { AppPreferences, BankAccount, Goal, MonthRecord } from '../../budgetModel';
-import { INCOME_CATEGORY_ID } from '../../budgetModel';
+import { appThemes, bankAccountKindMeta, categoryBucketMeta, categoryThemes, INCOME_CATEGORY_ID, isValidMonthId } from '../../budgetModel';
 import { materializeBooks, type BooksState, type BudgetBook } from './books';
 import { t } from '../i18n';
 import { toDateKey } from './period';
@@ -35,13 +35,30 @@ export function buildBackup(state: FullState, now = new Date()): BackupFile {
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isString = (v: unknown): v is string => typeof v === 'string';
+const isNonEmptyString = (v: unknown): v is string => isString(v) && v.trim().length > 0;
+const isNonNegativeNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every(isString);
+const hasKey = (object: object, key: unknown) => isString(key) && Object.prototype.hasOwnProperty.call(object, key);
+const hasUniqueIds = (items: unknown[]) => {
+  const ids = items.map((item) => isObject(item) ? item.id : null);
+  return ids.every(isNonEmptyString) && new Set(ids).size === ids.length;
+};
+
+const isCategory = (value: unknown) => isObject(value) && isNonEmptyString(value.id) &&
+  isString(value.name) && isNonNegativeNumber(value.planned) && isStringArray(value.subcategories) &&
+  hasKey(categoryThemes, value.themeId) && hasKey(categoryBucketMeta, value.bucket);
+
+const isTransaction = (value: unknown) => isObject(value) && isNonEmptyString(value.id) &&
+  isNonEmptyString(value.categoryId) && isNonNegativeNumber(value.amount) &&
+  isString(value.note) && isString(value.happenedAt) && Number.isFinite(Date.parse(value.happenedAt)) &&
+  (value.kind === undefined || value.kind === 'income' || value.kind === 'expense');
 
 const isMonth = (m: unknown): m is MonthRecord =>
   isObject(m) &&
-  typeof m.id === 'string' &&
-  /^\d{4}-\d{2}$/.test(m.id) &&
-  Array.isArray(m.categories) &&
-  Array.isArray(m.transactions);
+  isValidMonthId(m.id) && isNonEmptyString(m.currencyCode) && isString(m.monthlyLimit) && isNonNegativeNumber(Number(m.monthlyLimit)) &&
+  isNonNegativeNumber(m.updatedAt) && Array.isArray(m.categories) && m.categories.every(isCategory) &&
+  hasUniqueIds(m.categories) && Array.isArray(m.transactions) && m.transactions.every(isTransaction) && hasUniqueIds(m.transactions);
 
 /** Validates a backup file's text. Throws an Error with a user-facing message when it isn't usable. */
 export function parseBackup(text: string): BackupData {
@@ -63,12 +80,14 @@ export function parseBackup(text: string): BackupData {
     !Array.isArray(budgets) ||
     budgets.length === 0 ||
     !budgets.every(
-      (b) => isObject(b) && typeof b.id === 'string' && typeof b.name === 'string' && Array.isArray(b.months) && b.months.every(isMonth),
-    )
+      (b) => isObject(b) && isNonEmptyString(b.id) && isString(b.name) && isNonEmptyString(b.currencyCode) && Array.isArray(b.months) && b.months.every(isMonth) && hasUniqueIds(b.months),
+    ) || !hasUniqueIds(budgets)
   ) {
     throw new Error(t('This backup is damaged: its budgets could not be read.'));
   }
-  if (!Array.isArray(data.accounts) || !Array.isArray(data.goals) || !isObject(data.preferences)) {
+  if (!Array.isArray(data.accounts) || !hasUniqueIds(data.accounts) || !data.accounts.every((a) => isObject(a) && isString(a.name) && isStringArray(a.kinds) && a.kinds.every((kind) => hasKey(bankAccountKindMeta, kind)) && isStringArray(a.customKinds)) ||
+      !Array.isArray(data.goals) || !hasUniqueIds(data.goals) || !data.goals.every((g) => isObject(g) && isString(g.name) && isNonNegativeNumber(g.target) && isNonNegativeNumber(g.saved) && hasKey(categoryThemes, g.themeId)) ||
+      !isObject(data.preferences) || !isNonEmptyString(data.preferences.currencyCode) || !hasKey(appThemes, data.preferences.appThemeId)) {
     throw new Error(t('This backup is damaged: accounts, goals or settings are missing.'));
   }
   const activeBudgetId =

@@ -42,7 +42,7 @@ export function SyncConflictSheet() {
   const later = () => useSyncPrompt.setState({ incoming: null });
 
   return (
-    <Sheet visible={!!incoming} onClose={later}>
+    <Sheet visible={!!incoming} onClose={() => { if (!saving) later(); }}>
       {incoming && (
         <View style={styles.content}>
           <Text style={[t.title, { color: p.text }]}>{tr('Which data should Budget Buddy keep?')}</Text>
@@ -61,6 +61,7 @@ export function SyncConflictSheet() {
           <View style={{ gap: space.sm, marginTop: space.xl }}>
             <Button
               label={tr("Use the other device's data")}
+              disabled={saving}
               onPress={() => {
                 acceptIncoming();
                 triggerHaptic('success');

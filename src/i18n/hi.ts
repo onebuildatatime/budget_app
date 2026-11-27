@@ -1,6 +1,9 @@
 import type { Dictionary } from './index';
 
 export const hi: Dictionary = {
+  "More details": "अधिक विवरण",
+  "Hide details": "विवरण छिपाएं",
+  "The iCloud backup could not be read. Your local data was not changed.": "iCloud बैकअप पढ़ा नहीं जा सका। आपका स्थानीय डेटा नहीं बदला गया।",
   "Budget created.": "बजट बनाया गया।",
   "What would you like to import?": "आप क्या आयात करना चाहते हैं?",
   "Category plan only": "केवल श्रेणी योजना",
@@ -14,7 +17,7 @@ export const hi: Dictionary = {
   "Actual income and savings summaries are not imported. Transactions retain their original dates in the selected budget month.": "वास्तविक आय और बचत का सारांश आयात नहीं होता। चुने गए बजट महीने में लेनदेन की मूल तारीखें बनी रहेंगी।",
   "Delete {name}": "{name} मिटाएं",
   "Delete {name}?": "{name} मिटाएं?",
-  "This permanently removes this budget and its transactions. Shared accounts and goals remain.": "यह बजट और इसके लेनदेन हमेशा के लिए मिट जाएंगे। साझा खाते और लक्ष्य बने रहेंगे।",
+  "This permanently removes this budget and its transactions. Shared accounts and goal balances stay unchanged.": "यह बजट और इसके लेनदेन हमेशा के लिए मिट जाएंगे। साझा खाते और लक्ष्यों की राशि नहीं बदलेगी।",
   "Date order detected; check the preview before importing.": "तारीख का क्रम पहचाना गया; आयात से पहले पूर्वावलोकन जांचें।",
   "This budget worksheet contains values that need manual review.": "इस बजट शीट में कुछ मूल्यों की जाँच आवश्यक है।",
   "Choose the date order for slash or dash dates.": "स्लैश या डैश वाली तारीखों का क्रम चुनें।",

@@ -1,6 +1,9 @@
 import type { Dictionary } from './index';
 
 export const es: Dictionary = {
+  "More details": "Más detalles",
+  "Hide details": "Ocultar detalles",
+  "The iCloud backup could not be read. Your local data was not changed.": "No se pudo leer la copia de iCloud. Tus datos locales no se han modificado.",
   "Budget created.": "Presupuesto creado.",
   "What would you like to import?": "¿Qué quieres importar?",
   "Category plan only": "Solo el plan de categorías",
@@ -14,7 +17,7 @@ export const es: Dictionary = {
   "Actual income and savings summaries are not imported. Transactions retain their original dates in the selected budget month.": "No se importan los resúmenes de ingresos reales ni de ahorro. Las transacciones conservan sus fechas originales en el mes seleccionado.",
   "Delete {name}": "Eliminar {name}",
   "Delete {name}?": "¿Eliminar {name}?",
-  "This permanently removes this budget and its transactions. Shared accounts and goals remain.": "Esto elimina permanentemente el presupuesto y sus transacciones. Las cuentas y los objetivos compartidos permanecen.",
+  "This permanently removes this budget and its transactions. Shared accounts and goal balances stay unchanged.": "Esto elimina permanentemente el presupuesto y sus transacciones. Las cuentas y los saldos de los objetivos compartidos no cambian.",
   "Date order detected; check the preview before importing.": "Orden de fecha detectado; revisa la vista previa antes de importar.",
   "This budget worksheet contains values that need manual review.": "Esta hoja de presupuesto contiene valores que requieren revisión manual.",
   "Choose the date order for slash or dash dates.": "Elige el orden para las fechas con barras o guiones.",

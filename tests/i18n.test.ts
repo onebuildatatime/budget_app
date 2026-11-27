@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { dictionaryFor, languages, setLanguage, t, tn, type Language } from '../src/i18n';
 import { bankAccountKindMeta } from '../budgetModel';
 import { buildTemplateCategories, buildTripCategories } from '../src/budgetTemplate';
-import { decideSync } from '../src/logic/syncRules';
+import { decideSync, writeSnapshot } from '../src/logic/syncRules';
 
 const ROOT = join(__dirname, '..');
 const STRING = String.raw`('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")`;
@@ -102,4 +102,19 @@ test('decideSync', () => {
   assert.equal(decideSync({ ...base, localUpdatedAt: 6, lastSyncAt: 5 }), 'ask');
   // Never synced on this device but it has data: ask.
   assert.equal(decideSync({ ...base, localUpdatedAt: 6 }), 'ask');
+});
+
+test('an iCloud upload only marks the snapshot it wrote and never marks failed writes', async () => {
+  let finish!: () => void;
+  let watermark: number | undefined;
+  const write = new Promise<void>((resolve) => { finish = resolve; });
+  const syncing = writeSnapshot(100, () => write, (value) => { watermark = value; });
+  const localChangeAfterUploadStarted = 200;
+  assert.equal(watermark, undefined);
+  finish();
+  await syncing;
+  assert.equal(watermark, 100);
+  assert.ok(localChangeAfterUploadStarted > watermark!, 'later edits remain unsynced');
+  await assert.rejects(writeSnapshot(300, async () => { throw new Error('write failed'); }, (value) => { watermark = value; }));
+  assert.equal(watermark, 100);
 });

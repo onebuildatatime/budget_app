@@ -2,6 +2,9 @@ import type { Dictionary } from './index';
 
 // Brazilian Portuguese, which reads naturally to most Portuguese speakers.
 export const pt: Dictionary = {
+  "More details": "Mais detalhes",
+  "Hide details": "Ocultar detalhes",
+  "The iCloud backup could not be read. Your local data was not changed.": "Não foi possível ler a cópia do iCloud. Os seus dados locais não foram alterados.",
   "Budget created.": "Orçamento criado.",
   "What would you like to import?": "O que pretende importar?",
   "Category plan only": "Apenas o plano de categorias",
@@ -15,7 +18,7 @@ export const pt: Dictionary = {
   "Actual income and savings summaries are not imported. Transactions retain their original dates in the selected budget month.": "Os resumos de rendimento real e poupança não são importados. As transações mantêm as datas originais no mês selecionado.",
   "Delete {name}": "Apagar {name}",
   "Delete {name}?": "Apagar {name}?",
-  "This permanently removes this budget and its transactions. Shared accounts and goals remain.": "Este orçamento e as suas transações serão apagados permanentemente. As contas e os objetivos partilhados mantêm-se.",
+  "This permanently removes this budget and its transactions. Shared accounts and goal balances stay unchanged.": "Este orçamento e as suas transações serão apagados permanentemente. As contas partilhadas e os saldos dos objetivos não mudam.",
   "Date order detected; check the preview before importing.": "Ordem das datas detetada; verifique a pré-visualização antes de importar.",
   "This budget worksheet contains values that need manual review.": "Esta folha de orçamento contém valores que precisam de revisão manual.",
   "Choose the date order for slash or dash dates.": "Escolha a ordem das datas com barras ou hífenes.",

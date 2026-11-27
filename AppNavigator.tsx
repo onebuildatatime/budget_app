@@ -32,7 +32,7 @@ import { pickImportTable } from './src/logic/importFile';
 import { CsvImportSheet } from './src/screens/CsvImportSheet';
 import { tr } from './src/i18n';
 import { SyncConflictSheet } from './src/screens/SyncConflictSheet';
-import { pushToCloud, syncNow } from './src/logic/sync';
+import { syncNow } from './src/logic/sync';
 import { setLanguage } from './src/i18n';
 
 type Route =
@@ -97,7 +97,7 @@ export function AppNavigator() {
       if (next === 'background') {
         backgroundedAt.current = Date.now();
         runAutoBackup();
-        pushToCloud().catch(() => undefined);
+        void syncNow();
       } else if (next === 'active' && backgroundedAt.current !== null) {
         const away = Date.now() - backgroundedAt.current;
         backgroundedAt.current = null;
