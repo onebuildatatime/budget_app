@@ -27,7 +27,6 @@
       "supportsTablet": false,
       "deploymentTarget": "16.4",
       "bundleIdentifier": "com.rahulkumar.budgetbuddy",
-      "buildNumber": "1",
       "infoPlist": {
         "LSApplicationCategoryType": "public.app-category.finance",
         "ITSAppUsesNonExemptEncryption": false,

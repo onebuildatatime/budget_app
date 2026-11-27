@@ -230,8 +230,6 @@ PODS:
     - ExpoModulesJSI
   - ExpoNotifications (57.0.24):
     - ExpoModulesCore
-  - ExpoPrint (57.0.2):
-    - ExpoModulesCore
   - ExpoSharing (57.0.24):
     - ExpoModulesCore
   - EXUpdatesInterface (57.0.2):
@@ -2202,7 +2200,6 @@ DEPENDENCIES:
   - ExpoModulesJSI (from `../node_modules/expo-modules-jsi/apple`)
   - ExpoModulesWorklets (from `../node_modules/expo-modules-core`)
   - ExpoNotifications (from `../node_modules/expo-notifications/ios`)
-  - ExpoPrint (from `../node_modules/expo-print/ios`)
   - ExpoSharing (from `../node_modules/expo-sharing/ios`)
   - EXUpdatesInterface (from `../node_modules/expo-updates-interface/ios`)
   - FBLazyVector (from `../node_modules/react-native/Libraries/FBLazyVector`)
@@ -2332,8 +2329,6 @@ EXTERNAL SOURCES:
     :path: "../node_modules/expo-modules-core"
   ExpoNotifications:
     :path: "../node_modules/expo-notifications/ios"
-  ExpoPrint:
-    :path: "../node_modules/expo-print/ios"
   ExpoSharing:
     :path: "../node_modules/expo-sharing/ios"
   EXUpdatesInterface:
@@ -2523,7 +2518,6 @@ SPEC CHECKSUMS:
   ExpoModulesJSI: 4fa4b1d360fd0a53e19cbdb5b244f6ecdd73c79c
   ExpoModulesWorklets: 60286ff7df5831f442cc993fa102ca4eaed7e65d
   ExpoNotifications: 29459b3efe3fafd2208f0b1210e7291989d8a2ae
-  ExpoPrint: c8de6790dbd29a976386b90ff1c7a5620998593f
   ExpoSharing: 79c7c06d8444b0741660848c3830edf3ecb568cc
   EXUpdatesInterface: df1347977d494c409d1f0f0b002d79f202bd6f07
   FBLazyVector: 2138c6c2ab66c31bf5754dc18097fbc498a49c7f
