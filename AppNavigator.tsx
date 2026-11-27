@@ -8,7 +8,7 @@ import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { LockScreen } from './src/screens/LockScreen';
 import { isNative, scheduleDailyReminder } from './src/logic/device';
 import { buildBackup } from './src/logic/backup';
-import { pickTextFile, writeAutoBackup } from './src/logic/files';
+import { writeAutoBackup } from './src/logic/files';
 import { toDateKey } from './src/logic/period';
 import { TrendsScreen } from './src/screens/TrendsScreen';
 import { addMonths, getMonthId, type Transaction } from './budgetModel';
@@ -27,7 +27,8 @@ import { BudgetSwitcherSheet } from './src/screens/BudgetSwitcherSheet';
 import { TabBar, type TabName } from './src/ui/TabBar';
 import { usePalette } from './src/ui/theme';
 import { ToastHost, useToast } from './src/ui/Toast';
-import { parseCsv, type CsvTable } from './src/logic/csvImport';
+import { type CsvTable } from './src/logic/csvImport';
+import { pickImportTable } from './src/logic/importFile';
 import { CsvImportSheet } from './src/screens/CsvImportSheet';
 import { tr } from './src/i18n';
 import { SyncConflictSheet } from './src/screens/SyncConflictSheet';
@@ -201,8 +202,8 @@ export function AppNavigator() {
   const editBudget = () => push({ name: 'BudgetEditor' });
   const openCsvImport = async () => {
     try {
-      const text = await pickTextFile();
-      if (text !== null) setCsvTable(parseCsv(text));
+      const table = await pickImportTable();
+      if (table) setCsvTable(table);
     } catch (e) {
       useToast.getState().show(e instanceof Error ? e.message : tr('Something went wrong.'), 'warning');
     }

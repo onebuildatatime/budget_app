@@ -85,7 +85,7 @@ export function HomeScreen({
             ) : (
               <Button label={tr('Set up {month}', { month: getMonthLabel(monthId, appLocale()) })} onPress={onCreateBudget} />
             )}
-            <Button label={tr('Import CSV')} variant="secondary" onPress={onImportCsv} />
+            <Button label={tr('Import from file')} variant="secondary" onPress={onImportCsv} />
           </View>
         </View>
       </Screen>
@@ -153,7 +153,7 @@ export function HomeScreen({
           </Pressable>
           <Pressable onPress={onImportCsv} hitSlop={8} style={styles.trendsLink} accessibilityRole="button">
             <Feather name="download" size={16} color={p.accent} />
-            <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Import CSV')}</Text>
+            <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Import from file')}</Text>
           </Pressable>
         </View>
 

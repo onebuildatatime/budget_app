@@ -17,7 +17,8 @@ import { languages, systemLanguage, tr, trn, type LanguageChoice } from '../i18n
 import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, LargeTitle, SectionLabel, Divider, Button } from '../ui/primitives';
 import { Sheet } from '../ui/Sheet';
-import { parseCsv, type CsvTable } from '../logic/csvImport';
+import { type CsvTable } from '../logic/csvImport';
+import { pickImportTable } from '../logic/importFile';
 import { CsvImportSheet } from './CsvImportSheet';
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
@@ -104,8 +105,8 @@ export function MenuScreen({
 
   const chooseCsv = () =>
     run(async () => {
-      const text = await pickTextFile();
-      if (text !== null) setCsvTable(parseCsv(text));
+      const table = await pickImportTable();
+      if (table) setCsvTable(table);
     });
 
   const changeReminderTime = (deltaMinutes: number) =>
@@ -216,7 +217,7 @@ export function MenuScreen({
         <Divider inset={space.xl + 32} />
         <Row icon="file-text" label={tr('Export transactions')} detail={tr('CSV for Excel, Numbers or Sheets')} onPress={exportCsv} />
         <Divider inset={space.xl + 32} />
-        <Row icon="download" label={tr('Import CSV')} onPress={chooseCsv} />
+        <Row icon="download" label={tr('Import from file')} onPress={chooseCsv} />
         {notice && (
           <View style={[styles.notice, { backgroundColor: p.fill }]}>
             <Feather

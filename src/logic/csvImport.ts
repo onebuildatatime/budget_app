@@ -10,24 +10,45 @@ export type CsvWorksheet = { monthId: string; incomeGoal: number; categories: { 
 export type CsvTable = { headers: string[]; rows: string[][]; rowNumbers?: number[]; worksheet?: CsvWorksheet };
 export type CsvImportRow = { date: string; amount: number; kind: 'income' | 'expense'; category: string; note: string; monthId: string };
 
-/** Recognises the specific Numbers budget worksheet, rather than treating its totals as transactions. */
+const MONTH_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+const SLASH_DATE = /^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/;
+
+/** Excel stores dates as days since 1899-12-30 when a cell is formatted as a date. */
+const excelSerialDate = (value: string) => {
+  if (!/^\d{5}$/.test(value) || Number(value) < 20000 || Number(value) > 80000) return null;
+  return new Date(Date.UTC(1899, 11, 30) + Number(value) * 86400000).toISOString().slice(0, 10);
+};
+
+/**
+ * Recognises a budget worksheet export (title, Incomes table, Expenditures table with category subtotals),
+ * rather than treating its totals as transactions. The same layout arrives from CSV, Excel and PDF exports.
+ */
 function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTable | null {
-  const months = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
-  const title = rows[0]?.[0]?.trim().match(/^([a-z]+)\s*(\d{4})$/i);
-  const monthIndex = title ? months.findIndex((m) => m === title[1].toLowerCase() || m.slice(0, 3) === title[1].toLowerCase()) : -1;
-  const expenseHeader = rows.findIndex((r) => r[0]?.trim().toLowerCase() === 'date' && r[3]?.trim().toLowerCase() === 'budget spent' && r[4]?.trim().toLowerCase() === 'actual budget' && r[5]?.trim().toLowerCase() === 'remaining');
-  const incomeHeader = rows.findIndex((r) => r[0]?.trim().toLowerCase() === 'date' && r[3]?.trim().toLowerCase() === 'goal' && r[4]?.trim().toLowerCase() === 'actual income');
-  if (!title || monthIndex < 0 || expenseHeader < 0 || incomeHeader < 0) return null;
+  const cell = (r: string[] | undefined, i: number) => (r?.[i] ?? '').trim();
+  const expenseHeader = rows.findIndex((r) => cell(r, 0).toLowerCase() === 'date' && cell(r, 3).toLowerCase() === 'budget spent' && cell(r, 4).toLowerCase() === 'actual budget' && cell(r, 5).toLowerCase() === 'remaining');
+  const incomeHeader = rows.findIndex((r) => cell(r, 0).toLowerCase() === 'date' && cell(r, 3).toLowerCase() === 'goal' && cell(r, 4).toLowerCase() === 'actual income');
+  if (expenseHeader < 0 || incomeHeader < 0) return null;
+
+  // Titles look like "May 2026", "Dec2026", "Sep 01-30, 2024", "October budget 2023", "September" or
+  // "Côte d'Ivoire Trip". The line below gives the period ("08/31/2025 09/29/2025"); it ends in the
+  // budget's month, which fills in whatever the title leaves out.
+  const title = cell(rows[0], 0).toLowerCase();
+  const periodEnd = cell(rows[1], 0).split(/\s+/).at(-1)?.match(SLASH_DATE);
+  const titleMonth = MONTH_NAMES.findIndex((m) => title.startsWith(m.slice(0, 3)) && m.startsWith(title.match(/^[a-z]+/)?.[0] ?? ''));
+  const monthIndex = titleMonth >= 0 ? titleMonth : periodEnd ? Number(periodEnd[1]) - 1 : -1;
+  const year = title.match(/\b(\d{4})\b|(\d{4})$/)?.slice(1).find(Boolean) ?? periodEnd?.[3];
+  if (monthIndex < 0 || monthIndex > 11 || !year) return null;
+
   const invalid = () => new Error(t('This budget worksheet contains values that need manual review.'));
   const number = (value: string | undefined) => {
-    const raw = (value ?? '').trim();
+    const raw = (value ?? '').trim().replace(/,/g, '');
     if (!raw) return 0;
-    if (!/^-?\d+(?:\.\d{1,2})?$/.test(raw)) throw invalid();
-    const n = Number(raw);
-    if (!Number.isFinite(n) || n < 0) throw invalid();
-    return n;
+    if (!/^-?\d+(?:\.\d+)?$/.test(raw)) throw invalid();
+    return Math.round(Number(raw) * 100) / 100;
   };
-  const income = rows[incomeHeader + 1];
+  // Individual income lines (bonus, rollover…) may come before the summary row.
+  const incomeRows = rows.slice(incomeHeader + 1, expenseHeader);
+  const income = incomeRows.find((r) => /^net disposable income\b/i.test(cell(r, 0))) ?? incomeRows[0];
   if (!income || incomeHeader >= expenseHeader) throw invalid();
   const categories: CsvWorksheet['categories'] = [];
   const transactions: string[][] = [];
@@ -36,26 +57,37 @@ function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTabl
   let totalFound = false;
   for (let rowIndex = expenseHeader + 1; rowIndex < rows.length; rowIndex++) {
     const r = rows[rowIndex];
-    const first = (r[0] ?? '').trim(), name = (r[1] ?? '').trim();
-    if (/^total\s+expenditure$/i.test(first)) { totalFound = true; break; }
+    const first = cell(r, 0), name = cell(r, 1);
+    if (/^total\s+expenditure\b/i.test(first)) { totalFound = true; break; }
+    const date = excelSerialDate(first) ?? first;
     if (!first && name) {
-      if (categories.some((c) => c.name.toLowerCase() === name.toLowerCase())) throw invalid();
-      current = { name, planned: number(r[4]), reportedSpent: number(r[3]) };
-      categories.push(current);
-    } else if (/^\d{1,2}[\/-]\d{1,2}[\/-]\d{4}$/.test(first) || /^\d{4}-\d{2}-\d{2}$/.test(first)) {
+      // A category's budget can be negative after overspending; a plan can't.
+      current = categories.find((c) => c.name.toLowerCase() === name.toLowerCase());
+      if (!current) {
+        current = { name, planned: Math.max(0, number(r[4])), reportedSpent: 0 };
+        categories.push(current);
+      }
+      current.reportedSpent += number(r[3]);
+    } else if (SLASH_DATE.test(date) || /^\d{4}-\d{2}-\d{2}$/.test(date)) {
       if (!current) throw invalid();
-      const amount = number(r[3]);
-      if (amount <= 0 || Math.abs(amount - number(r[4])) > 0.005) throw invalid();
-      transactions.push([first, String(amount), 'Expense', current.name, [r[1]?.trim(), r[2]?.trim()].filter(Boolean).join(' · ')]);
+      // A spent cell can hold a broken formula ("39.99+D9D14:D90"); the next column has its value.
+      const spent = /^-?[\d,]+(?:\.\d+)?$/.test(cell(r, 3)) ? number(r[3]) : number(r[4]);
+      if (spent === 0) continue; // placeholder lines with nothing spent
+      if (Math.abs(spent - number(r[4])) > 0.005) throw invalid();
+      // Negative lines are refunds or money moved back: they reduce the category, so import them as income.
+      transactions.push([date, String(Math.abs(spent)), spent < 0 ? 'Income' : 'Expense', current.name, [cell(r, 1), cell(r, 2)].filter(Boolean).join(' · ')]);
       rowNumbers.push(sourceLines[rowIndex]);
-    } else if (r.some((cell) => cell.trim())) throw invalid();
+    } else if (r.some((value) => value.trim())) throw invalid();
   }
-  if (!totalFound || !categories.length || !transactions.length) throw invalid();
+  if (!totalFound || !categories.length) throw invalid();
   for (const category of categories) {
-    const actual = transactions.filter((row) => row[3] === category.name).reduce((sum, row) => sum + Number(row[1]), 0);
+    const actual = transactions.filter((row) => row[3] === category.name).reduce((sum, row) => sum + (row[2] === 'Income' ? -1 : 1) * Number(row[1]), 0);
     if (Math.abs(actual - category.reportedSpent) > 0.02) throw invalid();
   }
-  return { headers: ['Date', 'Amount', 'Type', 'Category', 'Note'], rows: transactions, rowNumbers, worksheet: { monthId: `${title[2]}-${String(monthIndex + 1).padStart(2, '0')}`, incomeGoal: number(income[3]), reportedIncome: number(income[4]), categories } };
+  // Without an income goal, the month's budget is what the categories add up to.
+  const goal = number(income[3]);
+  const incomeGoal = goal > 0 ? goal : Math.round(categories.reduce((sum, c) => sum + c.planned, 0) * 100) / 100;
+  return { headers: ['Date', 'Amount', 'Type', 'Category', 'Note'], rows: transactions, rowNumbers, worksheet: { monthId: `${year}-${String(monthIndex + 1).padStart(2, '0')}`, incomeGoal, reportedIncome: number(income[4]), categories } };
 }
 
 /** RFC-style CSV, including escaped quotes and line breaks within quoted fields. */
@@ -103,6 +135,11 @@ export function parseCsv(text: string): CsvTable {
   }
   if (quoted) throw new Error(t('The CSV contains an unfinished quoted field.'));
   if (cell || row.length) { row.push(cell); if (row.some((x) => x.trim())) { rows.push(row); rowNumbers.push(rowStart); } }
+  return tableFromRows(rows, rowNumbers);
+}
+
+/** Turns parsed rows (from CSV, Excel or PDF) into a table: a budget worksheet, or a header plus data rows. */
+export function tableFromRows(rows: string[][], rowNumbers = rows.map((_, i) => i + 1)): CsvTable {
   if (rows.length < 2 || rows.length > 10001) throw new Error(t('CSV must contain a header and 1–10,000 rows.'));
   const worksheet = parseNumbersWorksheet(rows, rowNumbers);
   if (worksheet) return worksheet;
@@ -113,9 +150,12 @@ export function parseCsv(text: string): CsvTable {
   return { headers, rows, rowNumbers };
 }
 
-export function suggestCsvMapping(headers: string[]): CsvMapping {
+/** `rows`, when given, rule out a type column that isn't Income/Expense (bank types like CARD_PAYMENT). */
+export function suggestCsvMapping(headers: string[], rows?: string[][]): CsvMapping {
   const find = (...names: string[]) => { const i = headers.findIndex((h) => names.includes(h.trim().toLowerCase())); return i < 0 ? null : i; };
-  return { date: find('date', 'transaction date', 'booking date', 'posted date'), amount: find('amount', 'value'), debit: find('debit', 'withdrawal', 'money out'), credit: find('credit', 'deposit', 'money in'), type: find('type', 'transaction type'), category: find('category'), note: find('note', 'description', 'payee', 'merchant', 'details'), currency: find('currency', 'currency code') };
+  const typeColumn = find('type', 'transaction type');
+  const typeUsable = typeColumn === null || !rows || rows.every((r) => ['income', 'expense'].includes((r[typeColumn] ?? '').trim().toLowerCase()));
+  return { date: find('date', 'transaction date', 'booking date', 'posted date', 'completed date', 'started date'), amount: find('amount', 'value'), debit: find('debit', 'withdrawal', 'money out'), credit: find('credit', 'deposit', 'money in'), type: typeUsable ? typeColumn : null, category: find('category'), note: find('note', 'description', 'payee', 'merchant', 'details'), currency: find('currency', 'currency code') };
 }
 
 /** Only infer a slash-date order when at least one date rules out the other order. */
@@ -136,7 +176,8 @@ export function inferCsvDateOrder(table: CsvTable, map: CsvMapping): CsvDateOrde
 
 /** Temporary months used only to validate a first-time import; never written until confirmation. */
 function csvDate(raw: string, order: CsvDateOrder): string {
-  let date = raw.trim();
+  // Bank exports (e.g. Revolut) add a time: "2026-07-17 10:11:12".
+  let date = raw.trim().replace(/^(\d{4}-\d{2}-\d{2})[ T]\d{1,2}:\d{2}(?::\d{2})?$/, '$1');
   const slash = date.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
   if (slash) {
     if (!order) throw new Error(t('Choose the date order for slash or dash dates.'));

@@ -20,7 +20,7 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
   const [targetId] = useState(bookId);
   const isWorksheet = !!table.worksheet;
   const newBudget = createBudget || isWorksheet;
-  const [mapping, setMapping] = useState(() => suggestCsvMapping(table.headers));
+  const [mapping, setMapping] = useState(() => suggestCsvMapping(table.headers, table.rows));
   const [planOnly, setPlanOnly] = useState(isWorksheet);
   const [targetMonth, setTargetMonth] = useState(() => isWorksheet ? getMonthId(new Date()) : '');
   const [monthEdited, setMonthEdited] = useState(false);
@@ -90,7 +90,7 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
   return (
     <Sheet visible onClose={onClose}>
       <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }}>
-        <Text style={[t.title, { color: p.text }]}>{tr('Import CSV')}</Text>
+        <Text style={[t.title, { color: p.text }]}>{tr('Import from file')}</Text>
         <Text style={[t.body, { color: p.textSecondary }]}>{isWorksheet ? tr('Numbers budget detected. A separate budget will be created.') : createBudget ? tr('Create a budget from your transactions.') : tr('Import into {name} ({currency}).', { name: book?.name ?? '', currency })}</Text>
         {!preview ? (
           <>

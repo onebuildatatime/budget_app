@@ -13,7 +13,8 @@ import { BudgetWizard, guessCurrency } from './BudgetWizard';
 import { cloudSupported } from '../logic/cloud';
 import { findCloudData, startFromCloud } from '../logic/sync';
 import { tr } from '../i18n';
-import { parseCsv, type CsvTable } from '../logic/csvImport';
+import { type CsvTable } from '../logic/csvImport';
+import { pickImportTable } from '../logic/importFile';
 import { CsvImportSheet } from './CsvImportSheet';
 import { useToast } from '../ui/Toast';
 
@@ -30,8 +31,8 @@ export function OnboardingScreen() {
   const importCsv = async () => {
     setError(null);
     try {
-      const text = await pickTextFile();
-      if (text !== null) setCsvTable(parseCsv(text));
+      const table = await pickImportTable();
+      if (table) setCsvTable(table);
     } catch (e) {
       setError(e instanceof Error ? e.message : tr('Something went wrong.'));
     }
@@ -104,7 +105,7 @@ export function OnboardingScreen() {
       <View style={styles.actions}>
         {error && <Text style={[t.caption, { color: p.negative, textAlign: 'center' }]}>{error}</Text>}
         <Button label={tr('Create my first budget')} onPress={() => setCreating(true)} />
-        <Button label={tr('Import CSV')} variant="secondary" onPress={importCsv} />
+        <Button label={tr('Import from file')} variant="secondary" onPress={importCsv} />
         {cloudSupported && (
           <Button
             label={checkingCloud ? tr('Looking in iCloud…') : tr('Continue from iCloud')}
