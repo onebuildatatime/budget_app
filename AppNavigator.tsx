@@ -27,9 +27,9 @@ import { BudgetSwitcherSheet } from './src/screens/BudgetSwitcherSheet';
 import { TabBar, type TabName } from './src/ui/TabBar';
 import { usePalette } from './src/ui/theme';
 import { ToastHost, useToast } from './src/ui/Toast';
-import { type CsvTable } from './src/logic/csvImport';
-import { pickImportTable } from './src/logic/importFile';
-import { CsvImportSheet } from './src/screens/CsvImportSheet';
+import { type ImportedFile } from './src/logic/csvImport';
+import { pickImportFiles } from './src/logic/importFile';
+import { ImportSheet } from './src/screens/CsvImportSheet';
 import { tr } from './src/i18n';
 import { SyncConflictSheet } from './src/screens/SyncConflictSheet';
 import { syncNow } from './src/logic/sync';
@@ -68,7 +68,7 @@ export function AppNavigator() {
   const [txSheet, setTxSheet] = useState<{ transaction: Transaction | null } | null>(null);
   const [newBudgetFor, setNewBudgetFor] = useState<string | null>(null);
   const [currencyOpen, setCurrencyOpen] = useState(false);
-  const [csvTable, setCsvTable] = useState<CsvTable | null>(null);
+  const [importFiles, setImportFiles] = useState<ImportedFile[] | null>(null);
   const [switcherOpen, setSwitcherOpen] = useState<false | 'list' | 'new'>(false);
   const [locked, setLocked] = useState<boolean | null>(null);
   const backgroundedAt = useRef<number | null>(null);
@@ -202,8 +202,8 @@ export function AppNavigator() {
   const editBudget = () => push({ name: 'BudgetEditor' });
   const openCsvImport = async () => {
     try {
-      const table = await pickImportTable();
-      if (table) setCsvTable(table);
+      const files = await pickImportFiles();
+      if (files) setImportFiles(files);
     } catch (e) {
       useToast.getState().show(e instanceof Error ? e.message : tr('Something went wrong.'), 'warning');
     }
@@ -302,8 +302,8 @@ export function AppNavigator() {
         }}
       />
       <CurrencySheet visible={currencyOpen} onClose={() => setCurrencyOpen(false)} />
-      {csvTable && <CsvImportSheet table={csvTable} onClose={() => setCsvTable(null)} onImported={(count, planOnly) => {
-        setCsvTable(null);
+      {importFiles && <ImportSheet files={importFiles} onClose={() => setImportFiles(null)} onImported={(count, planOnly) => {
+        setImportFiles(null);
         useToast.getState().show(planOnly ? tr('Budget created.') : tr('{n} transactions added.', { n: count }), 'success');
       }} />}
       <ToastHost />

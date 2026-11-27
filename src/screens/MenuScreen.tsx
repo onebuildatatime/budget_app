@@ -17,9 +17,9 @@ import { languages, systemLanguage, tr, trn, type LanguageChoice } from '../i18n
 import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, LargeTitle, SectionLabel, Divider, Button } from '../ui/primitives';
 import { Sheet } from '../ui/Sheet';
-import { type CsvTable } from '../logic/csvImport';
-import { pickImportTable } from '../logic/importFile';
-import { CsvImportSheet } from './CsvImportSheet';
+import { type ImportedFile } from '../logic/csvImport';
+import { pickImportFiles } from '../logic/importFile';
+import { ImportSheet } from './CsvImportSheet';
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
 
@@ -69,7 +69,7 @@ export function MenuScreen({
 
   const [notice, setNotice] = useState<Notice>(null);
   const [pending, setPending] = useState<BackupData | null>(null);
-  const [csvTable, setCsvTable] = useState<CsvTable | null>(null);
+  const [importFiles, setImportFiles] = useState<ImportedFile[] | null>(null);
 
   const today = toDateKey(new Date());
 
@@ -105,8 +105,8 @@ export function MenuScreen({
 
   const chooseCsv = () =>
     run(async () => {
-      const table = await pickImportTable();
-      if (table) setCsvTable(table);
+      const files = await pickImportFiles();
+      if (files) setImportFiles(files);
     });
 
   const changeReminderTime = (deltaMinutes: number) =>
@@ -385,8 +385,8 @@ export function MenuScreen({
         )}
       </Sheet>
 
-      {csvTable && <CsvImportSheet table={csvTable} onClose={() => setCsvTable(null)} onImported={(count, planOnly) => {
-        setCsvTable(null);
+      {importFiles && <ImportSheet files={importFiles} onClose={() => setImportFiles(null)} onImported={(count, planOnly) => {
+        setImportFiles(null);
         setNotice({ tone: 'ok', text: planOnly ? tr('Budget created.') : tr('{n} transactions added.', { n: count }) });
         triggerHaptic('success');
       }} />}

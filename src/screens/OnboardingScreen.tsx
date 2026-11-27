@@ -13,9 +13,9 @@ import { BudgetWizard, guessCurrency } from './BudgetWizard';
 import { cloudSupported } from '../logic/cloud';
 import { findCloudData, startFromCloud } from '../logic/sync';
 import { tr } from '../i18n';
-import { type CsvTable } from '../logic/csvImport';
-import { pickImportTable } from '../logic/importFile';
-import { CsvImportSheet } from './CsvImportSheet';
+import { type ImportedFile } from '../logic/csvImport';
+import { pickImportFiles } from '../logic/importFile';
+import { ImportSheet } from './CsvImportSheet';
 import { useToast } from '../ui/Toast';
 
 export function OnboardingScreen() {
@@ -26,13 +26,13 @@ export function OnboardingScreen() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checkingCloud, setCheckingCloud] = useState(false);
-  const [csvTable, setCsvTable] = useState<CsvTable | null>(null);
+  const [importFiles, setImportFiles] = useState<ImportedFile[] | null>(null);
 
   const importCsv = async () => {
     setError(null);
     try {
-      const table = await pickImportTable();
-      if (table) setCsvTable(table);
+      const files = await pickImportFiles();
+      if (files) setImportFiles(files);
     } catch (e) {
       setError(e instanceof Error ? e.message : tr('Something went wrong.'));
     }
@@ -117,8 +117,8 @@ export function OnboardingScreen() {
         <Button label={tr('Restore from a backup')} variant="secondary" onPress={restore} />
       </View>
       </ScrollView>
-      {csvTable && <CsvImportSheet table={csvTable} createBudget onClose={() => setCsvTable(null)} onImported={(count, planOnly) => {
-        setCsvTable(null);
+      {importFiles && <ImportSheet files={importFiles} createBudget onClose={() => setImportFiles(null)} onImported={(count, planOnly) => {
+        setImportFiles(null);
         useToast.getState().show(planOnly ? tr('Budget created.') : tr('{n} transactions added.', { n: count }), 'success');
         triggerHaptic('success');
       }} />}

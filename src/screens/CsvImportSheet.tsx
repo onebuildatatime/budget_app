@@ -2,12 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { currencyOptions, getMonthId, isValidMonthId } from '../../budgetModel';
 import { useBudgetStore } from '../store/useBudgetStore';
-import { addMissingCsvMonths, applyCsvImport, createCsvStarterBudget, createWorksheetBudget, csvStarterMonths, inferCsvDateOrder, inferWorksheetMonth, prepareCsvImport, suggestCsvMapping, type CsvDateOrder, type CsvDecimal, type CsvField, type CsvTable } from '../logic/csvImport';
+import { addMissingCsvMonths, applyCsvImport, applyWorksheetMonths, type ImportedFile, createCsvStarterBudget, createWorksheetBudget, csvStarterMonths, inferCsvDateOrder, inferWorksheetMonth, prepareCsvImport, suggestCsvMapping, type CsvDateOrder, type CsvDecimal, type CsvField, type CsvTable } from '../logic/csvImport';
 import { guessCurrency } from './BudgetWizard';
 import { appLocale } from '../logic/locale';
 import { useImportNavigation } from '../store/useImportNavigation';
 import { tr } from '../i18n';
 import { Sheet } from '../ui/Sheet';
+import { WorksheetBatchSheet } from './WorksheetBatchSheet';
 import { Button } from '../ui/primitives';
 import { usePalette, type as t, space } from '../ui/theme';
 
@@ -19,7 +20,9 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
   const activeCurrency = useBudgetStore((s) => s.preferences.currencyCode);
   const [targetId] = useState(bookId);
   const isWorksheet = !!table.worksheet;
-  const newBudget = createBudget || isWorksheet;
+  const canAddToCurrent = isWorksheet && !createBudget && book?.kind !== 'trip';
+  const [intoCurrent, setIntoCurrent] = useState(canAddToCurrent);
+  const newBudget = createBudget || (isWorksheet && !intoCurrent);
   const [mapping, setMapping] = useState(() => suggestCsvMapping(table.headers, table.rows));
   const [planOnly, setPlanOnly] = useState(isWorksheet);
   const [targetMonth, setTargetMonth] = useState(() => isWorksheet ? getMonthId(new Date()) : '');
@@ -78,6 +81,9 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
       if (createBudget) {
         const newMonths = table.worksheet ? createWorksheetBudget(currentRows, currentCurrency, table.worksheet, targetMonth) : createCsvStarterBudget(currentRows, currentCurrency);
         state.startWith({ name: tr('Personal'), currencyCode: currentCurrency, months: newMonths, kind: 'monthly' }, []);
+      } else if (table.worksheet && intoCurrent) {
+        if (state.months.some((month) => month.id === targetMonth && (month.categories.length > 0 || month.transactions.length > 0))) throw new Error(tr('{month} already has a budget.', { month: targetMonth }));
+        state.updateState({ months: applyWorksheetMonths(state.months, [{ name: '', monthId: targetMonth, rows: currentRows, worksheet: table.worksheet }], currentCurrency) });
       } else if (table.worksheet) {
         state.createBudget({ name: `${tr('Imported budget')} · ${targetMonth}`, currencyCode: currentCurrency, months: createWorksheetBudget(currentRows, currentCurrency, table.worksheet, targetMonth), kind: 'monthly' });
       }
@@ -91,9 +97,12 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
     <Sheet visible onClose={onClose}>
       <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }}>
         <Text style={[t.title, { color: p.text }]}>{tr('Import from file')}</Text>
-        <Text style={[t.body, { color: p.textSecondary }]}>{isWorksheet ? tr('Numbers budget detected. A separate budget will be created.') : createBudget ? tr('Create a budget from your transactions.') : tr('Import into {name} ({currency}).', { name: book?.name ?? '', currency })}</Text>
+        <Text style={[t.body, { color: p.textSecondary }]}>{isWorksheet ? (intoCurrent ? tr('Budget worksheet detected. It will be added as a month of {name}.', { name: book?.name ?? '' }) : tr('Numbers budget detected. A separate budget will be created.')) : createBudget ? tr('Create a budget from your transactions.') : tr('Import into {name} ({currency}).', { name: book?.name ?? '', currency })}</Text>
         {!preview ? (
           <>
+            {canAddToCurrent && <View style={{ gap: space.sm }}>
+              {([true, false] as const).map((current) => <Pressable key={String(current)} accessibilityRole="radio" accessibilityState={{ checked: intoCurrent === current }} onPress={() => { setIntoCurrent(current); setError(''); }} style={{ backgroundColor: intoCurrent === current ? p.accent : p.fill, padding: space.md, borderRadius: 10 }}><Text style={[t.body, { color: intoCurrent === current ? p.onAccent : p.text }]}>{current ? tr('Add to {name}', { name: book?.name ?? '' }) : tr('Create a new budget')}</Text></Pressable>)}
+            </View>}
             {newBudget && <View>
               <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Currency')}</Text>
               <TextInput value={starterCurrency} onChangeText={(value) => { setStarterCurrency(value.toUpperCase()); setError(''); }} autoCapitalize="characters" autoCorrect={false} maxLength={3} accessibilityLabel={tr('Currency')} style={[t.body, { color: p.text, backgroundColor: p.fill, padding: space.md, marginTop: space.xs, borderRadius: 10 }]} />
@@ -149,7 +158,7 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
             <Text style={[t.caption, { color: p.textSecondary }]}>{isWorksheet ? tr('Review all amounts before creating this budget.') : createBudget ? tr('Categories start at zero. Set your budget amounts after importing.') : tr('Unmatched categories become uncategorised. Importing twice creates duplicates.')}</Text>
             {!newBudget && rows.some((row) => !months.some((month) => month.id === row.monthId)) && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Missing months will be created with zero budget amounts.')}</Text>}
             <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Account, subcategory and repeat details are not imported.')}</Text>
-            <Button label={planOnly && isWorksheet ? tr('Create budget') : tr('Add transactions')} onPress={commit} />
+            <Button label={planOnly && isWorksheet && !intoCurrent ? tr('Create budget') : planOnly && isWorksheet ? tr('Add month') : tr('Add transactions')} onPress={commit} />
             <Button label={tr('Back')} variant="secondary" onPress={() => { setPreview(false); setError(''); }} />
           </>
         )}
@@ -158,4 +167,10 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
       </ScrollView>
     </Sheet>
   );
+}
+
+/** Opens the right import sheet: several worksheets become months of one budget, a single file gets the full options. */
+export function ImportSheet({ files, ...props }: { files: ImportedFile[]; onClose: () => void; onImported: (count: number, planOnly: boolean) => void; createBudget?: boolean }) {
+  if (files.length === 1 && files[0].table) return <CsvImportSheet table={files[0].table} {...props} />;
+  return <WorksheetBatchSheet files={files} {...props} />;
 }

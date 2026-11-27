@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import { File } from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
 import { requireOptionalNativeModule } from 'expo-modules-core';
-import { parseCsv, tableFromRows, type CsvTable } from './csvImport';
+import { parseCsv, tableFromRows, type CsvTable, type ImportedFile } from './csvImport';
 import { pdfWorksheetRows, type PdfWord } from './pdfImport';
 import { xlsxRows } from './xlsxImport';
 import { t } from '../i18n';
@@ -37,14 +37,20 @@ export async function readImportTable(uri: string, name: string, file?: Blob): P
   return parseCsv(file ? await file.text() : await new File(uri).text());
 }
 
-/** Lets the user pick a file to import; null if they cancelled. */
-export async function pickImportTable(): Promise<CsvTable | null> {
+/** Lets the user pick one or more files to import; null if they cancelled. A single unreadable file throws. */
+export async function pickImportFiles(): Promise<ImportedFile[] | null> {
   const result = await DocumentPicker.getDocumentAsync({
     type: ['text/csv', 'text/comma-separated-values', 'text/plain', 'application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '*/*'],
     copyToCacheDirectory: true,
+    multiple: true,
   });
   if (result.canceled) return null;
-  const asset = result.assets[0];
-  if (Platform.OS === 'web') return readImportTable(asset.uri, asset.name, asset.file ?? (await (await fetch(asset.uri)).blob()));
-  return readImportTable(asset.uri, asset.name);
+  const read = async (asset: DocumentPicker.DocumentPickerAsset) => Platform.OS === 'web'
+    ? readImportTable(asset.uri, asset.name, asset.file ?? (await (await fetch(asset.uri)).blob()))
+    : readImportTable(asset.uri, asset.name);
+  if (result.assets.length === 1) return [{ name: result.assets[0].name, table: await read(result.assets[0]) }];
+  return Promise.all(result.assets.map(async (asset) => {
+    try { return { name: asset.name, table: await read(asset) }; }
+    catch (e) { return { name: asset.name, error: e instanceof Error ? e.message : t('Something went wrong.') }; }
+  }));
 }

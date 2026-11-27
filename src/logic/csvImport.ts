@@ -304,3 +304,52 @@ export function appendCsvTransactions(months: MonthRecord[], rows: CsvImportRow[
     return { ...month, transactions: [...month.transactions, ...transactions], updatedAt: Date.now() };
   });
 }
+
+export type ImportedFile = { name: string; table?: CsvTable; error?: string };
+/** `duplicate`: skipped only because another file covers the same month, so it can be chosen instead. */
+export type WorksheetMonth = { name: string; monthId?: string; rows: CsvImportRow[]; worksheet?: CsvWorksheet; skipped?: string; duplicate?: boolean };
+
+const hasContent = (month: MonthRecord) => month.categories.length > 0 || month.transactions.length > 0 || Number(month.monthlyLimit) > 0;
+
+/**
+ * Plans importing several worksheet exports as months of one budget. Files that can't be used are kept with a reason.
+ * When several files cover the same month, the one in `chosen` wins, otherwise the one with the most transactions.
+ */
+export function planWorksheetMonths(files: ImportedFile[], months: MonthRecord[], currency: string, chosen: Record<string, string> = {}): WorksheetMonth[] {
+  const taken = new Set(months.filter(hasContent).map((month) => month.id));
+  const plans = files.map((file): WorksheetMonth => {
+    if (file.error) return { name: file.name, rows: [], skipped: file.error };
+    const worksheet = file.table?.worksheet;
+    if (!file.table || !worksheet) return { name: file.name, rows: [], skipped: t('Not a budget worksheet. Import this file on its own.') };
+    const map = suggestCsvMapping(file.table.headers, file.table.rows);
+    // Dates like 08/03 are ambiguous on their own; the order that puts most of them in the worksheet's month wins.
+    const order = inferCsvDateOrder(file.table, map) ?? (['mdy', 'dmy'] as const).find((o) => inferWorksheetMonth(file.table!, o)) ?? null;
+    try {
+      const rows = prepareCsvImport(file.table, map, csvStarterMonths(file.table, map, currency, order, worksheet.monthId), currency, true, order, 'dot', worksheet.monthId);
+      return { name: file.name, monthId: worksheet.monthId, rows, worksheet };
+    } catch (e) {
+      return { name: file.name, monthId: worksheet.monthId, rows: [], skipped: e instanceof Error ? e.message : t('Something went wrong.') };
+    }
+  });
+  const rank = (plan: WorksheetMonth) => (chosen[plan.monthId!] === plan.name ? 1e9 : 0) + plan.rows.length;
+  const winners = new Map<string, WorksheetMonth>();
+  for (const plan of plans) {
+    if (plan.skipped || !plan.monthId) continue;
+    const best = winners.get(plan.monthId);
+    if (!best || rank(plan) > rank(best)) winners.set(plan.monthId, plan);
+  }
+  return plans.map((plan) => {
+    if (plan.skipped || !plan.monthId) return plan;
+    if (taken.has(plan.monthId)) return { ...plan, skipped: t('{month} already has a budget.', { month: plan.monthId }) };
+    if (winners.get(plan.monthId) !== plan) return { ...plan, skipped: t('Another file for this month is imported instead.'), duplicate: true };
+    return plan;
+  }).sort((a, b) => (a.monthId ?? '9999').localeCompare(b.monthId ?? '9999') || a.name.localeCompare(b.name));
+}
+
+/** Adds each planned worksheet as its own month; empty existing months are replaced, others never are. */
+export function applyWorksheetMonths(months: MonthRecord[], plans: WorksheetMonth[], currency: string): MonthRecord[] {
+  const added = plans.filter((plan) => !plan.skipped && plan.worksheet && plan.monthId)
+    .map((plan) => createWorksheetBudget(plan.rows, currency, plan.worksheet!, plan.monthId)[0]);
+  if (added.some((month) => months.some((m) => m.id === month.id && hasContent(m)))) throw new Error(t('The selected budget changed. Please choose the file again.'));
+  return [...months.filter((m) => !added.some((month) => month.id === m.id)), ...added].sort((a, b) => a.id.localeCompare(b.id));
+}

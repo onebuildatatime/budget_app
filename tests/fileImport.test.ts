@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { strToU8, zipSync } from 'fflate';
 
-import { parseCsv, prepareCsvImport, suggestCsvMapping, tableFromRows } from '../src/logic/csvImport';
+import { applyWorksheetMonths, parseCsv, planWorksheetMonths, prepareCsvImport, suggestCsvMapping, tableFromRows } from '../src/logic/csvImport';
 import { pdfWorksheetRows, type PdfWord } from '../src/logic/pdfImport';
 import { xlsxRows } from '../src/logic/xlsxImport';
 import { createEmptyMonth } from '../budgetModel';
@@ -122,4 +122,32 @@ test('xlsx sheets are read with shared strings, inline strings, numbers and gaps
   });
   assert.deepEqual(xlsxRows(bytes), [['Sep 01-30, 2024'], ['Fish & chips', '', '21.6', 'rich text']]);
   assert.throws(() => xlsxRows(strToU8('not a zip')), /Excel/);
+});
+
+test('several worksheets become months of one budget, skipping clashes and files that are not worksheets', () => {
+  const sheet = (title: string, period: string, day: string) => parseCsv(worksheet(title, period, [',Food,,10.00,50.00,40.00', `${day},Shop,,10.00,10.00,0.00`]));
+  const existing = createEmptyMonth('2025-07', '0', 'EUR');
+  existing.categories = [{ id: 'c1', name: 'Rent', planned: 900, subcategories: [], bucket: 'needs', themeId: 'citrus', recurring: false }];
+  const months = [existing, createEmptyMonth('2025-08', '0', 'EUR')];
+  const plans = planWorksheetMonths([
+    { name: 'Sep2025.pdf', table: sheet('Sep2025', '08/31/2025 09/29/2025', '09/03/2025') },
+    { name: 'Aug2025.csv', table: sheet('Aug2025', '07/31/2025 08/30/2025', '08/03/2025') },
+    { name: 'Sep copy.csv', table: sheet('September 2025', '08/31/2025 09/29/2025', '09/04/2025') },
+    { name: 'Jul2025.csv', table: sheet('Jul2025', '06/30/2025 07/30/2025', '07/03/2025') },
+    { name: 'bank.csv', table: parseCsv('Date,Amount\n2025-09-01,-5') },
+    { name: 'broken.pdf', error: 'This PDF couldn\'t be opened.' },
+  ], months, 'EUR');
+  assert.deepEqual(plans.map((plan) => [plan.name, plan.monthId, !!plan.skipped]), [
+    ['Jul2025.csv', '2025-07', true], ['Aug2025.csv', '2025-08', false], ['Sep copy.csv', '2025-09', true], ['Sep2025.pdf', '2025-09', false], ['bank.csv', undefined, true], ['broken.pdf', undefined, true],
+  ]);
+  assert.equal(plans[2].duplicate, true, 'on a tie the first file picked wins; the other can be chosen instead');
+  const picked = planWorksheetMonths([{ name: 'Sep2025.pdf', table: sheet('Sep2025', '08/31/2025 09/29/2025', '09/03/2025') }, { name: 'Sep copy.csv', table: sheet('September 2025', '08/31/2025 09/29/2025', '09/04/2025') }], [], 'EUR', { '2025-09': 'Sep copy.csv' });
+  assert.deepEqual(picked.map((plan) => [plan.name, !!plan.skipped]), [['Sep copy.csv', false], ['Sep2025.pdf', true]]);
+  const fuller = planWorksheetMonths([{ name: 'a.pdf', table: sheet('Sep2025', '08/31/2025 09/29/2025', '09/03/2025') }, { name: 'b.pdf', table: parseCsv(worksheet('Sep2025', '08/31/2025 09/29/2025', [',Food,,0.00,50.00,50.00'])) }], [], 'EUR');
+  assert.deepEqual(fuller.map((plan) => [plan.name, !!plan.skipped]), [['a.pdf', false], ['b.pdf', true]], 'the export with the most transactions wins');
+  const next = applyWorksheetMonths(months, plans, 'EUR');
+  assert.deepEqual(next.map((month) => [month.id, month.categories.map((c) => c.name), month.transactions.length]), [
+    ['2025-07', ['Rent'], 0], ['2025-08', ['Food'], 1], ['2025-09', ['Food'], 1],
+  ]);
+  assert.equal(next[1].transactions[0].categoryId, next[1].categories[0].id);
 });
