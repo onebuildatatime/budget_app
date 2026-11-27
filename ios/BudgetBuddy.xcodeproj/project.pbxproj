@@ -15,6 +15,7 @@
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
 		C2057BCB99C7F4484BF4BAAE /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = DE7DD2B568DF434B8B972A2F /* PrivacyInfo.xcprivacy */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
+		B0D6E7A2A2D04E1F00C0FFEE /* AddExpenseIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D6E7A1A2D04E1F00C0FFEE /* AddExpenseIntent.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -35,6 +36,7 @@
 		E83AA248D4BE45C48187ACFF /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-BudgetBuddy/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = BudgetBuddy/AppDelegate.swift; sourceTree = "<group>"; };
+		B0D6E7A1A2D04E1F00C0FFEE /* AddExpenseIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AddExpenseIntent.swift; path = BudgetBuddy/AddExpenseIntent.swift; sourceTree = "<group>"; };
 		F11748442D0722820044C1D9 /* BudgetBuddy-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "BudgetBuddy-Bridging-Header.h"; path = "BudgetBuddy/BudgetBuddy-Bridging-Header.h"; sourceTree = "<group>"; };
 		FCFDC259D5A8D5C48AAAA2F9 /* libPods-BudgetBuddy.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-BudgetBuddy.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -55,6 +57,7 @@
 			isa = PBXGroup;
 			children = (
 				F11748412D0307B40044C1D9 /* AppDelegate.swift */,
+				B0D6E7A1A2D04E1F00C0FFEE /* AddExpenseIntent.swift */,
 				F11748442D0722820044C1D9 /* BudgetBuddy-Bridging-Header.h */,
 				BB2F792B24A3F905000567C9 /* Supporting */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
@@ -364,6 +367,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */,
+				B0D6E7A2A2D04E1F00C0FFEE /* AddExpenseIntent.swift in Sources */,
 				05B4B80F6FA676FC1D285D6B /* ExpoModulesProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

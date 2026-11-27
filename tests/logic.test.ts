@@ -251,3 +251,12 @@ test('budget alerts fire only when crossing 85% or 100%', async () => {
   assert.equal(budgetAlert('Food', 0, 0, 10), null, 'no budget');
   assert.equal(budgetAlert('Food', 100, 90, 80), null, 'spending went down');
 });
+
+test('Siri and Shortcuts links prefill an expense and ignore everything else', async () => {
+  const { parseAddLink } = await import('../src/logic/links');
+  assert.deepEqual(parseAddLink('budgetbuddy://add?amount=12.499&note=Flat%20white'), { amount: '12.5', note: 'Flat white' });
+  assert.deepEqual(parseAddLink('budgetbuddy://add?note=Lunch+out'), { amount: '', note: 'Lunch out' });
+  assert.deepEqual(parseAddLink('budgetbuddy://add?amount=-3&note=%E0%A4%'), { amount: '', note: '' });
+  assert.equal(parseAddLink('budgetbuddy://expo-development-client/?url=http%3A%2F%2Flocalhost'), null);
+  assert.equal(parseAddLink('https://example.com/add?amount=1'), null);
+});

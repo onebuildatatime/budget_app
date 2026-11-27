@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, View } from 'react-native';
+import { AppState, BackHandler, Linking, View } from 'react-native';
 import { useBudgetStore, useActiveBook } from './src/store/useBudgetStore';
 import { useImportNavigation } from './src/store/useImportNavigation';
 import { rollForward } from './src/logic/rollover';
@@ -10,6 +10,7 @@ import { isNative, scheduleDailyReminder } from './src/logic/device';
 import { buildBackup } from './src/logic/backup';
 import { writeAutoBackup } from './src/logic/files';
 import { toDateKey } from './src/logic/period';
+import { parseAddLink, type ExpenseDraft } from './src/logic/links';
 import { TrendsScreen } from './src/screens/TrendsScreen';
 import { addMonths, getMonthId, type Transaction } from './budgetModel';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -65,7 +66,7 @@ export function AppNavigator() {
   const [tab, setTab] = useState<TabName>('Home');
   const [stack, setStack] = useState<Route[]>([]);
   const [selectedMonthId, setSelectedMonthId] = useState<string | null>(null);
-  const [txSheet, setTxSheet] = useState<{ transaction: Transaction | null } | null>(null);
+  const [txSheet, setTxSheet] = useState<{ transaction: Transaction | null; draft?: ExpenseDraft } | null>(null);
   const [newBudgetFor, setNewBudgetFor] = useState<string | null>(null);
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const [importFiles, setImportFiles] = useState<ImportedFile[] | null>(null);
@@ -165,6 +166,23 @@ export function AppNavigator() {
     });
     return () => sub.remove();
   }, [stack.length]);
+
+  // "Add an expense in Budget Buddy" (Siri, Shortcuts): open the add sheet on the current month with the amount filled in.
+  const ready = hydrated && !needsOnboarding;
+  useEffect(() => {
+    if (!ready) return;
+    const open = (url: string | null) => {
+      const draft = url ? parseAddLink(url) : null;
+      if (!draft) return;
+      setSelectedMonthId(null);
+      setStack([]);
+      setTab('Home');
+      setTxSheet({ transaction: null, draft });
+    };
+    Linking.getInitialURL().then(open).catch(() => undefined);
+    const subscription = Linking.addEventListener('url', ({ url }) => open(url));
+    return () => subscription.remove();
+  }, [ready]);
 
   if (!hydrated || (!onboarded && hasData)) return <View style={{ flex: 1, backgroundColor: p.bg }} />;
   if (needsOnboarding) return <OnboardingScreen />;
@@ -289,6 +307,7 @@ export function AppNavigator() {
         visible={!!txSheet}
         monthId={monthId}
         transaction={txSheet?.transaction}
+        draft={txSheet?.draft}
         onClose={() => setTxSheet(null)}
       />
       <NewBudgetSheet

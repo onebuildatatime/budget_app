@@ -9,6 +9,7 @@ import { useToast } from '../ui/Toast';
 import { clampToPeriod, addDays, isoForDay, monthPeriod, sameDay, tripPeriod } from '../logic/period';
 import { createId, currency, INCOME_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID, type Transaction } from '../../budgetModel';
 import { triggerHaptic } from '../utils/haptics';
+import type { ExpenseDraft } from '../logic/links';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Sheet } from '../ui/Sheet';
 import { Segmented, Chip, Button } from '../ui/primitives';
@@ -32,11 +33,14 @@ export function AddTransactionSheet({
   visible,
   monthId,
   transaction,
+  draft,
   onClose,
 }: {
   visible: boolean;
   monthId: string;
   transaction?: Transaction | null;
+  /** Prefilled amount and note for a new expense (from Siri or Shortcuts). */
+  draft?: ExpenseDraft;
   onClose: () => void;
 }) {
   const p = usePalette();
@@ -82,15 +86,16 @@ export function AddTransactionSheet({
       setRecurring(!!transaction.recurring);
     } else {
       setKind('expense');
-      setAmount('');
-      setNote('');
+      setAmount(draft?.amount ?? '');
+      setNote(draft?.note ?? '');
+      setShowDetails(!!draft?.note);
       setCategoryId(UNCATEGORIZED_CATEGORY_ID);
       setSubcategory(undefined);
       setAccountId(accounts.find((a) => a.kinds.includes('spending'))?.id ?? accounts[0]?.id);
       setDate(clampToPeriod(new Date(), range));
       setRecurring(false);
     }
-  }, [visible, transaction, accounts, periodKey]);
+  }, [visible, transaction, draft, accounts, periodKey]);
 
   const subcategories = month?.categories.find((c) => c.id === categoryId)?.subcategories ?? [];
   const atStart = date <= period.start;
