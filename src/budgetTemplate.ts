@@ -46,18 +46,70 @@ export function buildTemplateCategories(income: number): Category[] {
   return categories;
 }
 
-const tripItems: { name: string; share: number; subcategories: string[] }[] = [
-  { name: 'Getting there', share: 0.25, subcategories: ['Flights', 'Trains', 'Airport transfers'] },
-  { name: 'Accommodation', share: 0.3, subcategories: ['Hotels', 'Rentals'] },
-  { name: 'Food & drink', share: 0.2, subcategories: ['Restaurants', 'Groceries', 'Coffee & snacks'] },
-  { name: 'Local transport', share: 0.07, subcategories: ['Public transport', 'Taxis', 'Car hire'] },
-  { name: 'Activities', share: 0.1, subcategories: ['Tours', 'Tickets', 'Experiences'] },
-  { name: 'Shopping', share: 0.05, subcategories: ['Souvenirs', 'Gifts'] },
-  { name: 'Buffer', share: 0.03, subcategories: [] },
+type TripItem = { name: string; share: number; subcategories: string[] };
+
+const gettingThere = (share: number): TripItem => ({ name: 'Getting there', share, subcategories: ['Flights', 'Trains', 'Airport transfers'] });
+const stay = (share: number, subcategories = ['Hotels', 'Rentals']): TripItem => ({ name: 'Accommodation', share, subcategories });
+const food = (share: number): TripItem => ({ name: 'Food & drink', share, subcategories: ['Restaurants', 'Groceries', 'Coffee & snacks'] });
+const localTransport = (share: number): TripItem => ({ name: 'Local transport', share, subcategories: ['Public transport', 'Taxis'] });
+const activities = (share: number): TripItem => ({ name: 'Activities', share, subcategories: ['Tours', 'Tickets', 'Experiences'] });
+const shopping = (share: number): TripItem => ({ name: 'Shopping', share, subcategories: ['Souvenirs', 'Gifts'] });
+// Rounding leftovers go to the buffer, which is always last.
+const buffer = (share: number): TripItem => ({ name: 'Buffer', share, subcategories: [] });
+
+export type TripTemplateId = 'city' | 'beach' | 'backpacking' | 'road' | 'ski' | 'event';
+
+// Shares in each template add up to 1.
+export const tripTemplates: {
+  id: TripTemplateId;
+  name: string;
+  detail: string;
+  icon: 'map-pin' | 'sun' | 'compass' | 'truck' | 'triangle' | 'gift';
+  items: TripItem[];
+}[] = [
+  {
+    id: 'city', name: 'City break', detail: 'Hotel, food and sights.', icon: 'map-pin',
+    items: [gettingThere(0.25), stay(0.33), food(0.22), activities(0.1), localTransport(0.05), shopping(0.02), buffer(0.03)],
+  },
+  {
+    id: 'beach', name: 'Beach holiday', detail: 'Flights and a place to relax.', icon: 'sun',
+    items: [gettingThere(0.3), stay(0.33), food(0.22), activities(0.07), localTransport(0.03), shopping(0.02), buffer(0.03)],
+  },
+  {
+    id: 'backpacking', name: 'Backpacking', detail: 'Cheap beds and lots of moving around.', icon: 'compass',
+    items: [gettingThere(0.3), stay(0.2, ['Hostels', 'Rentals']), food(0.22), localTransport(0.13), activities(0.1), buffer(0.05)],
+  },
+  {
+    id: 'road', name: 'Road trip', detail: 'A car, fuel and a new bed most nights.', icon: 'truck',
+    items: [
+      { name: 'Car hire', share: 0.2, subcategories: [] },
+      { name: 'Fuel & tolls', share: 0.25, subcategories: ['Fuel', 'Tolls', 'Parking'] },
+      stay(0.3), food(0.17), activities(0.05), buffer(0.03),
+    ],
+  },
+  {
+    id: 'ski', name: 'Ski trip', detail: 'Lift passes, gear and a chalet.', icon: 'triangle',
+    items: [
+      gettingThere(0.2), stay(0.35),
+      { name: 'Lift passes', share: 0.2, subcategories: [] },
+      { name: 'Equipment hire', share: 0.08, subcategories: ['Skis or snowboard', 'Lessons'] },
+      food(0.14), buffer(0.03),
+    ],
+  },
+  {
+    id: 'event', name: 'Wedding or event', detail: 'Travel, an outfit and a gift.', icon: 'gift',
+    items: [
+      gettingThere(0.25), stay(0.3),
+      { name: 'Gift', share: 0.15, subcategories: [] },
+      { name: 'Outfit', share: 0.15, subcategories: ['Clothing', 'Hair & make-up'] },
+      food(0.1), buffer(0.05),
+    ],
+  },
 ];
 
-export function buildTripCategories(total: number): Category[] {
-  const categories = tripItems.map((item, index) => ({
+export function buildTripCategories(total: number, templateId: TripTemplateId = 'city'): Category[] {
+  const template = tripTemplates.find((tpl) => tpl.id === templateId) ?? tripTemplates[0];
+  const categories = template.items.map((item, index) => ({
     id: createId('cat'),
     name: t(item.name),
     planned: Math.floor(total * item.share * 100) / 100,
@@ -68,7 +120,7 @@ export function buildTripCategories(total: number): Category[] {
     recurring: false,
   }));
   const assigned = categories.reduce((sum, c) => sum + c.planned, 0);
-  const buffer = categories[categories.length - 1];
-  buffer.planned = Math.round((buffer.planned + total - assigned) * 100) / 100;
+  const last = categories[categories.length - 1];
+  last.planned = Math.round((last.planned + total - assigned) * 100) / 100;
   return categories;
 }

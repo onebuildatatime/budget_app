@@ -10,7 +10,7 @@ import {
   type Category,
   type MonthRecord,
 } from '../../budgetModel';
-import { buildTemplateCategories, buildTripCategories } from '../budgetTemplate';
+import { buildTemplateCategories, buildTripCategories, tripTemplates, type TripTemplateId } from '../budgetTemplate';
 import { copyMonth } from '../logic/rollover';
 import { formatTripRange, tripLength } from '../logic/period';
 import type { BudgetKind, Conversion, TripDates } from '../logic/books';
@@ -70,6 +70,7 @@ export function BudgetWizard({
   const [amount, setAmount] = useState(copySource?.month.monthlyLimit ?? '');
   const [trip, setTrip] = useState<{ start: string | null; end: string | null }>({ start: null, end: null });
   const [start, setStart] = useState<Start>('template');
+  const [tripTemplate, setTripTemplate] = useState<TripTemplateId>('city');
   const [convert, setConvert] = useState(false);
   const [rate, setRate] = useState('');
 
@@ -81,10 +82,10 @@ export function BudgetWizard({
 
   const preview: Category[] = useMemo(() => {
     if (start === 'empty' || value <= 0) return [];
-    if (kind === 'trip') return buildTripCategories(value);
+    if (kind === 'trip') return buildTripCategories(value, tripTemplate);
     if (start === 'copy' && copySource) return copySource.month.categories;
     return buildTemplateCategories(value);
-  }, [start, value, kind, copySource]);
+  }, [start, value, kind, copySource, tripTemplate]);
 
   const detailsValid =
     name.trim().length > 0 && value > 0 && (kind === 'monthly' || tripDates !== null);
@@ -97,7 +98,7 @@ export function BudgetWizard({
     } else {
       record = createEmptyMonth(recordMonthId, String(value), currencyCode);
       if (start === 'template') {
-        record.categories = kind === 'trip' ? buildTripCategories(value) : buildTemplateCategories(value);
+        record.categories = kind === 'trip' ? buildTripCategories(value, tripTemplate) : buildTemplateCategories(value);
       }
     }
     onCreate({
@@ -248,13 +249,19 @@ export function BudgetWizard({
             <View style={{ marginTop: space.lg }}>
               {kind === 'trip' ? (
                 <>
-                  <StartCard
-                    selected={start === 'template'}
-                    onPress={() => setStart('template')}
-                    title={tr('Typical trip')}
-                    badge={tr('Recommended')}
-                    detail={tr('Travel, accommodation, food, local transport, activities, shopping and a buffer.')}
-                  />
+                  {tripTemplates.map((tpl) => (
+                    <StartCard
+                      key={tpl.id}
+                      icon={tpl.icon}
+                      selected={start === 'template' && tripTemplate === tpl.id}
+                      onPress={() => {
+                        setStart('template');
+                        setTripTemplate(tpl.id);
+                      }}
+                      title={tr(tpl.name)}
+                      detail={tr(tpl.detail)}
+                    />
+                  ))}
                   <StartCard
                     selected={start === 'empty'}
                     onPress={() => setStart('empty')}
@@ -371,20 +378,30 @@ function StartCard({
   title,
   detail,
   badge,
+  icon,
 }: {
   selected: boolean;
   onPress: () => void;
   title: string;
   detail: string;
   badge?: string;
+  icon?: keyof typeof Feather.glyphMap;
 }) {
   const p = usePalette();
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
       style={[styles.card, { borderColor: selected ? p.accent : p.hairline, backgroundColor: selected ? p.fill : 'transparent' }]}
     >
-      <Feather name={selected ? 'check-circle' : 'circle'} size={20} color={selected ? p.accent : p.textTertiary} />
+      {icon ? (
+        <View style={[styles.cardIcon, { backgroundColor: selected ? p.accent : p.fill }]}>
+          <Feather name={icon} size={20} color={selected ? p.onAccent : p.textSecondary} />
+        </View>
+      ) : (
+        <Feather name={selected ? 'check-circle' : 'circle'} size={20} color={selected ? p.accent : p.textTertiary} />
+      )}
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
           <Text style={[t.bodyStrong, { color: p.text }]}>{title}</Text>
@@ -392,6 +409,7 @@ function StartCard({
         </View>
         <Text style={[t.caption, { color: p.textSecondary, marginTop: 2 }]}>{detail}</Text>
       </View>
+      {icon && selected && <Feather name="check-circle" size={20} color={p.accent} />}
     </Pressable>
   );
 }

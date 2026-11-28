@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { dictionaryFor, languages, setLanguage, t, tn, type Language } from '../src/i18n';
 import { bankAccountKindMeta } from '../budgetModel';
-import { buildTemplateCategories, buildTripCategories } from '../src/budgetTemplate';
+import { buildTemplateCategories, buildTripCategories, tripTemplates } from '../src/budgetTemplate';
 import { decideSync, writeSnapshot } from '../src/logic/syncRules';
 
 const ROOT = join(__dirname, '..');
@@ -34,7 +34,8 @@ function englishKeys(): Set<string> {
     }
   }
   setLanguage('en');
-  for (const c of [...buildTemplateCategories(1000), ...buildTripCategories(1000)]) {
+  tripTemplates.forEach((tpl) => keys.add(tpl.name).add(tpl.detail));
+  for (const c of [...buildTemplateCategories(1000), ...tripTemplates.flatMap((tpl) => buildTripCategories(1000, tpl.id))]) {
     keys.add(c.name);
     c.subcategories.forEach((s) => keys.add(s));
   }

@@ -12,7 +12,7 @@ import { loadBooks, materializeBooks, removeBook, switchBook, type BooksState } 
 import { copyMonth, rollForward } from '../src/logic/rollover';
 import { applyGoalContribution, goalIdFor } from '../src/logic/goals';
 import { buildBackup, parseBackup, transactionsCsv } from '../src/logic/backup';
-import { buildTemplateCategories, buildTripCategories } from '../src/budgetTemplate';
+import { buildTemplateCategories, buildTripCategories, tripTemplates } from '../src/budgetTemplate';
 import { daysLeftInPeriod, formatTripRange, monthPeriod, tripLength } from '../src/logic/period';
 
 const category = (o: Partial<Category> = {}): Category => ({
@@ -202,10 +202,14 @@ test('transactionsCsv escapes cells and signs amounts', () => {
 });
 
 test('templates assign exactly the whole amount', () => {
+  for (const tpl of tripTemplates) {
+    assert.equal(Math.round(tpl.items.reduce((s, i) => s + i.share, 0) * 100), 100, tpl.id);
+    assert.equal(tpl.items.at(-1)?.name, 'Buffer', tpl.id);
+  }
   for (const amount of [3296.84, 1234.57, 300000]) {
     const sum = (cs: Category[]) => Math.round(cs.reduce((s, c) => s + c.planned, 0) * 100) / 100;
     assert.equal(sum(buildTemplateCategories(amount)), amount);
-    assert.equal(sum(buildTripCategories(amount)), amount);
+    for (const tpl of tripTemplates) assert.equal(sum(buildTripCategories(amount, tpl.id)), amount, tpl.id);
   }
 });
 
