@@ -40,6 +40,10 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState('');
   const [selecting, setSelecting] = useState<CsvField | null>(null);
+  const [showMapping, setShowMapping] = useState(() => {
+    const initial = suggestCsvMapping(table.headers, table.rows);
+    return initial.date === null || (initial.amount === null && (initial.debit === null || initial.credit === null));
+  });
   const hasSlashDates = mapping.date !== null && table.rows.some((row) => /^\d{1,2}[\/-]\d{1,2}[\/-]\d{4}$/.test(row[mapping.date!]?.trim() ?? ''));
   const fields: { key: CsvField; label: string }[] = [
     { key: 'date', label: tr('Date') }, { key: 'amount', label: tr('Amount') },
@@ -62,7 +66,7 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
       } else prepareCsvImport(table, mapping, importMonths, currency, positiveIsIncome, dateOrder, decimal, isWorksheet ? targetMonth : undefined);
       setError(''); setPreview(true);
     }
-    catch (e) { setError(e instanceof Error ? e.message : tr('Something went wrong.')); }
+    catch (e) { if (!isWorksheet) setShowMapping(true); setError(e instanceof Error ? e.message : tr('Something went wrong.')); }
   };
   const commit = () => {
     const state = useBudgetStore.getState();
@@ -118,8 +122,9 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
               <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>{planOnly ? tr('Category amounts and the income goal will be copied. No transactions will be imported.') : tr('The file is labelled {month}. You can choose another budget month; transaction dates stay unchanged.', { month: table.worksheet.monthId })}</Text>
               {!planOnly && inferWorksheetMonth(table, dateOrder) && inferWorksheetMonth(table, dateOrder) !== table.worksheet.monthId && <Text style={[t.caption, { color: p.warning, marginTop: space.sm }]}>{tr('Most transaction dates suggest {month}. Check the month before importing.', { month: inferWorksheetMonth(table, dateOrder)! })}</Text>}
             </View>}
-            {!isWorksheet && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Tap each field to choose its CSV column. Date and amount are required.')}</Text>}
-            {!isWorksheet && fields.map(({ key, label }) => (
+            {!isWorksheet && <Pressable accessibilityRole="button" accessibilityState={{ expanded: showMapping }} onPress={() => setShowMapping(!showMapping)} style={{ paddingVertical: space.sm }}><Text style={[t.body, { color: p.accent }]}>{showMapping ? tr('Hide column matches') : tr('Review column matches')}  ›</Text></Pressable>}
+            {!isWorksheet && showMapping && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Tap each field to choose its CSV column. Date and amount are required.')}</Text>}
+            {!isWorksheet && showMapping && fields.map(({ key, label }) => (
               <View key={key}>
                 <Pressable accessibilityRole="button" accessibilityState={{ expanded: selecting === key }} onPress={() => setSelecting(selecting === key ? null : key)} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space.sm }}>
                   <Text style={[t.body, { color: p.text }]}>{label}</Text>
@@ -133,15 +138,15 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
             {!isWorksheet && mapping.type === null && mapping.amount !== null && <Pressable accessibilityRole="button" onPress={() => setPositiveIsIncome(!positiveIsIncome)}>
               <Text style={[t.body, { color: p.accent }]}>{positiveIsIncome ? tr('Positive amounts are income') : tr('Positive amounts are expenses')}  ›</Text>
             </Pressable>}
-            {hasSlashDates && !planOnly && <>
+            {hasSlashDates && !planOnly && (isWorksheet || showMapping || dateOrder === null) && <>
               <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Date order for slash or dash dates:')}</Text>
               {dateOrder !== null && inferCsvDateOrder(table, mapping) === dateOrder && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Date order detected; check the preview before importing.')}</Text>}
               <View style={{ flexDirection: 'row', gap: space.sm }}>
                 {(['mdy', 'dmy'] as const).map((option) => <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: dateOrder === option }} onPress={() => { setDateOrder(option); if (table.worksheet && !monthEdited) setTargetMonth(inferWorksheetMonth(table, option) ?? table.worksheet.monthId); setError(''); }} style={{ backgroundColor: dateOrder === option ? p.accent : p.fill, padding: space.md, borderRadius: 10 }}><Text style={[t.caption, { color: dateOrder === option ? p.onAccent : p.text }]}>{option === 'mdy' ? 'MM/DD/YYYY' : 'DD/MM/YYYY'}</Text></Pressable>)}
               </View>
             </>}
-            {!isWorksheet && <Pressable accessibilityRole="button" onPress={() => { setDecimal(decimal === 'dot' ? 'comma' : 'dot'); setError(''); }}><Text style={[t.body, { color: p.accent }]}>{tr('Decimal separator')}: {decimal === 'dot' ? '1.25' : '1,25'}  ›</Text></Pressable>}
-            {hasSlashDates && !planOnly && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Use YYYY-MM-DD dates or choose a date order above.')}</Text>}
+            {!isWorksheet && showMapping && <Pressable accessibilityRole="button" onPress={() => { setDecimal(decimal === 'dot' ? 'comma' : 'dot'); setError(''); }}><Text style={[t.body, { color: p.accent }]}>{tr('Decimal separator')}: {decimal === 'dot' ? '1.25' : '1,25'}  ›</Text></Pressable>}
+            {hasSlashDates && !planOnly && (isWorksheet || showMapping || dateOrder === null) && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Use YYYY-MM-DD dates or choose a date order above.')}</Text>}
             {mapping.currency === null && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Amounts are assumed to be in {currency}.', { currency })}</Text>}
             <Button label={tr('Preview import')} onPress={prepare} />
           </>

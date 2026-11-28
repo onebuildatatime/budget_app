@@ -7,6 +7,7 @@ import { dictionaryFor, languages, setLanguage, t, tn, type Language } from '../
 import { bankAccountKindMeta } from '../budgetModel';
 import { buildTemplateCategories, buildTripCategories, monthlyTemplates, tripTemplates } from '../src/budgetTemplate';
 import { decideSync, writeSnapshot } from '../src/logic/syncRules';
+import { looks } from '../src/ui/looks';
 
 const ROOT = join(__dirname, '..');
 const STRING = String.raw`('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")`;
@@ -35,6 +36,8 @@ function englishKeys(): Set<string> {
   }
   setLanguage('en');
   [...monthlyTemplates, ...tripTemplates].forEach((tpl) => keys.add(tpl.name).add(tpl.detail));
+  monthlyTemplates.forEach((tpl) => keys.add(tpl.fact).add(tpl.goodFor));
+  Object.values(looks).forEach((look) => keys.add(look.name).add(look.detail));
   for (const c of [
     ...monthlyTemplates.flatMap((tpl) => buildTemplateCategories(1000, tpl.id)),
     ...tripTemplates.flatMap((tpl) => buildTripCategories(1000, tpl.id)),

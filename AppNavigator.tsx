@@ -268,6 +268,7 @@ export function AppNavigator() {
                 onSeeAll={() => setTab('Spend')}
                 onOpenTrends={() => push({ name: 'Trends' })}
                 onImportCsv={openCsvImport}
+                onAddExpense={() => setTxSheet({ transaction: null })}
                 onEditTransaction={editTransaction}
               />
             )}

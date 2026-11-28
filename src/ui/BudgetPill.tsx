@@ -2,19 +2,25 @@ import React from 'react';
 import { Text, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
-import { usePalette, type as t } from './theme';
+import { useChrome, usePalette, type as t } from './theme';
 import { tr } from '../i18n';
 
 export function BudgetPill({ onPress }: { onPress: () => void }) {
   const p = usePalette();
+  const outlined = useChrome() === 'today';
   const name = useBudgetStore((s) => s.budgets.find((b) => b.id === s.activeBudgetId)?.name ?? tr('Budget'));
   return (
     <Pressable
       onPress={onPress}
       accessibilityLabel={tr('Budget: {name}. Switch budget', { name })}
-      style={({ pressed }) => [styles.pill, { backgroundColor: pressed ? p.hairline : p.fill }]}
+      style={({ pressed }) => [
+        styles.pill,
+        outlined
+          ? [styles.outlined, { backgroundColor: pressed ? p.fill : p.elevated, borderColor: p.hairline }]
+          : { backgroundColor: pressed ? p.hairline : p.fill },
+      ]}
     >
-      <Text style={[t.caption, { color: p.text, fontWeight: '600', maxWidth: 130 }]} numberOfLines={1}>
+      <Text style={[t.caption, { color: p.text, fontWeight: '600', maxWidth: 130 }, outlined && { fontSize: 14 }]} numberOfLines={1}>
         {name}
       </Text>
       <Feather name="chevron-down" size={14} color={p.textSecondary} />
@@ -31,4 +37,5 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 999,
   },
+  outlined: { height: 40, paddingHorizontal: 14, gap: 6, borderWidth: 1 },
 });

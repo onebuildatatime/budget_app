@@ -65,10 +65,10 @@ export function Divider({ inset = 0 }: { inset?: number }) {
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: p.hairline, marginLeft: inset }} />;
 }
 
-export function ProgressBar({ ratio, color, height = 4 }: { ratio: number; color: string; height?: number }) {
+export function ProgressBar({ ratio, color, height = 4, track }: { ratio: number; color: string; height?: number; track?: string }) {
   const p = usePalette();
   return (
-    <View style={{ height, borderRadius: height, backgroundColor: p.fill, overflow: 'hidden' }}>
+    <View style={{ height, borderRadius: height, backgroundColor: track ?? p.fill, overflow: 'hidden' }}>
       <View
         style={{
           width: `${Math.max(0, Math.min(ratio, 1)) * 100}%`,

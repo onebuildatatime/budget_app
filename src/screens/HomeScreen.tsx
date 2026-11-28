@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
@@ -12,13 +12,17 @@ import {
   sortTransactions,
   type Transaction,
 } from '../../budgetModel';
-import { usePalette, type as t, space, toneColor } from '../ui/theme';
-import { Screen, SectionLabel, ProgressBar, Button } from '../ui/primitives';
+import { usePalette, type as t, space } from '../ui/theme';
+import { Screen, Button } from '../ui/primitives';
 import { MonthSwitcher } from '../ui/MonthSwitcher';
 import { TransactionRow } from '../ui/TransactionRow';
 import { BudgetPill } from '../ui/BudgetPill';
 import { appLocale } from '../logic/locale';
 import { tr, trn } from '../i18n';
+import { dailyPlan } from '../logic/daily';
+import { TodayHome } from './TodayHome';
+import { CategoryRows, HomeHero, type HeroData } from './HomeLayouts';
+import { looks } from '../ui/looks';
 
 export function HomeScreen({
   monthId,
@@ -32,6 +36,7 @@ export function HomeScreen({
   onEditTransaction,
   onOpenTrends,
   onImportCsv,
+  onAddExpense,
 }: {
   monthId: string;
   onMonthChange: (id: string) => void;
@@ -44,22 +49,30 @@ export function HomeScreen({
   onEditTransaction: (tx: Transaction) => void;
   onOpenTrends: () => void;
   onImportCsv: () => void;
+  onAddExpense: () => void;
 }) {
   const p = usePalette();
+  const [showAllCategories, setShowAllCategories] = useState(false);
   const months = useBudgetStore((s) => s.months);
   const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
   const month = months.find((m) => m.id === monthId);
   const book = useActiveBook();
   const trip = book?.kind === 'trip' ? book.trip : undefined;
+  const look = useBudgetStore((s) => s.settings.look);
 
   const top = (
     <View style={styles.top}>
-      {trip ? (
-        <Text style={[t.bodyStrong, { color: p.text, paddingLeft: space.sm }]}>{formatTripRange(trip)}</Text>
-      ) : (
-        <MonthSwitcher monthId={monthId} onChange={onMonthChange} onOpenList={onOpenBudgets} />
-      )}
-      <BudgetPill onPress={onOpenSwitcher} />
+      <View style={styles.topHeading}>
+        <Text style={[t.title, { color: p.text, flexShrink: 1 }]}>Budget Buddy</Text>
+        <BudgetPill onPress={onOpenSwitcher} />
+      </View>
+      <View style={styles.period}>
+        {trip ? (
+          <Text style={[t.bodyStrong, { color: p.textSecondary }]}>{formatTripRange(trip)}</Text>
+        ) : (
+          <MonthSwitcher monthId={monthId} onChange={onMonthChange} onOpenList={onOpenBudgets} />
+        )}
+      </View>
     </View>
   );
 
@@ -92,6 +105,26 @@ export function HomeScreen({
     );
   }
 
+  // Forest & Lime shows the Today layout while today is inside the budget's dates.
+  const period = trip ? tripPeriod(trip) : monthPeriod(monthId);
+  const layout = (looks[look] ?? looks.circle).home;
+  if (layout.hero === 'today' && month.categories.length > 0 && dailyPlan(month, period)) {
+    return (
+      <TodayHome
+        month={month}
+        period={period}
+        currencyCode={currencyCode}
+        pill={<BudgetPill onPress={onOpenSwitcher} />}
+        switcher={trip ? undefined : <MonthSwitcher monthId={monthId} onChange={onMonthChange} onOpenList={onOpenBudgets} />}
+        tripName={trip ? book?.name : undefined}
+        onOpenCategory={onOpenCategory}
+        onEditBudget={onEditBudget}
+        onSeeAll={onSeeAll}
+        onEditTransaction={onEditTransaction}
+      />
+    );
+  }
+
   const summaries = getCategorySummaries(month);
   const planned = getTotalPlanned(month);
   const spent = getTotalSpent(month);
@@ -103,7 +136,7 @@ export function HomeScreen({
     .filter((x) => x.kind !== 'income' && !categoryNames.has(x.categoryId))
     .reduce((sum, x) => sum + x.amount, 0);
 
-  const daysLeft = daysLeftInPeriod(trip ? tripPeriod(trip) : monthPeriod(monthId));
+  const daysLeft = daysLeftInPeriod(period);
   const tripNote = (() => {
     if (!trip || daysLeft !== null) return null;
     const today = new Date();
@@ -117,66 +150,49 @@ export function HomeScreen({
     return tr('This trip has ended');
   })();
 
+  const totalDays = daysBetween(period.start, period.end) + 1;
+  const income = trip ? undefined : parseFloat(month.monthlyLimit) || 0;
+  const hero: HeroData = {
+    label: planned <= 0 ? tr('Spent') : left < 0 ? tr('Over budget') : trip ? tr('Left for this trip') : tr('Left to spend'),
+    amount: planned <= 0 ? spent : Math.abs(left),
+    negative: planned > 0 && left < 0,
+    spent,
+    planned,
+    ratio,
+    income,
+    unassigned: income === undefined ? undefined : income - planned,
+    daysLeft,
+    progress: daysLeft === null ? null : (totalDays - daysLeft + 1) / totalDays,
+    notes: [
+      ...(trip && book?.conversion && planned > 0 ? [`≈ ${currency(Math.abs(left) * book.conversion.rate, book.conversion.currencyCode)}`] : []),
+      ...(planned > 0 && layout.hero === 'ring' ? [tr('Based on assigned categories')] : []),
+      ...(planned > 0 && tripNote ? [tripNote] : []),
+      ...(daysLeft !== null && left > 0 && layout.hero !== 'pace' ? [tr('About {amount} a day', { amount: currency(left / daysLeft, currencyCode) })] : []),
+    ],
+    currencyCode,
+  };
+
   return (
     <Screen>
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} showsVerticalScrollIndicator={false}>
         {top}
 
-        <View style={styles.hero}>
-          <Text style={[t.caption, { color: p.textSecondary }]}>
-            {planned <= 0 ? tr('Spent') : left < 0 ? tr('Over budget') : trip ? tr('Left for this trip') : tr('Left to spend')}
-          </Text>
-          <Text style={[t.display, { color: planned <= 0 || left >= 0 ? p.text : p.negative, marginVertical: space.xs }]}>
-            {currency(planned <= 0 ? spent : Math.abs(left), currencyCode)}
-          </Text>
-          {trip && book?.conversion && planned > 0 && (
-            <Text style={[t.body, { color: p.textSecondary }]}>
-              ≈ {currency(Math.abs(left) * book.conversion.rate, book.conversion.currencyCode)}
-            </Text>
-          )}
-          {planned > 0 && <View style={{ marginTop: space.md }}>
-            <ProgressBar ratio={ratio} color={toneColor(p, ratio)} height={6} />
-          </View>}
-          <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>
-            {planned <= 0 ? tr('No budget set yet') : tr('{spent} of {planned}', { spent: currency(spent, currencyCode), planned: currency(planned, currencyCode) })}
-            {planned > 0 && daysLeft !== null ? ` · ${trn(daysLeft, '{n} day left', '{n} days left')}` : ''}
-          </Text>
-          {planned > 0 && tripNote && <Text style={[t.caption, { color: p.textSecondary, marginTop: 2 }]}>{tripNote}</Text>}
-          {daysLeft !== null && left > 0 && (
-            <Text style={[t.caption, { color: p.textSecondary, marginTop: 2 }]}>
-              {tr('About {amount} a day', { amount: currency(left / daysLeft, currencyCode) })}
-            </Text>
-          )}
-          <Pressable onPress={onOpenTrends} hitSlop={8} style={styles.trendsLink}>
-            <Feather name="bar-chart-2" size={16} color={p.accent} />
-            <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Trends')}</Text>
-          </Pressable>
-          <Pressable onPress={onImportCsv} hitSlop={8} style={styles.trendsLink} accessibilityRole="button">
-            <Feather name="download" size={16} color={p.accent} />
-            <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Import from file')}</Text>
-          </Pressable>
-        </View>
+        <HomeHero layout={layout.hero === 'today' ? 'ring' : layout.hero} data={hero} />
+        <Pressable onPress={onAddExpense} accessibilityRole="button" style={({ pressed }) => [styles.addExpense, { backgroundColor: p.accent, opacity: pressed ? 0.8 : 1 }]}>
+          <Feather name="plus" size={20} color={p.onAccent} />
+          <Text style={[t.bodyStrong, { color: p.onAccent }]}>{tr('Add expense')}</Text>
+        </Pressable>
 
-        <SectionLabel right={<Link label={tr('Edit')} onPress={onEditBudget} />}>{tr('Categories')}</SectionLabel>
-        {summaries.map((s) => (
-          <Pressable
-            key={s.category.id}
-            onPress={() => onOpenCategory(s.category.id)}
-            style={({ pressed }) => [styles.category, pressed && { backgroundColor: p.fill }]}
-          >
-            <View style={styles.categoryLine}>
-              <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>
-                {s.category.name}
-              </Text>
-              <Text style={[t.amount, { color: s.ratio > 1 ? p.negative : p.text }]}>
-                {currency(s.spent, currencyCode)}
-                <Text style={{ color: p.textTertiary }}> / {currency(s.category.planned, currencyCode)}</Text>
-              </Text>
-              <Feather name="chevron-right" size={16} color={p.textTertiary} />
-            </View>
-            <ProgressBar ratio={s.ratio} color={toneColor(p, s.ratio)} />
-          </Pressable>
-        ))}
+        <HomeSection title={tr('Categories')} right={<View style={{ flexDirection: 'row', gap: space.lg }}>{summaries.length > 4 && <Link label={showAllCategories ? tr('Show less') : tr('See all')} onPress={() => setShowAllCategories(!showAllCategories)} />}<Link label={tr('Edit')} onPress={onEditBudget} /></View>} />
+        {summaries.length > 0 && (
+          <CategoryRows
+            summaries={showAllCategories ? summaries : summaries.slice(0, 4)}
+            layout={layout}
+            progress={hero.progress}
+            currencyCode={currencyCode}
+            onOpen={onOpenCategory}
+          />
+        )}
         {uncategorised > 0 && (
           <View style={styles.category}>
             <View style={styles.categoryLine}>
@@ -185,16 +201,13 @@ export function HomeScreen({
             </View>
           </View>
         )}
-
-        <SectionLabel right={recent.length > 0 ? <Link label={tr('See all')} onPress={onSeeAll} /> : undefined}>
-          {tr('Recent')}
-        </SectionLabel>
+        <HomeSection title={tr('Recent')} right={recent.length > 0 ? <Link label={tr('See all')} onPress={onSeeAll} /> : undefined} />
         {recent.length === 0 ? (
           <Text style={[t.body, { color: p.textSecondary, paddingHorizontal: space.xl }]}>
             {tr('Nothing yet. Tap + to log your first expense.')}
           </Text>
         ) : (
-          recent.map((tx) => (
+          <View style={[styles.activityGroup, { backgroundColor: p.elevated, borderColor: p.hairline }]}>{recent.map((tx) => (
             <TransactionRow
               key={tx.id}
               transaction={tx}
@@ -202,11 +215,20 @@ export function HomeScreen({
               currencyCode={currencyCode}
               onPress={() => onEditTransaction(tx)}
             />
-          ))
+          ))}</View>
         )}
+        <View style={styles.secondaryActions}>
+          <Link label={tr('Trends')} onPress={onOpenTrends} />
+          <Link label={tr('Import from file')} onPress={onImportCsv} />
+        </View>
       </ScrollView>
     </Screen>
   );
+}
+
+function HomeSection({ title, right }: { title: string; right?: React.ReactNode }) {
+  const p = usePalette();
+  return <View style={styles.section}><Text style={[t.title, { color: p.text, fontSize: 20 }]}>{title}</Text>{right}</View>;
 }
 
 function Link({ label, onPress }: { label: string; onPress: () => void }) {
@@ -220,20 +242,16 @@ function Link({ label, onPress }: { label: string; onPress: () => void }) {
 
 const styles = StyleSheet.create({
   top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingLeft: space.lg,
-    paddingRight: space.xl,
+    paddingHorizontal: space.xl,
     paddingTop: space.md,
   },
-  hero: {
-    paddingHorizontal: space.xl,
-    paddingTop: space.lg,
-    paddingBottom: space.sm,
-  },
+  topHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  period: { alignSelf: 'flex-start', marginLeft: -space.sm, marginTop: space.sm },
+  addExpense: { marginHorizontal: space.xl, marginTop: space.md, height: 54, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.md },
+  activityGroup: { marginHorizontal: space.xl, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   category: {
-    paddingHorizontal: space.xl,
+    paddingHorizontal: space.lg,
     paddingVertical: space.md,
     gap: space.sm,
   },
@@ -242,7 +260,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
   },
-  trendsLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: space.md },
+  secondaryActions: { paddingHorizontal: space.xl, marginTop: space.xl, flexDirection: 'row', gap: space.xl },
   empty: {
     flex: 1,
     alignItems: 'center',

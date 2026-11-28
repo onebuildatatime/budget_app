@@ -1,20 +1,24 @@
 import React from 'react';
-import { View, Text, Pressable, StyleSheet, useColorScheme } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import type { CategoryBucket } from '../../budgetModel';
 import { usePalette, type as t, space } from './theme';
 
-/** Deep green and lime used by the budget templates, in light and dark mode. */
+/** Colours for template cards, taken from the current look. */
 export function useTemplateColors() {
-  const dark = useColorScheme() === 'dark';
+  const p = usePalette();
+  // Looks with their own hero colour (like Forest & Lime) use it for the summary; others highlight with the accent.
+  const distinctHero = p.hero !== p.elevated;
   return {
-    ink: '#12392B',
-    lime: '#D4F36A',
-    onLime: '#12261B',
-    onInk: '#F3F4EE',
-    onInkMuted: '#C9D8CE',
-    buckets: { needs: dark ? '#6FA585' : '#12392B', wants: '#E2A23D', savings: '#A8D46A' } as Record<CategoryBucket, string>,
-    segments: [dark ? '#6FA585' : '#12392B', '#4E8A66', '#A8D46A', '#E2A23D', '#6B8FCB', '#C9CDBF', '#C77DA0'],
+    selected: p.accent,
+    onSelected: p.onAccent,
+    panel: p.hero,
+    panelBorder: p.heroBorder,
+    onPanel: p.onHero,
+    onPanelMuted: p.onHeroMuted,
+    highlight: distinctHero ? p.heroAmount : p.accent,
+    buckets: { needs: p.accent, wants: p.warning, savings: p.positive } as Record<CategoryBucket, string>,
+    segments: [p.accent, p.positive, p.warning, p.textSecondary, p.textTertiary, p.hairline, p.fill],
   };
 }
 
@@ -23,6 +27,8 @@ export type TemplateOption = {
   name: string;
   detail: string;
   icon: keyof typeof Feather.glyphMap;
+  /** A short line under the bar, like "Saves 20%". */
+  fact?: string;
   segments: { share: number; color: string }[];
 };
 
@@ -43,18 +49,19 @@ export function TemplateGrid({ options, selected, onSelect }: { options: Templat
             accessibilityLabel={`${o.name}. ${o.detail}`}
             style={({ pressed }) => [
               styles.card,
-              { backgroundColor: on ? c.ink : p.elevated, borderColor: on ? c.ink : p.hairline, opacity: pressed ? 0.85 : 1 },
+              { backgroundColor: on ? c.selected : p.elevated, borderColor: on ? c.selected : p.hairline, opacity: pressed ? 0.85 : 1 },
             ]}
           >
             <View style={styles.cardTop}>
-              <View style={[styles.icon, { backgroundColor: on ? 'rgba(212,243,106,0.16)' : p.fill }]}>
-                <Feather name={o.icon} size={20} color={on ? c.lime : p.text} />
+              <View style={[styles.icon, { backgroundColor: on ? 'rgba(255,255,255,0.16)' : p.fill }]}>
+                <Feather name={o.icon} size={20} color={on ? c.onSelected : p.text} />
               </View>
-              {on && <Feather name="check-circle" size={20} color={c.lime} />}
+              {on && <Feather name="check-circle" size={20} color={c.onSelected} />}
             </View>
-            <Text style={[t.bodyStrong, { color: on ? c.onInk : p.text }]}>{o.name}</Text>
-            <Text style={[t.caption, { color: on ? c.onInkMuted : p.textSecondary, flexGrow: 1 }]}>{o.detail}</Text>
-            <SplitBar segments={o.segments.map((s, i) => (on && i === 0 ? { ...s, color: c.onInk } : s))} height={8} />
+            <Text style={[t.bodyStrong, { color: on ? c.onSelected : p.text }]}>{o.name}</Text>
+            <Text style={[t.caption, { color: on ? c.onSelected : p.textSecondary, opacity: on ? 0.85 : 1, flexGrow: 1 }]}>{o.detail}</Text>
+            <SplitBar segments={o.segments.map((s, i) => (on && i === 0 ? { ...s, color: c.onSelected } : s))} height={8} />
+            {o.fact && <Text style={[t.caption, { color: on ? c.onSelected : p.textSecondary, fontWeight: '600', marginTop: space.xs }]}>{o.fact}</Text>}
           </Pressable>
         );
       })}
@@ -88,13 +95,13 @@ export function SummaryPanel({
 }) {
   const c = useTemplateColors();
   return (
-    <View style={[styles.panel, { backgroundColor: c.ink }]}>
-      <Text style={[t.caption, { color: c.onInkMuted }]}>{label}</Text>
+    <View style={[styles.panel, { backgroundColor: c.panel, borderColor: c.panelBorder }]}>
+      <Text style={[t.caption, { color: c.onPanelMuted }]}>{label}</Text>
       <View style={styles.amountRow} accessible accessibilityLabel={`${amount} ${suffix}`}>
-        <Text style={[styles.amount, { color: c.lime }]} adjustsFontSizeToFit numberOfLines={1}>{amount}</Text>
-        <Text style={[t.body, { color: c.onInkMuted }]}>{suffix}</Text>
+        <Text style={[t.number, styles.amount, { color: c.highlight }]} adjustsFontSizeToFit numberOfLines={1}>{amount}</Text>
+        <Text style={[t.body, { color: c.onPanelMuted }]}>{suffix}</Text>
       </View>
-      <Text style={[t.caption, { color: c.onInkMuted }]}>{note}</Text>
+      <Text style={[t.caption, { color: c.onPanelMuted }]}>{note}</Text>
       {parts && parts.length > 0 && (
         <>
           <View style={{ marginTop: space.md }}>
@@ -103,8 +110,8 @@ export function SummaryPanel({
           <View style={styles.legend}>
             {parts.map((part) => (
               <View key={part.label} style={{ flex: 1 }}>
-                <Text style={[t.caption, { color: c.onInkMuted }]}>{part.label}</Text>
-                <Text style={[t.bodyStrong, { color: c.onInk }]}>{part.value}</Text>
+                <Text style={[t.caption, { color: c.onPanelMuted }]}>{part.label}</Text>
+                <Text style={[t.bodyStrong, { color: c.onPanel }]}>{part.value}</Text>
               </View>
             ))}
           </View>
@@ -124,9 +131,9 @@ export function TogglePill({ label, on, onPress }: { label: string; on: boolean;
       hitSlop={8}
       accessibilityRole="switch"
       accessibilityState={{ checked: on }}
-      style={[styles.pill, { backgroundColor: on ? c.ink : 'transparent', borderColor: on ? c.ink : p.hairline }]}
+      style={[styles.pill, { backgroundColor: on ? c.selected : 'transparent', borderColor: on ? c.selected : p.hairline }]}
     >
-      <Text style={[t.caption, { color: on ? c.lime : p.textSecondary, fontWeight: '600' }]}>{label}</Text>
+      <Text style={[t.caption, { color: on ? c.onSelected : p.textSecondary, fontWeight: '600' }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -137,7 +144,7 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space.sm },
   icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   bar: { flexDirection: 'row', gap: 2, marginTop: space.sm },
-  panel: { borderRadius: 24, padding: space.xl, gap: 4 },
+  panel: { borderRadius: 24, borderWidth: 1, padding: space.xl, gap: 4 },
   amountRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
   amount: { fontSize: 46, fontWeight: '700', letterSpacing: -1.5, fontVariant: ['tabular-nums'], flexShrink: 1 },
   legend: { flexDirection: 'row', gap: space.sm, marginTop: space.md },

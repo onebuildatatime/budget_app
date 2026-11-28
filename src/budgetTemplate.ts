@@ -34,10 +34,15 @@ export const monthlyTemplates: {
   name: string;
   detail: string;
   icon: 'pie-chart' | 'book-open' | 'users' | 'trending-up' | 'credit-card' | 'activity';
+  /** One short line on the card. */
+  fact: string;
+  /** Who the template suits. */
+  goodFor: string;
   items: TemplateItem[];
 }[] = [
   {
     id: 'balanced', name: '50/30/20 rule', detail: 'Half on needs, the rest on fun and saving.', icon: 'pie-chart',
+    fact: 'Saves 20%', goodFor: 'Good when your income is steady and you want a simple, balanced plan.',
     items: [
       housing(0.25), groceries(0.1), utilities(0.05), transport(0.05), health(0.05),
       eatingOut(0.1), shopping(0.08), entertainment(0.07), travel(0.05),
@@ -46,6 +51,7 @@ export const monthlyTemplates: {
   },
   {
     id: 'student', name: 'Student', detail: 'Rent first, then food and going out.', icon: 'book-open',
+    fact: 'Saves 5%', goodFor: 'Good on a small or loan-based income, where rent takes most of it.',
     items: [
       need('Rent', 0.4, [], true), groceries(0.15), need('Transport', 0.08, ['Public transport']),
       need('Phone & internet', 0.05, ['Phone', 'Internet'], true), need('Study costs', 0.07, ['Books', 'Course fees']),
@@ -54,6 +60,7 @@ export const monthlyTemplates: {
   },
   {
     id: 'family', name: 'Family', detail: 'Childcare, groceries and the kids.', icon: 'users',
+    fact: 'Saves 15%', goodFor: 'Good for a household with children, with money set aside for them.',
     items: [
       housing(0.3), groceries(0.15), need('Childcare', 0.1, ['Nursery', 'Babysitting'], true), utilities(0.06), transport(0.07), health(0.06),
       want("Kids' activities", 0.04, ['Sports', 'Lessons', 'School trips']), eatingOut(0.04), entertainment(0.03),
@@ -62,6 +69,7 @@ export const monthlyTemplates: {
   },
   {
     id: 'saver', name: 'Saving hard', detail: 'For a home, a goal or retiring early.', icon: 'trending-up',
+    fact: 'Saves 35%', goodFor: 'Good when you have a goal in sight and can spend less on extras for a while.',
     items: [
       housing(0.25), groceries(0.09), utilities(0.05), transport(0.05), health(0.04),
       eatingOut(0.04), entertainment(0.04), shopping(0.04), travel(0.05),
@@ -70,6 +78,7 @@ export const monthlyTemplates: {
   },
   {
     id: 'debt', name: 'Paying off debt', detail: 'Clear what you owe, faster.', icon: 'credit-card',
+    fact: '30% to debt', goodFor: "Good when you want to clear cards or loans quickly, with a safety net so you don't borrow again.",
     items: [
       housing(0.28), groceries(0.1), utilities(0.05), transport(0.05), health(0.04),
       eatingOut(0.04), entertainment(0.04),
@@ -78,6 +87,7 @@ export const monthlyTemplates: {
   },
   {
     id: 'irregular', name: 'Irregular income', detail: 'Freelance or shifts: tax and a buffer first.', icon: 'activity',
+    fact: '20% kept for tax', goodFor: 'Good when pay changes month to month: tax and a buffer for slow months come first.',
     items: [
       housing(0.25), groceries(0.1), utilities(0.05), transport(0.05), health(0.05), need('Tax', 0.2, [], true),
       eatingOut(0.06), entertainment(0.06),

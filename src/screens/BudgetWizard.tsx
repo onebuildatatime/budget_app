@@ -118,6 +118,7 @@ export function BudgetWizard({
             name: tr(tpl.name),
             detail: tr(tpl.detail),
             icon: tpl.icon,
+            fact: tr(tpl.fact),
             segments: (['needs', 'wants', 'savings'] as const).map((b) => ({ share: shares[b], color: tc.buckets[b] })),
           };
         });
@@ -128,7 +129,10 @@ export function BudgetWizard({
     else setMonthlyTemplate(id as MonthlyTemplateId);
   };
   const pct = (n: number) => `${Math.round(n * 100)}%`;
-  const chosenShares = bucketShares(monthlyTemplates.find((tpl) => tpl.id === monthlyTemplate)!.items);
+  const chosenMonthly = monthlyTemplates.find((tpl) => tpl.id === monthlyTemplate)!;
+  const chosenTrip = tripTemplates.find((tpl) => tpl.id === tripTemplate)!;
+  const chosenShares = bucketShares(chosenMonthly.items);
+  const chosenName = tr(kind === 'trip' ? chosenTrip.name : chosenMonthly.name);
 
   const detailsValid =
     name.trim().length > 0 && value > 0 && (kind === 'monthly' || tripDates !== null);
@@ -159,12 +163,20 @@ export function BudgetWizard({
   const summary = () => {
     if (kind === 'trip') {
       const days = tripDates ? tripLength(tripDates) : 1;
+      const booked = categories.filter((c) => c.recurring).reduce((sum, c) => sum + c.planned, 0);
       return (
         <SummaryPanel
-          label={tr('Spending money')}
-          amount={currency(value / days, currencyCode)}
+          label={tr('Spending money once you’re there')}
+          amount={currency((value - booked) / days, currencyCode)}
           suffix={tr('a day')}
-          note={trn(days, '{amount} for {n} day.', '{amount} for {n} days.', { amount: currency(value, currencyCode) })}
+          note={
+            booked > 0
+              ? trn(days, '{booked} is booked already, so {amount} is left for {n} day.', '{booked} is booked already, so {amount} is left for {n} days.', {
+                  booked: currency(booked, currencyCode),
+                  amount: currency(value - booked, currencyCode),
+                })
+              : trn(days, '{amount} for {n} day.', '{amount} for {n} days.', { amount: currency(value, currencyCode) })
+          }
         />
       );
     }
@@ -178,8 +190,8 @@ export function BudgetWizard({
         suffix={tr('a day')}
         note={tr('Bills and saving come off first. {amount} is left for everything else.', { amount: currency(flexible, currencyCode) })}
         parts={[
-          { label: tr('Bills'), value: currency(fixed, currencyCode), share: fixed, color: 'rgba(243,244,238,0.35)' },
-          { label: tr('Day to day'), value: currency(flexible, currencyCode), share: flexible, color: tc.lime },
+          { label: tr('Bills'), value: currency(fixed, currencyCode), share: fixed, color: tc.onPanelMuted },
+          { label: tr('Day to day'), value: currency(flexible, currencyCode), share: flexible, color: tc.highlight },
           { label: tr('Savings'), value: currency(saving, currencyCode), share: saving, color: tc.buckets.savings },
         ]}
       />
@@ -204,18 +216,16 @@ export function BudgetWizard({
     <View style={styles.root}>
       <View style={styles.header}>
         {step > 0 || onCancel ? (
-          <Pressable onPress={back} hitSlop={12} accessibilityLabel={tr('Back')}>
-            <Feather name="chevron-left" size={26} color={p.text} />
+          <Pressable onPress={back} hitSlop={8} accessibilityLabel={tr('Back')} style={[styles.back, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
+            <Feather name="chevron-left" size={22} color={p.text} />
           </Pressable>
         ) : (
-          <View style={{ width: 26 }} />
+          <View style={{ width: 44 }} />
         )}
-        <View style={styles.dots}>
-          {[0, 1, 2].map((i) => (
-            <View key={i} style={[styles.dot, { backgroundColor: i <= step ? p.accent : p.hairline }]} />
-          ))}
-        </View>
-        <View style={{ width: 26 }} />
+        <Text style={[t.caption, { color: p.textSecondary, fontWeight: '600' }]}>
+          {step > 0 ? tr('Step {step} of {total}', { step: String(step), total: '2' }) : ''}
+        </Text>
+        <View style={{ width: 44 }} />
       </View>
 
       <ScrollView
@@ -247,9 +257,75 @@ export function BudgetWizard({
 
         {step === 1 && (
           <>
-            <Text style={[t.title, { color: p.text, fontSize: 26 }]}>
-              {kind === 'trip' ? tr('Trip details') : tr('The basics')}
+            <Text style={[t.title, styles.heading, { color: p.text }]}>{kind === 'trip' ? tr('What kind of trip?') : tr('What fits your life?')}</Text>
+            <Text style={[t.body, { color: p.textSecondary, marginTop: space.sm, marginBottom: space.lg }]}>
+              {kind === 'trip'
+                ? tr('Each template splits your money the way that kind of trip usually goes. You can change every amount afterwards.')
+                : tr('Pick a starting point. It splits your income into needs, wants and savings, and you can change every amount afterwards.')}
             </Text>
+            <TemplateGrid
+              options={templateOptions}
+              selected={start === 'template' ? (kind === 'trip' ? tripTemplate : monthlyTemplate) : null}
+              onSelect={pickTemplate}
+            />
+            {start === 'template' && (
+              <View style={[styles.splitCard, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
+                <Text style={[t.caption, { color: p.textSecondary, fontWeight: '600' }]}>
+                  {kind === 'trip'
+                    ? tr('{name} splits your budget like this', { name: chosenName })
+                    : tr('{name} splits your income like this', { name: chosenName })}
+                </Text>
+                {kind === 'trip' ? (
+                  chosenTrip.items.map((item, i) => (
+                    <View key={item.name} style={styles.splitRow}>
+                      <View style={[styles.square, { backgroundColor: tc.segments[i % tc.segments.length] }]} />
+                      <Text style={[t.body, { color: p.text, flex: 1 }]}>{tr(item.name)}</Text>
+                      <Text style={[t.bodyStrong, { color: p.text }]}>{pct(item.share)}</Text>
+                    </View>
+                  ))
+                ) : (
+                  <>
+                    <View style={styles.bucketRow}>
+                      {(['needs', 'wants', 'savings'] as const).map((b) => (
+                        <View key={b} style={{ flex: 1, gap: 4 }}>
+                          <View style={styles.bucketLabel}>
+                            <View style={[styles.square, { backgroundColor: tc.buckets[b] }]} />
+                            <Text style={[t.caption, { color: p.textSecondary }]}>{bucketLabel(b)}</Text>
+                          </View>
+                          <Text style={[t.number, styles.bucketPct, { color: p.text }]}>{pct(chosenShares[b])}</Text>
+                        </View>
+                      ))}
+                    </View>
+                    <Text style={[t.body, { color: p.textSecondary }]}>{tr(chosenMonthly.goodFor)}</Text>
+                  </>
+                )}
+              </View>
+            )}
+            <View style={{ marginTop: space.lg }}>
+              {kind === 'monthly' && copySource && (
+                <StartCard
+                  selected={start === 'copy'}
+                  onPress={() => setStart('copy')}
+                  title={tr('Same categories as {name}', { name: copySource.budgetName })}
+                  detail={trn(copySource.month.categories.length, '{n} category from {month}.', '{n} categories from {month}.', {
+                    month: getMonthLabel(copySource.month.id, appLocale()),
+                  })}
+                />
+              )}
+              <StartCard selected={start === 'empty'} onPress={() => setStart('empty')} title={tr('Start empty')} detail={tr('Add your own categories.')} />
+            </View>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            {start === 'template' && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.templateChips}>
+                {templateOptions.map((o) => (
+                  <Chip key={o.id} label={o.name} selected={o.id === (kind === 'trip' ? tripTemplate : monthlyTemplate)} onPress={() => pickTemplate(o.id)} />
+                ))}
+              </ScrollView>
+            )}
 
             <Label>{tr('Name')}</Label>
             <TextInput
@@ -257,7 +333,7 @@ export function BudgetWizard({
               onChangeText={setName}
               placeholder={kind === 'trip' ? tr('e.g. Japan 2027') : tr('e.g. Personal, Household')}
               placeholderTextColor={p.textTertiary}
-              style={[t.body, styles.field, { color: p.text, backgroundColor: p.fill }]}
+              style={[t.title, styles.nameField, { color: p.text }]}
             />
 
             {kind === 'trip' && (
@@ -272,12 +348,7 @@ export function BudgetWizard({
             <Label>{tr('Currency')}</Label>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
               {currencies.map((code) => (
-                <Chip
-                  key={code}
-                  label={code}
-                  selected={code === currencyCode}
-                  onPress={() => setCurrencyCode(code)}
-                />
+                <Chip key={code} label={code} selected={code === currencyCode} onPress={() => setCurrencyCode(code)} />
               ))}
             </ScrollView>
 
@@ -294,90 +365,60 @@ export function BudgetWizard({
               />
             )}
 
-            <Label>{kind === 'trip' ? tr('Total budget for the trip') : tr('Monthly take-home income')}</Label>
-            <TextInput
-              value={amount}
-              onChangeText={(v) => setAmount(cleanAmountInput(v))}
-              placeholder="0"
-              placeholderTextColor={p.textTertiary}
-              keyboardType="decimal-pad"
-              style={[t.amount, styles.field, { color: p.text, backgroundColor: p.fill, fontSize: 22 }]}
-            />
-            {kind === 'trip' && tripDates && value > 0 && (
-              <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>
-                {tr('About {amount} a day', { amount: currency(value / tripLength(tripDates), currencyCode) })}
+            <View style={[styles.amountCard, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
+              <Text style={[t.caption, { color: p.textSecondary }]}>
+                {kind === 'trip' ? tr('Total budget for the trip') : tr('Take-home pay each month')}
               </Text>
-            )}
+              <TextInput
+                value={amount}
+                onChangeText={(v) => setAmount(cleanAmountInput(v))}
+                placeholder="0"
+                placeholderTextColor={p.textTertiary}
+                keyboardType="decimal-pad"
+                accessibilityLabel={kind === 'trip' ? tr('Total budget for the trip') : tr('Take-home pay each month')}
+                style={[t.number, styles.amountInput, { color: p.text }]}
+              />
+            </View>
             {kind === 'monthly' && (
               <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>
                 {tr('What lands in your account each month after tax. Starts in {month}.', { month: getMonthLabel(monthId, appLocale()) })}
               </Text>
             )}
-          </>
-        )}
-
-        {step === 2 && (
-          <>
-            <Text style={[t.title, { color: p.text, fontSize: 26 }]}>{tr('How do you want to start?')}</Text>
-            <View style={{ marginTop: space.lg }}>
-              <TemplateGrid
-                options={templateOptions}
-                selected={start === 'template' ? (kind === 'trip' ? tripTemplate : monthlyTemplate) : null}
-                onSelect={pickTemplate}
-              />
-              {kind === 'monthly' && start === 'template' && (
-                <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>
-                  {tr('Needs {needs} · Wants {wants} · Savings {savings}', {
-                    needs: pct(chosenShares.needs),
-                    wants: pct(chosenShares.wants),
-                    savings: pct(chosenShares.savings),
-                  })}
-                </Text>
-              )}
-              <View style={{ marginTop: space.md }}>
-                {kind === 'monthly' && copySource && (
-                  <StartCard
-                    selected={start === 'copy'}
-                    onPress={() => setStart('copy')}
-                    title={tr('Same categories as {name}', { name: copySource.budgetName })}
-                    detail={trn(copySource.month.categories.length, '{n} category from {month}.', '{n} categories from {month}.', {
-                      month: getMonthLabel(copySource.month.id, appLocale()),
-                    })}
-                  />
-                )}
-                <StartCard
-                  selected={start === 'empty'}
-                  onPress={() => setStart('empty')}
-                  title={tr('Start empty')}
-                  detail={tr('Add your own categories.')}
-                />
-              </View>
-            </View>
 
             {start === 'template' && value > 0 && <View style={{ marginTop: space.lg }}>{summary()}</View>}
 
             {categories.length > 0 && (
               <>
-                <Label right={kind === 'monthly' && start === 'template' ? tr('Tap Bill for fixed payments') : undefined}>
-                  {tr("You'll start with")}
-                </Label>
+                <View style={styles.listHeading}>
+                  <Text style={[t.title, { color: p.text, fontSize: 20, flex: 1 }]}>{tr('Categories')}</Text>
+                  {start === 'template' && (
+                    <Text style={[t.caption, { color: p.textSecondary }]}>
+                      {kind === 'trip' ? tr('Tap Booked for things you’ve paid') : tr('Tap Bill for fixed payments')}
+                    </Text>
+                  )}
+                </View>
                 <View style={[styles.preview, { borderColor: p.hairline, backgroundColor: p.elevated }]}>
                   {categories.map((c, i) => (
                     <View key={c.id} style={[styles.previewRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.hairline }]}>
                       <View style={[styles.swatch, { backgroundColor: kind === 'trip' ? tc.segments[i % tc.segments.length] : tc.buckets[c.bucket] }]} />
                       <View style={{ flex: 1 }}>
-                        <Text style={[t.body, { color: p.text }]} numberOfLines={1}>
+                        <Text style={[t.bodyStrong, { color: p.text }]} numberOfLines={1}>
                           {c.name}
                         </Text>
                         {start === 'template' && (
                           <Text style={[t.caption, { color: p.textSecondary }]}>
-                            {kind === 'trip' ? pct(c.planned / value) : `${bucketLabel(c.bucket)} · ${pct(c.planned / value)}`}
+                            {kind === 'trip' ? tr('{percent} of the trip', { percent: pct(c.planned / value) }) : `${bucketLabel(c.bucket)} · ${pct(c.planned / value)}`}
                           </Text>
                         )}
                       </View>
-                      <Text style={[t.amount, { color: p.text }]}>{currency(c.planned, currencyCode)}</Text>
-                      {kind === 'monthly' && start === 'template' && c.bucket !== 'savings' && (
-                        <TogglePill label={tr('Bill')} on={c.recurring} onPress={() => setBills({ ...bills, [i]: !c.recurring })} />
+                      <Text style={[t.numberMedium, { color: c.recurring && kind === 'trip' ? p.textTertiary : p.text, textDecorationLine: c.recurring && kind === 'trip' ? 'line-through' : 'none' }]}>
+                        {currency(c.planned, currencyCode)}
+                      </Text>
+                      {start === 'template' && c.bucket !== 'savings' && c.name !== tr('Buffer') && (
+                        <TogglePill label={kind === 'trip' ? tr('Booked') : tr('Bill')} on={c.recurring} onPress={() => setBills({ ...bills, [i]: !c.recurring })} />
+                      )}
+                      {start === 'template' && kind === 'monthly' && c.bucket === 'savings' && (
+                        <Text style={[t.caption, { color: p.positive, fontWeight: '600', minWidth: 52, textAlign: 'center' }]}>{tr('Saved')}</Text>
                       )}
                     </View>
                   ))}
@@ -394,9 +435,9 @@ export function BudgetWizard({
       {step > 0 && (
         <View style={styles.footer}>
           {step === 1 ? (
-            <Button label={tr('Continue')} onPress={() => setStep(2)} disabled={!detailsValid} />
+            <Button label={start === 'template' ? tr('Use {name}', { name: chosenName }) : tr('Continue')} onPress={() => setStep(2)} />
           ) : (
-            <Button label={kind === 'trip' ? tr('Create trip budget') : tr('Create budget')} onPress={create} />
+            <Button label={kind === 'trip' ? tr('Create trip budget') : tr('Create budget')} onPress={create} disabled={!detailsValid} />
           )}
         </View>
       )}
@@ -484,8 +525,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
   },
-  dots: { flexDirection: 'row', gap: 6 },
-  dot: { width: 24, height: 4, borderRadius: 2 },
+  back: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  heading: { fontSize: 30, letterSpacing: -0.6 },
+  splitCard: { marginTop: space.md, padding: space.lg, borderRadius: 20, borderWidth: 1, gap: space.md },
+  splitRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  square: { width: 10, height: 10, borderRadius: 3 },
+  bucketRow: { flexDirection: 'row', gap: space.sm },
+  bucketLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  bucketPct: { fontSize: 28, letterSpacing: -0.5 },
+  templateChips: { marginHorizontal: -space.xl, paddingHorizontal: space.xl, flexGrow: 0 },
+  nameField: { fontSize: 28, paddingVertical: space.xs },
+  amountCard: { marginTop: space.xl, padding: space.lg, borderRadius: 18, borderWidth: 1, gap: 2 },
+  amountInput: { fontSize: 30, letterSpacing: -0.5, paddingVertical: 0 },
+  listHeading: { flexDirection: 'row', alignItems: 'baseline', gap: space.md, marginTop: space.xl, marginBottom: space.md },
   scroll: { flexGrow: 0, flexShrink: 1 },
   content: { paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.lg },
   labelRow: { flexDirection: 'row', alignItems: 'center', marginTop: space.xl, marginBottom: space.sm },

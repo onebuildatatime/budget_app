@@ -2,7 +2,7 @@ import React, { useEffect, useState, type ReactNode } from 'react';
 import { View, Text, ScrollView, Pressable, Switch, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
-import { appThemeOrder, appThemes, currencyOptions, getMonthLabel } from '../../budgetModel';
+import { currencyOptions, getMonthLabel } from '../../budgetModel';
 import { buildBackup, parseBackup, transactionsCsv, type BackupData } from '../logic/backup';
 import { materializeBooks } from '../logic/books';
 import { pickTextFile, shareTextFile } from '../logic/files';
@@ -15,6 +15,7 @@ import { cloudSupported } from '../logic/cloud';
 import { disableSync, enableSync } from '../logic/sync';
 import { languages, systemLanguage, tr, trn, type LanguageChoice } from '../i18n';
 import { usePalette, type as t, space } from '../ui/theme';
+import { LookPicker } from '../ui/LookPicker';
 import { Screen, LargeTitle, SectionLabel, Divider, Button } from '../ui/primitives';
 import { Sheet } from '../ui/Sheet';
 import { type ImportedFile } from '../logic/csvImport';
@@ -331,23 +332,9 @@ export function MenuScreen({
         />
 
         <SectionLabel>{tr('Appearance')}</SectionLabel>
-        <View style={styles.swatches}>
-          {appThemeOrder.map((id) => {
-            const selected = preferences.appThemeId === id;
-            return (
-              <Pressable
-                key={id}
-                accessibilityLabel={appThemes[id].name}
-                onPress={() => updateState({ preferences: { ...preferences, appThemeId: id } })}
-                style={[styles.swatchRing, { borderColor: selected ? appThemes[id].accent : 'transparent' }]}
-              >
-                <View style={[styles.swatch, { backgroundColor: appThemes[id].accent }]} />
-              </Pressable>
-            );
-          })}
-        </View>
+        <LookPicker />
         <Text style={[t.caption, { color: p.textTertiary, paddingHorizontal: space.xl }]}>
-          {tr("Light and dark mode follow your phone's setting.")}
+          {tr("Looks with a light version follow your phone's light or dark setting.")}
         </Text>
       </ScrollView>
 
@@ -502,9 +489,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   footnote: { paddingHorizontal: space.xl, paddingTop: space.sm },
-  swatches: { flexDirection: 'row', gap: space.md, paddingHorizontal: space.xl, paddingVertical: space.sm },
-  swatchRing: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  swatch: { width: 28, height: 28, borderRadius: 14 },
   sheet: { paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: space.md },
   timeRow: {
     flexDirection: 'row',

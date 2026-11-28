@@ -21,6 +21,7 @@ import {
 } from '../logic/books';
 import type { BackupData } from '../logic/backup';
 import type { LanguageChoice } from '../i18n';
+import type { LookId } from '../ui/looks';
 
 export type { BudgetBook, BudgetKind, Conversion, TripDates };
 export const getBudgetMonths = getBookMonths;
@@ -40,6 +41,8 @@ export type AppSettings = {
   autoBackup: boolean;
   lastAutoBackup?: string;
   language: LanguageChoice;
+  /** The look and feel picked in Appearance. Per device. */
+  look: LookId;
   /** iCloud sync between this user's devices. Per device: never included in backups. */
   icloud: {
     enabled: boolean;
@@ -55,6 +58,7 @@ const defaultSettings: AppSettings = {
   lock: false,
   autoBackup: true,
   language: 'system',
+  look: 'circle',
   icloud: { enabled: false },
 };
 
