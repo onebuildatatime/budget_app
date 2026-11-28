@@ -1,6 +1,5 @@
 import {
   createId,
-  inferRecurring,
   inferThemeId,
   type Category,
   type CategoryBucket,
@@ -9,27 +8,92 @@ import { t } from './i18n';
 
 export const bucketTargets: Record<CategoryBucket, number> = { needs: 0.5, wants: 0.3, savings: 0.2 };
 
-type TemplateItem = { name: string; bucket: CategoryBucket; share: number; subcategories: string[] };
+type TemplateItem = { name: string; bucket: CategoryBucket; share: number; subcategories: string[]; bill?: boolean };
 
-// 50/30/20 rule: shares add up to 1.
-const items: TemplateItem[] = [
-  { name: 'Housing', bucket: 'needs', share: 0.25, subcategories: ['Rent or mortgage', 'Home maintenance'] },
-  { name: 'Groceries', bucket: 'needs', share: 0.1, subcategories: ['Supermarket', 'Household supplies'] },
-  { name: 'Utilities', bucket: 'needs', share: 0.05, subcategories: ['Electricity', 'Water', 'Internet', 'Phone'] },
-  { name: 'Transport', bucket: 'needs', share: 0.05, subcategories: ['Public transport', 'Fuel', 'Car costs'] },
-  { name: 'Health & Insurance', bucket: 'needs', share: 0.05, subcategories: ['Insurance', 'Pharmacy', 'Doctor'] },
-  { name: 'Eating Out', bucket: 'wants', share: 0.1, subcategories: ['Restaurants', 'Takeaway', 'Coffee'] },
-  { name: 'Shopping', bucket: 'wants', share: 0.08, subcategories: ['Clothing', 'Personal care', 'Gifts'] },
-  { name: 'Entertainment', bucket: 'wants', share: 0.07, subcategories: ['Subscriptions', 'Hobbies', 'Going out'] },
-  { name: 'Travel', bucket: 'wants', share: 0.05, subcategories: ['Trips', 'Weekend getaways'] },
-  { name: 'Emergency Fund', bucket: 'savings', share: 0.1, subcategories: [] },
-  { name: 'Investments', bucket: 'savings', share: 0.07, subcategories: ['Retirement', 'Index funds'] },
-  { name: 'Debt Payoff', bucket: 'savings', share: 0.03, subcategories: [] },
+const need = (name: string, share: number, subcategories: string[] = [], bill = false): TemplateItem => ({ name, bucket: 'needs', share, subcategories, bill });
+const want = (name: string, share: number, subcategories: string[] = []): TemplateItem => ({ name, bucket: 'wants', share, subcategories });
+const save = (name: string, share: number, subcategories: string[] = []): TemplateItem => ({ name, bucket: 'savings', share, subcategories });
+
+const housing = (share: number) => need('Housing', share, ['Rent or mortgage', 'Home maintenance'], true);
+const groceries = (share: number) => need('Groceries', share, ['Supermarket', 'Household supplies']);
+const utilities = (share: number) => need('Utilities', share, ['Electricity', 'Water', 'Internet', 'Phone'], true);
+const transport = (share: number) => need('Transport', share, ['Public transport', 'Fuel', 'Car costs']);
+const health = (share: number) => need('Health & Insurance', share, ['Insurance', 'Pharmacy', 'Doctor'], true);
+const eatingOut = (share: number) => want('Eating Out', share, ['Restaurants', 'Takeaway', 'Coffee']);
+const shopping = (share: number) => want('Shopping', share, ['Clothing', 'Personal care', 'Gifts']);
+const entertainment = (share: number) => want('Entertainment', share, ['Subscriptions', 'Hobbies', 'Going out']);
+const travel = (share: number) => want('Travel', share, ['Trips', 'Weekend getaways']);
+const emergency = (share: number) => save('Emergency Fund', share);
+const investments = (share: number) => save('Investments', share, ['Retirement', 'Index funds']);
+
+export type MonthlyTemplateId = 'balanced' | 'student' | 'family' | 'saver' | 'debt' | 'irregular';
+
+// Shares in each template add up to 1. Items marked as bills start as fixed costs.
+export const monthlyTemplates: {
+  id: MonthlyTemplateId;
+  name: string;
+  detail: string;
+  icon: 'pie-chart' | 'book-open' | 'users' | 'trending-up' | 'credit-card' | 'activity';
+  items: TemplateItem[];
+}[] = [
+  {
+    id: 'balanced', name: '50/30/20 rule', detail: 'Half on needs, the rest on fun and saving.', icon: 'pie-chart',
+    items: [
+      housing(0.25), groceries(0.1), utilities(0.05), transport(0.05), health(0.05),
+      eatingOut(0.1), shopping(0.08), entertainment(0.07), travel(0.05),
+      emergency(0.1), investments(0.07), save('Debt Payoff', 0.03),
+    ],
+  },
+  {
+    id: 'student', name: 'Student', detail: 'Rent first, then food and going out.', icon: 'book-open',
+    items: [
+      need('Rent', 0.4, [], true), groceries(0.15), need('Transport', 0.08, ['Public transport']),
+      need('Phone & internet', 0.05, ['Phone', 'Internet'], true), need('Study costs', 0.07, ['Books', 'Course fees']),
+      eatingOut(0.1), want('Going out', 0.1), emergency(0.05),
+    ],
+  },
+  {
+    id: 'family', name: 'Family', detail: 'Childcare, groceries and the kids.', icon: 'users',
+    items: [
+      housing(0.3), groceries(0.15), need('Childcare', 0.1, ['Nursery', 'Babysitting'], true), utilities(0.06), transport(0.07), health(0.06),
+      want("Kids' activities", 0.04, ['Sports', 'Lessons', 'School trips']), eatingOut(0.04), entertainment(0.03),
+      emergency(0.08), save('Saving for the kids', 0.07),
+    ],
+  },
+  {
+    id: 'saver', name: 'Saving hard', detail: 'For a home, a goal or retiring early.', icon: 'trending-up',
+    items: [
+      housing(0.25), groceries(0.09), utilities(0.05), transport(0.05), health(0.04),
+      eatingOut(0.04), entertainment(0.04), shopping(0.04), travel(0.05),
+      emergency(0.15), investments(0.2),
+    ],
+  },
+  {
+    id: 'debt', name: 'Paying off debt', detail: 'Clear what you owe, faster.', icon: 'credit-card',
+    items: [
+      housing(0.28), groceries(0.1), utilities(0.05), transport(0.05), health(0.04),
+      eatingOut(0.04), entertainment(0.04),
+      save('Debt Payoff', 0.3, ['Credit cards', 'Loans']), emergency(0.1),
+    ],
+  },
+  {
+    id: 'irregular', name: 'Irregular income', detail: 'Freelance or shifts: tax and a buffer first.', icon: 'activity',
+    items: [
+      housing(0.25), groceries(0.1), utilities(0.05), transport(0.05), health(0.05), need('Tax', 0.2, [], true),
+      eatingOut(0.06), entertainment(0.06),
+      save('Slow-month buffer', 0.13), investments(0.05),
+    ],
+  },
 ];
 
-export function buildTemplateCategories(income: number): Category[] {
+/** How a template splits income between needs, wants and savings. */
+export const bucketShares = (items: { bucket: CategoryBucket; share: number }[]) =>
+  items.reduce((acc, item) => ({ ...acc, [item.bucket]: acc[item.bucket] + item.share }), { needs: 0, wants: 0, savings: 0 } as Record<CategoryBucket, number>);
+
+export function buildTemplateCategories(income: number, templateId: MonthlyTemplateId = 'balanced'): Category[] {
+  const template = monthlyTemplates.find((tpl) => tpl.id === templateId) ?? monthlyTemplates[0];
   // Names are translated when the budget is created; after that they're the user's own text.
-  const categories = items.map((item, index) => ({
+  const categories = template.items.map((item, index) => ({
     id: createId('cat'),
     name: t(item.name),
     planned: Math.floor(income * item.share * 100) / 100,
@@ -37,12 +101,12 @@ export function buildTemplateCategories(income: number): Category[] {
     subcategoryBudgets: {},
     bucket: item.bucket,
     themeId: inferThemeId(item.name, index),
-    recurring: inferRecurring(item.name),
+    recurring: !!item.bill,
   }));
-  // Rounding leftovers go to the emergency fund so the total equals income exactly.
+  // Rounding leftovers go to the first savings category so the total equals income exactly.
   const assigned = categories.reduce((sum, c) => sum + c.planned, 0);
-  const emergency = categories[items.findIndex((item) => item.name === 'Emergency Fund')];
-  emergency.planned = Math.round((emergency.planned + income - assigned) * 100) / 100;
+  const rest = categories[template.items.findIndex((item) => item.bucket === 'savings')];
+  rest.planned = Math.round((rest.planned + income - assigned) * 100) / 100;
   return categories;
 }
 
@@ -53,7 +117,7 @@ const stay = (share: number, subcategories = ['Hotels', 'Rentals']): TripItem =>
 const food = (share: number): TripItem => ({ name: 'Food & drink', share, subcategories: ['Restaurants', 'Groceries', 'Coffee & snacks'] });
 const localTransport = (share: number): TripItem => ({ name: 'Local transport', share, subcategories: ['Public transport', 'Taxis'] });
 const activities = (share: number): TripItem => ({ name: 'Activities', share, subcategories: ['Tours', 'Tickets', 'Experiences'] });
-const shopping = (share: number): TripItem => ({ name: 'Shopping', share, subcategories: ['Souvenirs', 'Gifts'] });
+const souvenirs = (share: number): TripItem => ({ name: 'Shopping', share, subcategories: ['Souvenirs', 'Gifts'] });
 // Rounding leftovers go to the buffer, which is always last.
 const buffer = (share: number): TripItem => ({ name: 'Buffer', share, subcategories: [] });
 
@@ -69,11 +133,11 @@ export const tripTemplates: {
 }[] = [
   {
     id: 'city', name: 'City break', detail: 'Hotel, food and sights.', icon: 'map-pin',
-    items: [gettingThere(0.25), stay(0.33), food(0.22), activities(0.1), localTransport(0.05), shopping(0.02), buffer(0.03)],
+    items: [gettingThere(0.25), stay(0.33), food(0.22), activities(0.1), localTransport(0.05), souvenirs(0.02), buffer(0.03)],
   },
   {
     id: 'beach', name: 'Beach holiday', detail: 'Flights and a place to relax.', icon: 'sun',
-    items: [gettingThere(0.3), stay(0.33), food(0.22), activities(0.07), localTransport(0.03), shopping(0.02), buffer(0.03)],
+    items: [gettingThere(0.3), stay(0.33), food(0.22), activities(0.07), localTransport(0.03), souvenirs(0.02), buffer(0.03)],
   },
   {
     id: 'backpacking', name: 'Backpacking', detail: 'Cheap beds and lots of moving around.', icon: 'compass',
