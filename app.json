@@ -4,7 +4,7 @@
     "slug": "budget-buddy",
     "owner": "rahul0083.be",
     "description": "A calm, local-first budget planner with multiple budgets, trips, goals and iCloud sync.",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "scheme": "budgetbuddy",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
