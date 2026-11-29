@@ -44,6 +44,19 @@ export function YearFileSheet({ name: fileName, rows, rowNumbers, onClose, onImp
     [parsed, intoCurrent, months, goals, accounts, currency],
   );
   const notes = plan?.notes;
+  // Where the file's spending goes, by category, so a large "unclassified" share shows before importing.
+  const byCategory = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const { raw } of parsed.records) if (raw.record_type === 'category_budget') names.set(raw.category_id, raw.name);
+    const totals = new Map<string, number>();
+    for (const { raw } of parsed.records) {
+      const kind = raw.transaction_kind ?? 'expense';
+      if (raw.record_type !== 'transaction' || kind === 'income' || kind === 'refund' || !raw.category_id) continue;
+      totals.set(raw.category_id, (totals.get(raw.category_id) ?? 0) + Number(raw.amount ?? 0));
+    }
+    const all = [...totals].map(([id, spent]) => ({ name: names.get(id) ?? id, spent })).sort((a, b) => b.spent - a.spent);
+    return { rows: all, total: all.reduce((sum, r) => sum + r.spent, 0) };
+  }, [parsed]);
   const outside = plan?.summary.reduce((s, m) => s + m.outside, 0) ?? 0;
   const review = plan?.summary.reduce((s, m) => s + m.review, 0) ?? 0;
   const newMonths = plan?.summary.filter((m) => !m.existing).length ?? 0;
@@ -150,6 +163,20 @@ export function YearFileSheet({ name: fileName, rows, rowNumbers, onClose, onImp
                     )}
                   </View>
                 ))}
+                {byCategory.rows.length > 0 && (
+                  <>
+                    <Text style={[t.overline, { color: p.textSecondary, marginTop: space.sm }]}>{tr('Spending by category')}</Text>
+                    {byCategory.rows.slice(0, 10).map((r) => (
+                      <View key={r.name} style={styles.line}>
+                        <Text style={[t.caption, { color: p.text, flex: 1 }]} numberOfLines={1}>{r.name}</Text>
+                        <Text style={[t.caption, { color: p.textSecondary }]}>
+                          {money(r.spent)} · {Math.round((r.spent / Math.max(byCategory.total, 1)) * 100)}%
+                        </Text>
+                      </View>
+                    ))}
+                    {byCategory.rows.length > 10 && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('…and {n} more.', { n: byCategory.rows.length - 10 })}</Text>}
+                  </>
+                )}
                 {(noteLines.length > 0 || parsed.warnings.length > 0) && (
                   <View style={[styles.box, { backgroundColor: p.fill }]}>
                     {noteLines.map((line, i) => <Text key={i} style={[t.caption, { color: p.text }]}>• {line}</Text>)}

@@ -150,6 +150,10 @@ export type CategoryYear = {
   /** Planned for the months up to and including `upTo`: where spending should be by now. */
   plannedToDate: number;
   spent: number;
+  /** Spent up to `upTo` in months whose budget is known: what `plannedToDate` is compared with. */
+  spentPlanned: number;
+  /** Spent in months whose budget wasn't recorded (blank in an imported file), so it can't be over or under. */
+  unknownSpent: number;
   months: { monthId: string; planned: number; spent: number }[];
   subcategories: { name: string; planned: number; spent: number }[];
   lastYear: { planned: number; spent: number };
@@ -170,6 +174,8 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
         name: c.name,
         planned: 0,
         plannedToDate: 0,
+        spentPlanned: 0,
+        unknownSpent: 0,
         spent: 0,
         months: monthRange(`${year}-01`, `${year}-12`).map((monthId) => ({ monthId, planned: 0, spent: 0 })),
         subcategories: [],
@@ -198,7 +204,13 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
       const r = row(c);
       const spent = spentBy.get(c.id) ?? 0;
       r.planned += c.planned;
-      if (compareMonthIds(month.id, upTo) <= 0) r.plannedToDate += c.planned;
+      // An imported budget left blank is unknown, not €0: its month's spending isn't counted as over the plan.
+      const known = !(c.raw && c.raw.amount === undefined);
+      if (compareMonthIds(month.id, upTo) <= 0) {
+        r.plannedToDate += c.planned;
+        if (known) r.spentPlanned += spent;
+      }
+      if (!known) r.unknownSpent += spent;
       r.spent += spent;
       r.months[index].planned += c.planned;
       r.months[index].spent += spent;
@@ -224,6 +236,8 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
     planned: round2(r.planned),
     plannedToDate: round2(r.plannedToDate),
     spent: round2(r.spent),
+    spentPlanned: round2(r.spentPlanned),
+    unknownSpent: round2(r.unknownSpent),
     months: r.months.map((m) => ({ ...m, planned: round2(m.planned), spent: round2(m.spent) })),
     subcategories: r.subcategories
       .map((s) => ({ ...s, planned: round2(s.planned), spent: round2(s.spent) }))

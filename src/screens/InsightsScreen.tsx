@@ -995,7 +995,7 @@ function MonthsByCategory({ split, money, p }: { split: ReturnType<typeof months
  */
 function CategoryYearRow({ row, money, p, onPress }: { row: CategoryYear; money: (n: number) => string; p: Palette; onPress: () => void }) {
   const scale = Math.max(row.planned, row.spent, 1);
-  const diff = row.spent - row.plannedToDate;
+  const diff = row.spentPlanned - row.plannedToDate;
   const over = row.plannedToDate > 0 && diff > 0.005;
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.shareRow, pressed && { opacity: 0.6 }]} accessibilityRole="button">
@@ -1014,10 +1014,15 @@ function CategoryYearRow({ row, money, p, onPress }: { row: CategoryYear; money:
           <View style={[styles.marker, { left: `${(row.plannedToDate / scale) * 100}%`, backgroundColor: p.text }]} />
         )}
       </View>
-      {row.planned === 0 && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Not planned')}</Text>}
+      {row.planned === 0 && (
+        <Text style={[t.caption, { color: p.textSecondary }]}>{row.unknownSpent > 0 ? tr('Budget not recorded') : tr('Not planned')}</Text>
+      )}
       {row.plannedToDate > 0 && (
         <Text style={[t.caption, { color: over ? p.negative : p.textSecondary, fontWeight: over ? '600' : '400' }]}>
           {over ? tr('{amount} over so far', { amount: money(diff) }) : diff > -0.005 ? tr('On plan so far') : tr('{amount} under so far', { amount: money(-diff) })}
+          {row.unknownSpent > 0 && (
+            <Text style={{ color: p.textSecondary, fontWeight: '400' }}> · {tr('{amount} in months without a recorded budget', { amount: money(row.unknownSpent) })}</Text>
+          )}
         </Text>
       )}
     </Pressable>
@@ -1095,11 +1100,12 @@ function CategoryYearSheet({ row, year, money, p, onClose }: { row: CategoryYear
             </View>
             {row.plannedToDate > 0 && (
               <Text style={[t.caption, { color: p.onHero, marginTop: space.sm }]}>
-                {row.spent > row.plannedToDate + 0.005
-                  ? tr('{amount} over so far', { amount: money(row.spent - row.plannedToDate) })
-                  : row.spent > row.plannedToDate - 0.005
+                {row.spentPlanned > row.plannedToDate + 0.005
+                  ? tr('{amount} over so far', { amount: money(row.spentPlanned - row.plannedToDate) })
+                  : row.spentPlanned > row.plannedToDate - 0.005
                     ? tr('On plan so far')
-                    : tr('{amount} under so far', { amount: money(row.plannedToDate - row.spent) })}
+                    : tr('{amount} under so far', { amount: money(row.plannedToDate - row.spentPlanned) })}
+                {row.unknownSpent > 0 ? ` · ${tr('{amount} in months without a recorded budget', { amount: money(row.unknownSpent) })}` : ''}
                 {row.lastYear.planned > 0 ? ` · ${tr('Last year')}: ${tr('{spent} of {planned} planned', { spent: money(row.lastYear.spent), planned: money(row.lastYear.planned) })}` : ''}
               </Text>
             )}

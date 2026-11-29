@@ -159,3 +159,17 @@ test('trips and tags join spending across categories, and copied months are new 
   const ids = parse(exported).records.map((r) => r.raw.record_id);
   assert.equal(new Set(ids).size, ids.length, 'no record ID appears twice after copying a month');
 });
+
+test('a blank imported budget is unknown, so its month is not counted as over the plan', async () => {
+  const { categoryYears } = await import('../src/logic/yearInsights');
+  const text = [
+    H.join(','),
+    line({ record_type: 'category_budget', record_id: 'a', budget_month: '2026-01', category_id: 'food', name: 'Food', amount: '100' }),
+    line({ record_type: 'category_budget', record_id: 'b', budget_month: '2026-02', category_id: 'food', name: 'Food' }),
+    line({ record_type: 'transaction', record_id: 't1', budget_month: '2026-01', date: '2026-01-05', amount: '80', category_id: 'food' }),
+    line({ record_type: 'transaction', record_id: 't2', budget_month: '2026-02', date: '2026-02-05', amount: '300', category_id: 'food' }),
+  ].join('\n');
+  const { months } = buildYearImport(parse(text).records, empty, 'EUR');
+  const food = categoryYears(months, 2026, '2026-02').find((c) => c.name === 'Food')!;
+  assert.deepEqual([food.spent, food.plannedToDate, food.spentPlanned, food.unknownSpent], [380, 100, 80, 300]);
+});
