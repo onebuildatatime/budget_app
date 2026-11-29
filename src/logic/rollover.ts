@@ -40,14 +40,32 @@ export function copyMonth(source: MonthRecord, targetId: string, withRecurring =
 }
 
 /**
- * Creates the current month only when the immediately preceding month has a plan.
+ * Creates the current month only when the immediately preceding month has a plan. A month planned ahead gets
+ * the previous month's repeating payments once it begins; they're matched to its categories by name.
  */
 export function rollForward(
   months: MonthRecord[],
   currentMonthId: string,
   goals?: Goal[],
 ): { months: MonthRecord[]; created: MonthRecord[] } | null {
-  if (months.some((m) => m.id === currentMonthId)) return null;
+  const planned = months.find((m) => m.id === currentMonthId);
+  if (planned?.recurringPending) {
+    const previous = months.find((m) => m.id === addMonths(currentMonthId, -1));
+    const byName = new Map(planned.categories.map((c) => [c.name.toLowerCase(), c.id]));
+    const names = new Map(previous?.categories.map((c) => [c.id, c.name.toLowerCase()]) ?? []);
+    const repeats = (previous?.transactions ?? [])
+      .filter((t) => t.recurring && (t.kind === 'income' || byName.has(names.get(t.categoryId) ?? '')))
+      .map((t) => ({
+        ...t,
+        id: createId('txn'),
+        categoryId: t.kind === 'income' ? t.categoryId : byName.get(names.get(t.categoryId)!)!,
+        happenedAt: buildIsoDateForMonth(currentMonthId, new Date(t.happenedAt).getDate()),
+      }));
+    const { recurringPending: _done, ...rest } = planned;
+    const updated = { ...rest, transactions: [...planned.transactions, ...repeats], updatedAt: Date.now() };
+    return { months: months.map((m) => (m.id === currentMonthId ? updated : m)), created: [{ ...updated, transactions: repeats }] };
+  }
+  if (planned) return null;
   const earlier = months
     .filter((m) => compareMonthIds(m.id, currentMonthId) < 0 && m.categories.length > 0)
     .sort((a, b) => compareMonthIds(a.id, b.id));

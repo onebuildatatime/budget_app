@@ -14,7 +14,7 @@ import { parseAddLink, type ExpenseDraft } from './src/logic/links';
 import { TrendsScreen } from './src/screens/TrendsScreen';
 import { addMonths, getMonthId, type Transaction } from './budgetModel';
 import { HomeScreen } from './src/screens/HomeScreen';
-import { SpendScreen } from './src/screens/SpendScreen';
+import { InsightsScreen } from './src/screens/InsightsScreen';
 import { GoalsScreen } from './src/screens/GoalsScreen';
 import { MenuScreen } from './src/screens/MenuScreen';
 import { BudgetEditorScreen } from './src/screens/BudgetEditorScreen';
@@ -264,15 +264,15 @@ export function AppNavigator() {
                 onCreateBudget={() => setNewBudgetFor(monthId)}
                 onEditBudget={editBudget}
                 onOpenCategory={(categoryId) => push({ name: 'Category', categoryId })}
-                onOpenTrends={() => push({ name: 'Trends' })}
                 onImportCsv={openCsvImport}
               />
             )}
             {tab === 'Spend' && (
-              <SpendScreen
+              <InsightsScreen
                 monthId={monthId}
                 onMonthChange={setSelectedMonthId}
                 onOpenBudgets={openBudgets}
+                onOpenCategory={(categoryId) => push({ name: 'Category', categoryId })}
                 onOpenSwitcher={() => setSwitcherOpen('list')}
                 onEditTransaction={editTransaction}
               />

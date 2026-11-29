@@ -18,6 +18,8 @@ export type CsvWorksheet = {
 export type CsvTable = { headers: string[]; rows: string[][]; rowNumbers?: number[]; worksheet?: CsvWorksheet; bank?: string };
 export type CsvImportRow = { date: string; amount: number; kind: 'income' | 'expense'; category: string; subcategory?: string; note: string; monthId: string };
 
+/** Category names that mean money put aside, so imported plans count them as savings. */
+const SAVINGS_NAME = /sav|invest|emergency|pension|retire|spar|ahorro|épargne|epargne|poupan/i;
 const MONTH_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const SLASH_DATE = /^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/;
 
@@ -264,7 +266,7 @@ export function createWorksheetBudget(rows: CsvImportRow[], currency: string, wo
     planned: category.planned,
     subcategories: [...category.subcategories],
     ...(category.subcategoryBudgets ? { subcategoryBudgets: { ...category.subcategoryBudgets } } : {}),
-    bucket: 'needs',
+    bucket: SAVINGS_NAME.test(category.name) ? 'savings' : 'needs',
     themeId: 'citrus',
     recurring: false,
   }));

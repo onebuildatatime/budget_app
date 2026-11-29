@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type { Category, MonthRecord, Transaction } from '../budgetModel';
+import { planYear, yearMonths, yearPatterns } from '../src/logic/yearInsights';
+import { rollForward } from '../src/logic/rollover';
+
+const cat = (id: string, name: string, planned: number, extra: Partial<Category> = {}): Category => ({ id, name, planned, subcategories: [], bucket: 'needs', themeId: 'citrus', recurring: false, ...extra });
+const tx = (id: string, categoryId: string, amount: number, date: string, extra: Partial<Transaction> = {}): Transaction => ({ id, kind: 'expense', categoryId, amount, note: '', happenedAt: `${date}T12:00:00.000Z`, recurring: false, ...extra });
+const month = (id: string, transactions: Transaction[]): MonthRecord => ({
+  id,
+  currencyCode: 'EUR',
+  monthlyLimit: '1000',
+  categories: [cat(`${id}-food`, 'Food', 300), cat(`${id}-save`, 'Savings', 200, { bucket: 'savings', goalId: 'g' }), cat(`${id}-rent`, 'Rent', 500)],
+  transactions: transactions.map((t) => ({ ...t, categoryId: `${id}-${t.categoryId}` })),
+  updatedAt: 0,
+});
+
+const year = [
+  month('2027-01', [tx('a', 'food', 100, '2027-01-02'), tx('b', 'save', 200, '2027-01-03'), tx('c', 'rent', 500, '2027-01-01', { recurring: true })]),
+  month('2027-02', [tx('d', 'food', 120, '2027-02-06'), tx('e', 'save', 150, '2027-02-07')]),
+  month('2027-03', [tx('f', 'food', 110, '2027-03-06')]),
+  month('2027-04', [tx('g', 'food', 250, '2027-04-03')]),
+  month('2027-05', [tx('h', 'food', 260, '2027-05-01')]),
+  month('2027-06', [tx('i', 'food', 240, '2027-06-05'), tx('j', 'rent', 600, '2027-06-01')]),
+];
+
+test('a year shows spent, saved and paid into goals for each month, with gaps for missing months', () => {
+  const months = yearMonths(year, 2027);
+  assert.equal(months.length, 12);
+  assert.deepEqual(months[0], { monthId: '2027-01', exists: true, planned: 1000, spent: 800, saved: 200, toGoals: 200 });
+  assert.equal(months[11].exists, false);
+});
+
+test('patterns find the average, the biggest month, over-budget months and rising categories', () => {
+  const p = yearPatterns(year, 2027);
+  assert.equal(p.biggest?.monthId, '2027-06', 'June had food and a higher rent');
+  assert.equal(p.overBudgetMonths, 0);
+  assert.equal(p.topCategories[0].name, 'Rent');
+  assert.equal(p.rising[0].name, 'Food', 'food went from about 110 to about 250');
+  assert.equal(p.busiestWeekday, undefined, 'eleven spending days are too few to name a weekday');
+  assert.equal(p.average, 421.67, '2,530 over six months');
+  const one = yearPatterns(year.slice(0, 1), 2027);
+  assert.equal(one.biggest, undefined, 'a single month has no biggest month');
+  assert.equal(one.average, undefined);
+});
+
+test('planning the year copies a month to the empty months after it, and repeats arrive when a month begins', () => {
+  const { months, created } = planYear(year, '2027-06', []);
+  assert.deepEqual(created, ['2027-07', '2027-08', '2027-09', '2027-10', '2027-11', '2027-12']);
+  const july = months.find((m) => m.id === '2027-07')!;
+  assert.equal(july.transactions.length, 0, 'nothing is paid in advance');
+  assert.deepEqual(july.categories.map((c) => c.name), ['Food', 'Savings', 'Rent']);
+  assert.equal(planYear(months, '2027-06', []).created.length, 0, 'months in use are left alone');
+  const withRepeat = months.map((m) => (m.id === '2027-07' ? m : m.id === '2027-06' ? { ...m, transactions: [...m.transactions, { ...m.transactions[0], id: 'r', recurring: true, amount: 500, categoryId: m.categories[2].id }] } : m));
+  const begun = rollForward(withRepeat, '2027-07')!;
+  const julyNow = begun.months.find((m) => m.id === '2027-07')!;
+  assert.equal(julyNow.transactions.length, 1);
+  assert.equal(julyNow.transactions[0].categoryId, julyNow.categories[2].id, 'matched to July\'s own Rent');
+  assert.equal(julyNow.recurringPending, undefined);
+  assert.equal(rollForward(begun.months, '2027-07'), null, 'only once');
+});

@@ -111,6 +111,8 @@ export type MonthRecord = {
   categories: Category[];
   transactions: Transaction[];
   updatedAt: number;
+  /** Planned ahead (Plan the year): repeating payments from the month before are added when it begins. */
+  recurringPending?: boolean;
 };
 
 export type AppPreferences = {

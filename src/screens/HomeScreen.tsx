@@ -29,7 +29,6 @@ export function HomeScreen({
   onCreateBudget,
   onEditBudget,
   onOpenCategory,
-  onOpenTrends,
   onImportCsv,
 }: {
   monthId: string;
@@ -39,7 +38,6 @@ export function HomeScreen({
   onCreateBudget: () => void;
   onEditBudget: () => void;
   onOpenCategory: (categoryId: string) => void;
-  onOpenTrends: () => void;
   onImportCsv: () => void;
 }) {
   const p = usePalette();
@@ -186,7 +184,6 @@ export function HomeScreen({
           </View>
         )}
         <View style={styles.secondaryActions}>
-          <Link label={tr('Trends')} onPress={onOpenTrends} />
           <Link label={tr('Import from file')} onPress={onImportCsv} />
         </View>
       </ScrollView>

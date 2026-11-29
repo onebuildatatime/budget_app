@@ -9,13 +9,13 @@ export type TabName = 'Home' | 'Spend' | 'Goals' | 'Menu';
 
 const tabs: { name: TabName; icon: keyof typeof Feather.glyphMap }[] = [
   { name: 'Home', icon: 'home' },
-  { name: 'Spend', icon: 'list' },
+  { name: 'Spend', icon: 'bar-chart-2' },
   { name: 'Goals', icon: 'target' },
   { name: 'Menu', icon: 'menu' },
 ];
 
 const tabLabel = (name: TabName, today: boolean) =>
-  name === 'Home' ? (today ? tr('Today') : tr('Home')) : name === 'Spend' ? tr('Spend') : name === 'Goals' ? tr('Goals') : tr('Menu');
+  name === 'Home' ? (today ? tr('Today') : tr('Home')) : name === 'Spend' ? tr('Insights') : name === 'Goals' ? tr('Goals') : tr('Menu');
 
 export function TabBar({
   current,
