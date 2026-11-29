@@ -7,7 +7,7 @@ export type CsvField = 'date' | 'amount' | 'debit' | 'credit' | 'type' | 'catego
 export type CsvMapping = Record<CsvField, number | null>;
 export type CsvDateOrder = 'mdy' | 'dmy' | null;
 export type CsvDecimal = 'dot' | 'comma';
-/** `subcategories` are the worksheet's line items; their budgets are kept only when the lines add up to the category's plan. */
+/** `subcategories` are the worksheet's line items, with each line's budget. */
 export type CsvWorksheet = {
   monthId: string;
   incomeGoal: number;
@@ -103,10 +103,8 @@ function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTabl
     } else if (r.some((value) => value.trim())) throw invalid();
   }
   if (!totalFound || !categories.length) throw invalid();
-  for (const [category, budgets] of lineBudgets) {
-    const total = [...budgets.values()].reduce((sum, b) => sum + b, 0);
-    if (category.planned > 0 && Math.abs(total - category.planned) < 0.01) category.subcategoryBudgets = Object.fromEntries(budgets);
-  }
+  // Each line's own budget becomes its subcategory's budget, so a bill paid in full shows as done.
+  for (const [category, budgets] of lineBudgets) category.subcategoryBudgets = Object.fromEntries(budgets);
   for (const category of categories) {
     const actual = transactions.filter((row) => row[3] === category.name).reduce((sum, row) => sum + (row[2] === 'Income' ? -1 : 1) * Number(row[1]), 0);
     if (Math.abs(actual - category.reportedSpent) > 0.02) throw invalid();

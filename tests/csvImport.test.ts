@@ -133,7 +133,7 @@ test('import navigation retains the imported budget and month until consumed', (
   assert.equal(useImportNavigation.getState().destination, null);
 });
 
-test('worksheet line items become subcategories, with budgets only when the lines make up the plan', () => {
+test('worksheet line items become subcategories with their own budgets', () => {
   const text = [
     'Dec2026', '11/30/2026 12/30/2026',
     'Date,,,Goal,Actual Income,Remaining', 'Net Disposable Income,,,0.00,0.00,0.00',
@@ -154,7 +154,7 @@ test('worksheet line items become subcategories, with budgets only when the line
   assert.deepEqual(planned.subcategories, ['Christmas', 'Anniversary']);
   assert.deepEqual(planned.subcategoryBudgets, { Christmas: 120, Anniversary: 150 });
   assert.deepEqual(lifestyle.subcategories, ['Small unexpected'], 'names are matched without case or spaces');
-  assert.equal(lifestyle.subcategoryBudgets, undefined, 'spending lines are not a plan for the category');
+  assert.deepEqual(lifestyle.subcategoryBudgets, { 'Small unexpected': 15.3 }, 'lines with the same item add up');
   assert.deepEqual(month.transactions.map((tx) => [tx.note, tx.subcategory]), [
     ['', 'Christmas'], ['', 'Anniversary'], ['Groceries', 'Small unexpected'], ['fruits', 'Small unexpected'],
   ]);

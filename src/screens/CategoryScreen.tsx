@@ -327,8 +327,11 @@ export function CategoryScreen({
                     {g.budget <= 0 && (
                       <Pressable
                         onPress={() => {
+                          // Most often the budget is what was paid (a bill or membership): set that, and open the
+                          // subcategory so it can be changed.
+                          if (g.spent > 0) setSubBudget(g.name, Math.round(g.spent * 100) / 100);
+                          else setBudgetFocus(g.name);
                           setOpen(g.name);
-                          setBudgetFocus(g.name);
                         }}
                         hitSlop={8}
                       >
@@ -452,7 +455,7 @@ function CompactRow({ tx, money, p, onPress }: { tx: Transaction; money: (n: num
     <Pressable onPress={onPress} style={({ pressed }) => [styles.compact, { backgroundColor: p.bg }, pressed && { opacity: 0.6 }]} accessibilityRole="button">
       <Text style={[t.caption, { color: p.textSecondary, width: 52 }]}>{date}</Text>
       <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>
-        {tx.note?.trim() || tr('Expense')}
+        {tx.note?.trim() || ''}
       </Text>
       <Text style={[t.body, { color: p.text }]}>{money(tx.amount)}</Text>
     </Pressable>
