@@ -1072,7 +1072,7 @@ function TagSheet({ tag, year, money, p, onClose }: { tag: YearTag | null; year:
               <Text style={[t.caption, { color: p.textSecondary, width: 56 }]}>{date(e.date)}</Text>
               <View style={{ flex: 1 }}>
                 <Text style={[t.caption, { color: p.text }]} numberOfLines={1}>{e.note || e.category}</Text>
-                <Text style={[t.caption, { color: p.textTertiary }]} numberOfLines={1}>{e.category}</Text>
+                <Text style={[t.caption, { color: p.textTertiary }]} numberOfLines={1}>{e.subcategory ? `${e.category} › ${e.subcategory}` : e.category}</Text>
               </View>
               <Text style={[t.caption, { color: p.text, fontWeight: '600' }]}>{money(e.amount)}</Text>
             </View>

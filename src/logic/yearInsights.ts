@@ -387,7 +387,7 @@ export type YearTag = {
   spent: number;
   count: number;
   categories: { name: string; spent: number }[];
-  expenses: { id: string; date: string; note: string; category: string; amount: number }[];
+  expenses: { id: string; date: string; note: string; category: string; subcategory?: string; amount: number }[];
 };
 
 /**
@@ -413,7 +413,7 @@ export function yearTags(months: MonthRecord[], year: number): YearTag[] {
         const c = row.categories.find((x) => x.name === category);
         if (c) c.spent += tx.amount;
         else row.categories.push({ name: category, spent: tx.amount });
-        row.expenses.push({ id: tx.id, date: tx.happenedAt, note: transactionLabel(tx), category, amount: tx.amount });
+        row.expenses.push({ id: tx.id, date: tx.happenedAt, note: transactionLabel(tx), category, ...(tx.subcategory ? { subcategory: tx.subcategory } : {}), amount: tx.amount });
       }
     }
   }
