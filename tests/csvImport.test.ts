@@ -204,3 +204,15 @@ test('a yearly file with worksheets one after another imports as its months', ()
   assert.deepEqual(plans[0].worksheet!.categories[0].subcategories, ['Groceries'], 'an empty pop-up choice is not a subcategory');
   assert.equal(splitWorksheets(parseCsvRows(month('March', '02/28/2025 03/30/2025', '03/02/2025').join('\n')).rows).length, 1);
 });
+
+test('a worksheet\'s dated income lines become income, and its plan stays the expected income', () => {
+  // iSaveMoney layout: column D is what came in, E what was expected; Remaining = E − D.
+  const text = ['Feb 2025', '01/31/2025 02/27/2025', 'Incomes', 'Date,,,Goal,Actual Income,Remaining', 'Total,,,0.00,5500.00,5500.00', 'Partner share,,,781.00,781.00,0.00', '02/03/2025,Partner gave,,781.00,781.00,0.00', 'Salary,,,637.00,637.00,0.00', '02/03/2025,Salary,,637.00,637.00,0.00', 'Net Disposable Income,,,1418.00,6918.00,5500.00', 'Expenditures', 'Date,,,Budget Spent,Actual Budget,Remaining', ',Food,,30,200,170', '02/12/2025,Store,Groceries,30,30,0', 'Total Expenditure,,,30,200,170'].join('\n');
+  const plans = planWorksheetMonths([{ name: 'Feb2025.csv', table: parseCsv(text) }], [], 'EUR');
+  const month = createWorksheetBudget(plans[0].rows, 'EUR', plans[0].worksheet!)[0];
+  assert.equal(month.monthlyLimit, '6918', 'the plan is the expected income, not what came in');
+  const income = month.transactions.filter((x) => x.kind === 'income');
+  assert.deepEqual(income.map((x) => [x.note, x.amount]), [['Partner gave', 781], ['Salary', 637]]);
+  assert.equal(month.transactions.filter((x) => x.kind === 'expense').length, 1);
+  assert.deepEqual(month.transactions.find((x) => x.note === 'Store')!.raw, { source_id: 'Feb2025.csv', source_location: 'row 14' }, 'each line remembers where it came from');
+});

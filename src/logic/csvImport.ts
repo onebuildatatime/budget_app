@@ -1,4 +1,4 @@
-import { createEmptyMonth, createId, isValidMonthId, INCOME_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID, type Category, type Goal, type MonthRecord, type Transaction } from '../../budgetModel';
+import { createEmptyMonth, createId, isValidMonthId, INCOME_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID, type Category, type Goal, type ImportRaw, type MonthRecord, type Transaction } from '../../budgetModel';
 import { applyGoalContribution } from './goals';
 import { applyBankPreset } from './bankPresets';
 import { t } from '../i18n';
@@ -16,7 +16,7 @@ export type CsvWorksheet = {
 };
 /** `bank`: the bank whose export was recognised and converted to standard columns. */
 export type CsvTable = { headers: string[]; rows: string[][]; rowNumbers?: number[]; worksheet?: CsvWorksheet; bank?: string };
-export type CsvImportRow = { date: string; amount: number; kind: 'income' | 'expense'; category: string; subcategory?: string; note: string; monthId: string };
+export type CsvImportRow = { date: string; amount: number; kind: 'income' | 'expense'; category: string; subcategory?: string; note: string; monthId: string; sourceRow?: number; raw?: ImportRaw };
 
 /** Category names that mean money put aside, so imported plans count them as savings. */
 const SAVINGS_NAME = /sav|invest|emergency|pension|retire|spar|ahorro|épargne|epargne|poupan/i;
@@ -63,6 +63,27 @@ function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTabl
   const categories: CsvWorksheet['categories'] = [];
   const transactions: string[][] = [];
   const rowNumbers: number[] = [];
+  // The headings say "Goal, Actual Income", but some exports (iSaveMoney) put what came in first and what was
+  // expected second, like the spending table. Remaining tells them apart: E − D means D is what came in.
+  const [d, e, f] = [number(income[3]), number(income[4]), cell(income, 5) ? number(income[5]) : null];
+  const receivedFirst = f === null || Math.abs(f - (d - e)) > 0.005 || Math.abs(f - (e - d)) <= 0.005;
+  const receivedColumn = receivedFirst ? 3 : 4;
+  // Dated lines in the income table are money that came in; group rows above them
+  // ("Salary", "Total") only add up. They're imported as income, so the month's plan isn't mistaken for income.
+  let incomeGroup = '';
+  for (let rowIndex = incomeHeader + 1; rowIndex < expenseHeader; rowIndex++) {
+    const r = rows[rowIndex];
+    const first = cell(r, 0);
+    const date = excelSerialDate(first) ?? first;
+    if (!(SLASH_DATE.test(date) || /^\d{4}-\d{2}-\d{2}$/.test(date))) {
+      if (first && !/^(total|net disposable income|incomes?|expenditures?)\b/i.test(first)) incomeGroup = first;
+      continue;
+    }
+    const received = number(r[receivedColumn]);
+    if (received <= 0) continue;
+    transactions.push([date, String(received), 'Income', '', cell(r, 1) || cell(r, 2) || incomeGroup, '']);
+    rowNumbers.push(sourceLines[rowIndex]);
+  }
   let current: (typeof categories)[number] | undefined;
   // Each line's budget, per category and subcategory, to tell a line-by-line plan from a plain total.
   const lineBudgets = new Map<(typeof categories)[number], Map<string, number>>();
@@ -112,10 +133,10 @@ function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTabl
     const actual = transactions.filter((row) => row[3] === category.name).reduce((sum, row) => sum + (row[2] === 'Income' ? -1 : 1) * Number(row[1]), 0);
     if (Math.abs(actual - category.reportedSpent) > 0.02) throw invalid();
   }
-  // Without an income goal, the month's budget is what the categories add up to.
-  const goal = number(income[3]);
-  const incomeGoal = goal > 0 ? goal : Math.round(categories.reduce((sum, c) => sum + c.planned, 0) * 100) / 100;
-  return { headers: ['Date', 'Amount', 'Type', 'Category', 'Note', 'Subcategory'], rows: transactions, rowNumbers, worksheet: { monthId: `${year}-${String(monthIndex + 1).padStart(2, '0')}`, incomeGoal, reportedIncome: number(income[4]), categories } };
+  // The month's plan is the expected income, then what came in, then what the categories add up to.
+  const expected = receivedFirst ? e : d, received = receivedFirst ? d : e;
+  const incomeGoal = expected > 0 ? expected : received > 0 ? received : Math.round(categories.reduce((sum, c) => sum + c.planned, 0) * 100) / 100;
+  return { headers: ['Date', 'Amount', 'Type', 'Category', 'Note', 'Subcategory'], rows: transactions, rowNumbers, worksheet: { monthId: `${year}-${String(monthIndex + 1).padStart(2, '0')}`, incomeGoal, reportedIncome: received, categories } };
 }
 
 /** RFC-style CSV, including escaped quotes and line breaks within quoted fields. */
@@ -333,7 +354,8 @@ export function prepareCsvImport(table: CsvTable, map: CsvMapping, months: Month
     if (rowCurrency && rowCurrency !== currency.toUpperCase()) return fail(t('Currency must match {currency}.', { currency }));
     const kind = map.amount === null ? (debit ? 'expense' : 'income') : type ? type as 'income' | 'expense' : (amount > 0) === positiveIsIncome ? 'income' : 'expense';
     const subcategory = kind === 'expense' ? value('subcategory') : '';
-    return { date, amount: Math.abs(amount), kind, category: value('category'), ...(subcategory ? { subcategory } : {}), note: value('note'), monthId };
+    const sourceRow = table.rowNumbers?.[index];
+    return { date, amount: Math.abs(amount), kind, category: value('category'), ...(subcategory ? { subcategory } : {}), note: value('note'), monthId, ...(sourceRow ? { sourceRow } : {}) };
   });
 }
 
@@ -372,13 +394,21 @@ export function appendCsvTransactions(months: MonthRecord[], rows: CsvImportRow[
         categoryId: r.kind === 'income' ? INCOME_CATEGORY_ID : category?.id ?? UNCATEGORIZED_CATEGORY_ID,
         ...(subcategory ? { subcategory } : {}),
         amount: r.amount, note: r.note, happenedAt: new Date(Number(r.date.slice(0, 4)), Number(r.date.slice(5, 7)) - 1, Number(r.date.slice(8, 10)), 12).toISOString(), recurring: false,
+        ...(r.raw ? { raw: r.raw } : {}),
       };
     });
     return { ...month, categories, transactions: [...month.transactions, ...transactions], updatedAt: Date.now() };
   });
 }
 
-export type ImportedFile = { name: string; table?: CsvTable; error?: string };
+export type ImportedFile = { name: string; table?: CsvTable; error?: string; year?: { rows: string[][]; rowNumbers: number[] } };
+
+/** Where an imported worksheet line came from: the file, and its row (a line of text, for a PDF). */
+export function worksheetSource(fileName: string, row?: number): ImportRaw {
+  const file = fileName.split(' · ')[0];
+  const pdf = /\.pdf$/i.test(file);
+  return { source_id: fileName, ...(row ? { source_location: pdf ? `line ${row}` : `row ${row}` } : {}) };
+}
 /** `duplicate`: skipped only because another file covers the same month, so it can be chosen instead. */
 export type WorksheetMonth = { name: string; monthId?: string; rows: CsvImportRow[]; worksheet?: CsvWorksheet; skipped?: string; duplicate?: boolean };
 
@@ -398,7 +428,8 @@ export function planWorksheetMonths(files: ImportedFile[], months: MonthRecord[]
     // Dates like 08/03 are ambiguous on their own; the order that puts most of them in the worksheet's month wins.
     const order = inferCsvDateOrder(file.table, map) ?? (['mdy', 'dmy'] as const).find((o) => inferWorksheetMonth(file.table!, o)) ?? null;
     try {
-      const rows = prepareCsvImport(file.table, map, csvStarterMonths(file.table, map, currency, order, worksheet.monthId), currency, true, order, 'dot', worksheet.monthId);
+      const rows = prepareCsvImport(file.table, map, csvStarterMonths(file.table, map, currency, order, worksheet.monthId), currency, true, order, 'dot', worksheet.monthId)
+        .map((row) => ({ ...row, raw: worksheetSource(file.name, row.sourceRow) }));
       return { name: file.name, monthId: worksheet.monthId, rows, worksheet };
     } catch (e) {
       return { name: file.name, monthId: worksheet.monthId, rows: [], skipped: e instanceof Error ? e.message : t('Something went wrong.') };

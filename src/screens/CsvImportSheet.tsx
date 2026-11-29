@@ -9,6 +9,7 @@ import { useImportNavigation } from '../store/useImportNavigation';
 import { tr } from '../i18n';
 import { Sheet } from '../ui/Sheet';
 import { WorksheetBatchSheet } from './WorksheetBatchSheet';
+import { YearFileSheet } from './YearFileSheet';
 import { Button } from '../ui/primitives';
 import { usePalette, type as t, space } from '../ui/theme';
 
@@ -160,6 +161,8 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
 
 /** Opens the right import sheet: several worksheets become months of one budget, a single file gets the full options. */
 export function ImportSheet({ files, ...props }: { files: ImportedFile[]; onClose: () => void; onImported: (count: number, planOnly: boolean) => void; createBudget?: boolean }) {
+  const year = files.find((f) => f.year);
+  if (year?.year) return <YearFileSheet name={year.name} rows={year.year.rows} rowNumbers={year.year.rowNumbers} {...props} />;
   if (files.length === 1 && files[0].table) return <CsvImportSheet table={files[0].table} {...props} />;
   return <WorksheetBatchSheet files={files} {...props} />;
 }

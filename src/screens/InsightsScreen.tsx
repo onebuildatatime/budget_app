@@ -305,7 +305,7 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
   const today = getMonthId(new Date());
   const categories = useMemo(() => categoryYears(allMonths, year, today), [allMonths, year, today]);
   const [openCategory, setOpenCategory] = useState<string | null>(null);
-  const selected = categories.find((c) => c.name === openCategory) ?? null;
+  const selected = categories.find((c) => c.id === openCategory) ?? null;
   const flow = useMemo(() => yearFlow(allMonths, year), [allMonths, year]);
   const split = useMemo(() => monthsByCategory(allMonths, year, 7), [allMonths, year]);
   const spending = categories.filter((c) => c.spent > 0);
@@ -387,7 +387,7 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
         <>
           <SectionLabel>{tr('Categories')}</SectionLabel>
           {categories.map((c) => (
-            <CategoryYearRow key={c.name} row={c} money={money} p={p} onPress={() => setOpenCategory(c.name)} />
+            <CategoryYearRow key={c.id} row={c} money={money} p={p} onPress={() => setOpenCategory(c.id)} />
           ))}
         </>
       )}
@@ -683,6 +683,11 @@ function MoneyFlow({ flow, money, p }: { flow: YearFlow; money: (n: number) => s
           ? tr('Spent {spent}: {amount} more than the income in your budgets ({income}).', { spent: money(spentAll), amount: money(spentAll - flow.income), income: money(flow.income) })
           : tr('Income {amount}', { amount: money(flow.income) })}
       </Text>
+      {flow.estimated > 0 && (
+        <Text style={[t.caption, { color: p.textTertiary, paddingHorizontal: space.xs }]}>
+          {tr('Includes {amount} planned for months with no income logged.', { amount: money(flow.estimated) })}
+        </Text>
+      )}
       <View style={[styles.flowBar, { backgroundColor: p.fill }]}>
         {parts.map((x) => (
           <View key={x.key} style={{ width: `${(x.value / total) * 100}%`, backgroundColor: x.color }} />
@@ -705,7 +710,7 @@ function MoneyFlow({ flow, money, p }: { flow: YearFlow; money: (n: number) => s
   );
 }
 
-type Zoom = { level: 'all' } | { level: 'other' } | { level: 'category'; category: string };
+type Zoom = { level: 'all' } | { level: 'other' } | { level: 'category'; category: string; name: string };
 type MapItem = { key: string; label: string; spent: number; next: Zoom };
 
 /**
@@ -718,7 +723,7 @@ function MoneyMap({ rows, months, year, money, p, onDetails }: { rows: CategoryY
   const height = 260;
   const top = rows.length > 9 ? rows.slice(0, 8) : rows;
   const rest = rows.length > 9 ? rows.slice(8) : [];
-  const toItem = (r: CategoryYear): MapItem => ({ key: r.name, label: r.name, spent: r.spent, next: { level: 'category', category: r.name } });
+  const toItem = (r: CategoryYear): MapItem => ({ key: r.id, label: r.name, spent: r.spent, next: { level: 'category', category: r.id, name: r.name } });
   const items: MapItem[] = zoom.level === 'all'
     ? [...top.map(toItem), ...(rest.length ? [{ key: '__other', label: tr('Other'), spent: rest.reduce((s, r) => s + r.spent, 0), next: { level: 'other' } as Zoom }] : [])]
     : zoom.level === 'other' ? rest.map(toItem) : [];
@@ -727,8 +732,8 @@ function MoneyMap({ rows, months, year, money, p, onDetails }: { rows: CategoryY
   const baseIndex = zoom.level === 'other' ? 8 : 0;
 
   const crumbs: { label: string; to: Zoom }[] = [{ label: tr('All'), to: { level: 'all' } }];
-  if (zoom.level === 'other' || (zoom.level === 'category' && rest.some((r) => r.name === zoom.category))) crumbs.push({ label: tr('Other'), to: { level: 'other' } });
-  if (zoom.level === 'category') crumbs.push({ label: zoom.category, to: zoom });
+  if (zoom.level === 'other' || (zoom.level === 'category' && rest.some((r) => r.id === zoom.category))) crumbs.push({ label: tr('Other'), to: { level: 'other' } });
+  if (zoom.level === 'category') crumbs.push({ label: zoom.name, to: zoom });
 
   return (
     <View style={{ gap: space.sm }}>

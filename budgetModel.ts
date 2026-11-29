@@ -60,9 +60,21 @@ export type AppTheme = {
   switchThumbOff: string;
 };
 
+/**
+ * The original fields of an imported record (yearly file columns, or a worksheet's file and row), kept so the
+ * record can be traced back to its source and exported again without losing anything. Empty columns are left out.
+ */
+export type ImportRaw = Record<string, string>;
+
 export type Category = {
   id: string;
   name: string;
+  /** Stable identity across months (a yearly file's category_id), so a renamed category keeps its history. */
+  key?: string;
+  /** The imported category_budget row. */
+  raw?: ImportRaw;
+  /** The imported subcategory_budget rows, by subcategory name. */
+  subRaw?: Record<string, ImportRaw>;
   planned: number;
   subcategories: string[];
   subcategoryBudgets?: Record<string, number>;
@@ -80,6 +92,7 @@ export type BankAccount = {
   name: string;
   kinds: BankAccountKind[];
   customKinds: string[];
+  raw?: ImportRaw;
 };
 
 export type Transaction = {
@@ -92,6 +105,10 @@ export type Transaction = {
   note: string;
   happenedAt: string;
   recurring: boolean;
+  /** The imported record's ID, so importing the same file again doesn't add it twice. */
+  importId?: string;
+  /** The imported row: source file, location, original text and values, review status. */
+  raw?: ImportRaw;
 };
 
 export type Goal = {
@@ -102,6 +119,7 @@ export type Goal = {
   themeId: ThemeId;
   /** When the goal should be reached, YYYY-MM-DD. */
   targetDate?: string;
+  raw?: ImportRaw;
 };
 
 export type MonthRecord = {
@@ -113,6 +131,10 @@ export type MonthRecord = {
   updatedAt: number;
   /** Planned ahead (Plan the year): repeating payments from the month before are added when it begins. */
   recurringPending?: boolean;
+  /** The imported month row (period, title, source). */
+  raw?: ImportRaw;
+  /** Imported records the app keeps but doesn't use, such as source and annotation rows. */
+  archive?: ImportRaw[];
 };
 
 export type AppPreferences = {

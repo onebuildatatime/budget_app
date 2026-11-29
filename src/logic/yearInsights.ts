@@ -1,4 +1,4 @@
-import { addMonths, compareMonthIds, getTotalPlanned, getTotalSpent, type Goal, type MonthRecord } from '../../budgetModel';
+import { addMonths, compareMonthIds, getTotalPlanned, getTotalSpent, type Category, type Goal, type MonthRecord } from '../../budgetModel';
 import { goalIdFor } from './goals';
 import { copyMonth } from './rollover';
 
@@ -134,7 +134,16 @@ export function planAhead(months: MonthRecord[], sourceId: string, count: number
   return { months: [...next].sort((a, b) => compareMonthIds(a.id, b.id)), created };
 }
 
+/**
+ * Which category a month's category is across the year: its stable key when it has one (a renamed category keeps
+ * its history), otherwise its name, ignoring case.
+ */
+export const categoryIdentity = (c: Category) => (c.key ? `#${c.key}` : c.name.trim().toLowerCase());
+
 export type CategoryYear = {
+  /** The category across months (`categoryIdentity`). */
+  id: string;
+  /** Its latest name. */
   name: string;
   /** Planned for the whole year, from every month that has this category (including months planned ahead). */
   planned: number;
@@ -153,11 +162,12 @@ export type CategoryYear = {
 export function categoryYears(months: MonthRecord[], year: number, upTo: string): CategoryYear[] {
   const key = (name: string) => name.trim().toLowerCase();
   const rows = new Map<string, CategoryYear>();
-  const row = (name: string) => {
-    const k = key(name);
+  const row = (c: Category) => {
+    const k = categoryIdentity(c);
     if (!rows.has(k)) {
       rows.set(k, {
-        name,
+        id: k,
+        name: c.name,
         planned: 0,
         plannedToDate: 0,
         spent: 0,
@@ -166,14 +176,16 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
         lastYear: { planned: 0, spent: 0 },
       });
     }
-    return rows.get(k)!;
+    const found = rows.get(k)!;
+    found.name = c.name; // months run oldest first, so the latest name wins
+    return found;
   };
   const sub = (r: CategoryYear, name: string) => {
     let s = r.subcategories.find((x) => key(x.name) === key(name));
     if (!s) r.subcategories.push((s = { name, planned: 0, spent: 0 }));
     return s;
   };
-  for (const month of months) {
+  for (const month of [...months].sort((a, b) => compareMonthIds(a.id, b.id))) {
     if (!month.id.startsWith(`${year}-`)) continue;
     const names = new Map(month.categories.map((c) => [c.id, c.name]));
     const spentBy = new Map<string, number>();
@@ -183,7 +195,7 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
     }
     const index = Number(month.id.slice(5, 7)) - 1;
     for (const c of month.categories) {
-      const r = row(c.name);
+      const r = row(c);
       const spent = spentBy.get(c.id) ?? 0;
       r.planned += c.planned;
       if (compareMonthIds(month.id, upTo) <= 0) r.plannedToDate += c.planned;
@@ -201,7 +213,7 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
   for (const month of months) {
     if (!month.id.startsWith(`${year - 1}-`)) continue;
     for (const c of month.categories) {
-      const r = rows.get(key(c.name));
+      const r = rows.get(categoryIdentity(c));
       if (!r) continue;
       r.lastYear.planned += c.planned;
       r.lastYear.spent += month.transactions.filter((tx) => tx.categoryId === c.id && tx.kind !== 'income').reduce((sum, tx) => sum + tx.amount, 0);
@@ -229,20 +241,26 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
     .sort((a, b) => b.spent - a.spent || b.planned - a.planned);
 }
 
-export type YearFlow = { income: number; needs: number; wants: number; savings: number; other: number; left: number };
+/** `estimated`: the part of `income` that is a month's plan, for months where no income was logged. */
+export type YearFlow = { income: number; estimated: number; needs: number; wants: number; savings: number; other: number; left: number };
 
 /**
  * Where a year's income went: planned income (or logged income, whichever is larger) split into what was
  * spent on needs, wants and savings, spending outside any category, and what was left.
  */
 export function yearFlow(months: MonthRecord[], year: number): YearFlow {
-  const flow = { income: 0, needs: 0, wants: 0, savings: 0, other: 0, left: 0 };
+  const flow = { income: 0, estimated: 0, needs: 0, wants: 0, savings: 0, other: 0, left: 0 };
   for (const month of months) {
     if (!month.id.startsWith(`${year}-`)) continue;
     const logged = month.transactions.filter((t) => t.kind === 'income').reduce((s, t) => s + t.amount, 0);
     const spent = getTotalSpent(month);
-    // Months planned ahead without any spending yet don't add income that hasn't arrived.
-    if (spent > 0 || logged > 0) flow.income += Math.max(Number(month.monthlyLimit) || 0, logged);
+    // Income that was logged is what came in. A month with spending but no income logged counts its plan instead,
+    // marked as estimated; months planned ahead without any spending don't add income that hasn't arrived.
+    if (logged > 0) flow.income += logged;
+    else if (spent > 0) {
+      flow.income += Number(month.monthlyLimit) || 0;
+      flow.estimated += Number(month.monthlyLimit) || 0;
+    }
     const buckets = new Map(month.categories.map((c) => [c.id, c.bucket]));
     for (const tx of month.transactions) {
       if (tx.kind === 'income') continue;
@@ -254,6 +272,7 @@ export function yearFlow(months: MonthRecord[], year: number): YearFlow {
   const spent = flow.needs + flow.wants + flow.savings + flow.other;
   return {
     income: round2(flow.income),
+    estimated: round2(flow.estimated),
     needs: round2(flow.needs),
     wants: round2(flow.wants),
     savings: round2(flow.savings),
@@ -266,13 +285,13 @@ export function yearFlow(months: MonthRecord[], year: number): YearFlow {
 export function monthsByCategory(months: MonthRecord[], year: number, top = 5) {
   const years = categoryYears(months, year, `${year}-12`).filter((c) => c.spent > 0);
   const names = years.slice(0, top).map((c) => c.name);
-  const index = new Map(names.map((n, i) => [n.trim().toLowerCase(), i]));
+  const index = new Map(years.slice(0, top).map((c, i) => [c.id, i]));
   const rows = monthRange(`${year}-01`, `${year}-12`).map((monthId) => {
     const month = months.find((m) => m.id === monthId);
     const values = names.map(() => 0);
     let other = 0;
     if (month) {
-      const catNames = new Map(month.categories.map((c) => [c.id, c.name.trim().toLowerCase()]));
+      const catNames = new Map(month.categories.map((c) => [c.id, categoryIdentity(c)]));
       for (const tx of month.transactions) {
         if (tx.kind === 'income') continue;
         const i = index.get(catNames.get(tx.categoryId) ?? '');
@@ -302,7 +321,7 @@ export function yearSpendGroups(months: MonthRecord[], year: number, category: s
   const groups = new Map<string, SpendGroup & { names: Set<string>; inside: Set<string> }>();
   for (const month of months) {
     if (!month.id.startsWith(`${year}-`)) continue;
-    const cat = month.categories.find((c) => key(c.name) === key(category));
+    const cat = month.categories.find((c) => categoryIdentity(c) === category || (!c.key && key(c.name) === key(category)));
     if (!cat) continue;
     for (const tx of month.transactions) {
       if (tx.categoryId !== cat.id || tx.kind === 'income') continue;

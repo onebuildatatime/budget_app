@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { File } from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
 import { requireOptionalNativeModule } from 'expo-modules-core';
+import { isYearFile } from './yearFile';
 import { parseCsvRows, splitWorksheets, tableFromRows, type CsvTable, type ImportedFile } from './csvImport';
 import { pdfWorksheetRows, type PdfWord } from './pdfImport';
 import { xlsxRows } from './xlsxImport';
@@ -46,6 +47,7 @@ export async function readImportTable(uri: string, name: string, file?: Blob): P
 /** Reads a file into one import per worksheet, so a yearly file becomes its months. */
 async function readImportFiles(uri: string, name: string, file?: Blob): Promise<ImportedFile[]> {
   const { rows, rowNumbers } = await readImportRows(uri, name, file);
+  if (isYearFile(rows)) return [{ name, year: { rows, rowNumbers: rowNumbers ?? rows.map((_, i) => i + 1) } }];
   const parts = splitWorksheets(rows, rowNumbers ?? rows.map((_, i) => i + 1));
   if (parts.length === 1) return [{ name, table: tableFromRows(rows, rowNumbers) }];
   return parts.map((part, i) => {

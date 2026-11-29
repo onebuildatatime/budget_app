@@ -5,6 +5,7 @@ import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
 import { currencyOptions, getMonthLabel } from '../../budgetModel';
 import { buildBackup, parseBackup, transactionsCsv, type BackupData } from '../logic/backup';
 import { materializeBooks } from '../logic/books';
+import { exportYearFile } from '../logic/yearFile';
 import { pickTextFile, shareTextFile } from '../logic/files';
 import { formatTripRange, toDateKey } from '../logic/period';
 import { triggerHaptic } from '../utils/haptics';
@@ -91,6 +92,15 @@ export function MenuScreen({
       const backup = buildBackup(useBudgetStore.getState());
       await shareTextFile(`budget-buddy-backup-${today}.json`, JSON.stringify(backup, null, 2), 'application/json');
       return tr('Backup ready. Save it somewhere safe, like iCloud Drive or Google Drive.');
+    });
+
+  const exportYear = () =>
+    run(async () => {
+      const state = useBudgetStore.getState();
+      const book = state.budgets.find((b) => b.id === state.activeBudgetId);
+      const safe = (book?.name ?? 'budget').replace(/[^\w-]+/g, '-');
+      await shareTextFile(`${safe}-yearly-${today}.csv`, exportYearFile(state.months, state.goals, state.accounts, state.preferences.currencyCode), 'text/csv');
+      return tr('Yearly file exported.');
     });
 
   const exportCsv = () =>
@@ -219,6 +229,8 @@ export function MenuScreen({
         <Row icon="download-cloud" label={tr('Restore from a backup')} onPress={chooseBackup} />
         <Divider inset={space.xl + 32} />
         <Row icon="file-text" label={tr('Export transactions')} detail={tr('CSV for Excel, Numbers or Sheets')} onPress={exportCsv} />
+        <Divider inset={space.xl + 32} />
+        <Row icon="layers" label={tr('Export yearly file')} detail={tr('This budget with plans, income and sources, to import again')} onPress={exportYear} />
         <Divider inset={space.xl + 32} />
         <Row icon="download" label={tr('Import from file')} onPress={chooseCsv} />
         <Divider inset={space.xl + 32} />
