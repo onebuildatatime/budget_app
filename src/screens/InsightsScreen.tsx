@@ -20,8 +20,9 @@ import { useToast } from '../ui/Toast';
 import { Sheet } from '../ui/Sheet';
 import type { CategoryYear, YearFlow } from '../logic/yearInsights';
 import { tr, trn } from '../i18n';
+import { PlanView } from './PlanView';
 
-type View_ = 'overview' | 'month' | 'year';
+type View_ = 'overview' | 'month' | 'year' | 'plan';
 const CHART = 120;
 /** Colours for categories in the year charts, the same category keeping its colour in each; the last is "other". */
 const SERIES = ['#4E79A7', '#E15759', '#59A14F', '#F28E2B', '#B07AA1', '#76B7B2', '#EDC948', '#FF9DA7', '#9C755F'];
@@ -68,6 +69,7 @@ export function InsightsScreen({
               { value: 'overview', label: tr('Overview') },
               { value: 'month', label: tr('Month') },
               { value: 'year', label: tr('Year') },
+              { value: 'plan', label: tr('Plan') },
             ]}
           />
         </View>
@@ -81,6 +83,8 @@ export function InsightsScreen({
             setView('month');
           }}
         />
+      ) : current === 'plan' ? (
+        <PlanView monthId={monthId} p={p} />
       ) : current === 'year' ? (
         <YearView
           year={year}

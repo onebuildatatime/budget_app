@@ -8,7 +8,8 @@ import { budgetAlert } from '../logic/alerts';
 import { useToast } from '../ui/Toast';
 import { clampToPeriod, addDays, isoForDay, monthPeriod, sameDay, tripPeriod } from '../logic/period';
 import { tagLabel, transactionTags } from '../logic/yearInsights';
-import { learnCategories, suggestCategory } from '../logic/smart';
+import { favourites, learnCategories, suggestCategory } from '../logic/smart';
+import { categoryIdentity } from '../logic/yearInsights';
 import { createId, currency, INCOME_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID, type Transaction } from '../../budgetModel';
 import { triggerHaptic } from '../utils/haptics';
 import type { ExpenseDraft } from '../logic/links';
@@ -71,6 +72,12 @@ export function AddTransactionSheet({
   // The category was picked by hand: a suggestion never overrides it.
   const [picked, setPicked] = useState(false);
   const learned = useMemo(() => learnCategories(months), [months]);
+  const quick = useMemo(() => {
+    if (!month || trip) return [];
+    return favourites(months, monthId)
+      .map((f) => ({ ...f, category: month.categories.find((c) => categoryIdentity(c) === f.identity) }))
+      .filter((f) => !!f.category);
+  }, [months, month, monthId, trip]);
 
   const period = trip ? tripPeriod(trip) : monthPeriod(monthId);
 
@@ -286,6 +293,27 @@ export function AddTransactionSheet({
             />
           )}
         </View>
+
+        {kind === 'expense' && !editing && !amount && quick.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+            {quick.map((f) => (
+              <Chip
+                key={`${f.note}-${f.amount}`}
+                variant="subtle"
+                label={`${f.note} · ${toAmountString(f.amount)}`}
+                selected={false}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setPicked(true);
+                  setAmount(toAmountString(f.amount));
+                  setNote(f.note);
+                  setCategoryId(f.category!.id);
+                  setSubcategory(f.subcategory && f.category!.subcategories.includes(f.subcategory) ? f.subcategory : undefined);
+                }}
+              />
+            ))}
+          </ScrollView>
+        )}
 
         {kind === 'expense' && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>

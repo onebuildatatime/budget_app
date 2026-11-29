@@ -32,6 +32,28 @@ export async function scheduleDailyReminder(hour: number, minute: number): Promi
   return true;
 }
 
+const WEEKLY_ID = 'weekly-summary';
+
+/** Schedules (or refreshes) the Sunday 18:00 summary with `body`. Returns false if notifications aren't allowed. */
+export async function scheduleWeeklySummary(body: string, ask = false): Promise<boolean> {
+  if (!isNative) return false;
+  const current = await Notifications.getPermissionsAsync();
+  const permission = current.granted || !ask ? current : await Notifications.requestPermissionsAsync();
+  if (!permission.granted) return false;
+  await Notifications.cancelScheduledNotificationAsync(WEEKLY_ID).catch(() => undefined);
+  await Notifications.scheduleNotificationAsync({
+    identifier: WEEKLY_ID,
+    content: { title: t('Your week in Budget Buddy'), body },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: 1, hour: 18, minute: 0 },
+  });
+  return true;
+}
+
+export async function cancelWeeklySummary() {
+  if (!isNative) return;
+  await Notifications.cancelScheduledNotificationAsync(WEEKLY_ID).catch(() => undefined);
+}
+
 export async function cancelDailyReminder() {
   if (!isNative) return;
   await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => undefined);

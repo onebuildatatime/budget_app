@@ -2,6 +2,7 @@ import { createEmptyMonth, createId, isValidMonthId, INCOME_CATEGORY_ID, UNCATEG
 import { applyGoalContribution } from './goals';
 import { applyBankPreset } from './bankPresets';
 import { t } from '../i18n';
+import { learnCategories, suggestCategory } from './smart';
 
 export type CsvField = 'date' | 'amount' | 'debit' | 'credit' | 'type' | 'category' | 'subcategory' | 'note' | 'currency';
 export type CsvMapping = Record<CsvField, number | null>;
@@ -375,6 +376,8 @@ export function applyCsvImport(months: MonthRecord[], goals: Goal[], rows: CsvIm
  * that its category doesn't have yet are added to it.
  */
 export function appendCsvTransactions(months: MonthRecord[], rows: CsvImportRow[]): MonthRecord[] {
+  // A row without a category (a bank export) goes where the same note usually went before.
+  const learned = rows.some((r) => r.kind === 'expense' && !r.category && r.note) ? learnCategories(months) : null;
   return months.map((month) => {
     const items = rows.filter((r) => r.monthId === month.id);
     if (!items.length) return month;
@@ -387,8 +390,16 @@ export function appendCsvTransactions(months: MonthRecord[], rows: CsvImportRow[
       return name;
     };
     const transactions: Transaction[] = items.map((r) => {
-      const category = r.kind === 'income' ? undefined : categories.find((c) => c.name.trim().toLowerCase() === r.category.toLowerCase());
-      const subcategory = category && r.subcategory ? withSubcategory(category, r.subcategory) : undefined;
+      let category = r.kind === 'income' ? undefined : categories.find((c) => c.name.trim().toLowerCase() === r.category.toLowerCase());
+      let learnedSub: string | undefined;
+      if (!category && !r.category && r.kind === 'expense' && learned) {
+        const guess = suggestCategory(r.note, { ...month, categories }, learned);
+        if (guess?.sure) {
+          category = categories.find((c) => c.id === guess.categoryId);
+          learnedSub = guess.subcategory;
+        }
+      }
+      const subcategory = category && r.subcategory ? withSubcategory(category, r.subcategory) : learnedSub;
       return {
         id: createId('txn'), kind: r.kind,
         categoryId: r.kind === 'income' ? INCOME_CATEGORY_ID : category?.id ?? UNCATEGORIZED_CATEGORY_ID,

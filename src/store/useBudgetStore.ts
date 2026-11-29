@@ -45,6 +45,8 @@ export type AppSettings = {
   spendGroups: Record<string, string>;
   /** Categories pinned to the top of Home (by `categoryIdentity`), in the order they were pinned. */
   pinnedCategories: string[];
+  /** A Sunday evening notification with what's left this month. */
+  weeklySummary: boolean;
   /** The look and feel picked in Appearance. Per device. */
   look: LookId;
   /** iCloud sync between this user's devices. Per device: never included in backups. */
@@ -64,6 +66,7 @@ const defaultSettings: AppSettings = {
   language: 'system',
   spendGroups: {},
   pinnedCategories: [],
+  weeklySummary: false,
   look: 'circle',
   icloud: { enabled: false },
 };

@@ -2,14 +2,15 @@ import React, { useEffect, useState, type ReactNode } from 'react';
 import { View, Text, ScrollView, Pressable, Switch, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
-import { currencyOptions, getMonthLabel } from '../../budgetModel';
+import { currency, currencyOptions, getMonthId, getMonthLabel } from '../../budgetModel';
 import { buildBackup, parseBackup, transactionsCsv, type BackupData } from '../logic/backup';
 import { materializeBooks } from '../logic/books';
 import { exportYearFile } from '../logic/yearFile';
 import { pickTextFile, shareTextFile } from '../logic/files';
 import { formatTripRange, toDateKey } from '../logic/period';
 import { triggerHaptic } from '../utils/haptics';
-import { biometricLabel, canUseLock, cancelDailyReminder, isNative, scheduleDailyReminder, unlock } from '../logic/device';
+import { biometricLabel, canUseLock, cancelDailyReminder, cancelWeeklySummary, isNative, scheduleDailyReminder, scheduleWeeklySummary, unlock } from '../logic/device';
+import { weeklySummaryText } from '../logic/smart';
 import { appLocale } from '../logic/locale';
 import { fromDateKey } from '../logic/period';
 import { cloudSupported } from '../logic/cloud';
@@ -264,6 +265,27 @@ export function MenuScreen({
             {tr('Reminders, app lock and automatic backups work in the iPhone and Android app.')}
           </Text>
         )}
+        <SwitchRow
+          icon="calendar"
+          label={tr('Weekly summary')}
+          detail={tr("Sundays at 18:00: what's left this month")}
+          value={settings.weeklySummary}
+          disabled={!isNative}
+          onChange={(on) =>
+            run(async () => {
+              if (!on) {
+                await cancelWeeklySummary();
+                updateSettings({ weeklySummary: false });
+                return;
+              }
+              const state = useBudgetStore.getState();
+              const body = weeklySummaryText(state.months.find((m) => m.id === getMonthId(new Date())), new Date(), (n) => currency(n, state.preferences.currencyCode), tr) ?? tr('See how your month is going.');
+              const ok = await scheduleWeeklySummary(body, true);
+              if (!ok) throw new Error(tr('Allow notifications for Budget Buddy in your phone settings to get reminders.'));
+              updateSettings({ weeklySummary: true });
+            })
+          }
+        />
         <SwitchRow
           icon="bell"
           label={tr('Daily reminder')}

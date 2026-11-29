@@ -6,13 +6,14 @@ import { rollForward } from './src/logic/rollover';
 import { applyGoalContribution } from './src/logic/goals';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { LockScreen } from './src/screens/LockScreen';
-import { isNative, scheduleDailyReminder } from './src/logic/device';
+import { isNative, scheduleDailyReminder, scheduleWeeklySummary } from './src/logic/device';
+import { weeklySummaryText } from './src/logic/smart';
 import { buildBackup } from './src/logic/backup';
 import { writeAutoBackup } from './src/logic/files';
 import { toDateKey } from './src/logic/period';
 import { parseAddLink, type ExpenseDraft } from './src/logic/links';
 import { TrendsScreen } from './src/screens/TrendsScreen';
-import { addMonths, getMonthId, type Transaction } from './budgetModel';
+import { addMonths, currency, getMonthId, type Transaction } from './budgetModel';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
 import { GoalsScreen } from './src/screens/GoalsScreen';
@@ -94,6 +95,7 @@ export function AppNavigator() {
       if (next === 'background') {
         backgroundedAt.current = Date.now();
         runAutoBackup();
+        refreshWeeklySummary();
         void syncNow();
       } else if (next === 'active' && backgroundedAt.current !== null) {
         const away = Date.now() - backgroundedAt.current;
@@ -106,7 +108,10 @@ export function AppNavigator() {
   }, []);
 
   useEffect(() => {
-    if (hydrated && onboarded) runAutoBackup();
+    if (hydrated && onboarded) {
+      runAutoBackup();
+      refreshWeeklySummary();
+    }
   }, [hydrated, onboarded]);
 
   // Pick up changes made on the user's other devices when the app opens.
@@ -337,6 +342,15 @@ export function AppNavigator() {
       <SyncConflictSheet />
     </View>
   );
+}
+
+/** Rewrites the Sunday summary with this month's latest numbers, when it's turned on. Never throws. */
+export function refreshWeeklySummary() {
+  const state = useBudgetStore.getState();
+  if (!isNative || !state.settings.weeklySummary) return;
+  const month = state.months.find((m) => m.id === getMonthId(new Date()));
+  const body = weeklySummaryText(month, new Date(), (n) => currency(n, state.preferences.currencyCode), tr);
+  if (body) void scheduleWeeklySummary(body).catch(() => undefined);
 }
 
 /** Writes at most one automatic backup per day, when enabled. Never throws. */
