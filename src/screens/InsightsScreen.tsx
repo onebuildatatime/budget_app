@@ -5,7 +5,7 @@ import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
 import { addMonths, currency, getMonthId, transactionLabel, type MonthRecord, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
 import { formatTripRange, monthPeriod, tripPeriod } from '../logic/period';
 import { categoryChanges, categoryShares, dailyTotals } from '../logic/trends';
-import { categoryYears, monthRange, monthsByCategory, yearFlow, yearSpendGroups, aliasKey, type SpendGroup, yearTags, tagLabel, tagKind, type YearTag, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
+import { categoryYears, monthRange, monthsByCategory, yearFlow, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
 import { monthlyNeeded, withoutTransaction } from '../logic/goals';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
@@ -19,7 +19,6 @@ import { BudgetPill } from '../ui/BudgetPill';
 import { useToast } from '../ui/Toast';
 import { Sheet } from '../ui/Sheet';
 import type { CategoryYear, YearFlow } from '../logic/yearInsights';
-import { treemap } from '../logic/treemap';
 import { tr, trn } from '../i18n';
 
 type View_ = 'overview' | 'month' | 'year';
@@ -309,8 +308,6 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
   const flow = useMemo(() => yearFlow(allMonths, year), [allMonths, year]);
   const split = useMemo(() => monthsByCategory(allMonths, year, 7), [allMonths, year]);
   const spending = categories.filter((c) => c.spent > 0);
-  const tags = useMemo(() => yearTags(allMonths, year), [allMonths, year]);
-  const [openTag, setOpenTag] = useState<YearTag | null>(null);
 
   // Plan the year from the month being viewed (or the latest planned month of this year).
   const source = allMonths.find((m) => m.id === monthId && m.id.startsWith(`${year}-`) && m.categories.length > 0) ??
@@ -345,30 +342,10 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
 
       <YearSearch months={allMonths} year={year} money={money} p={p} />
 
-      {tags.length > 0 && (
-        <>
-          <SectionLabel>{tr('Trips and tags')}</SectionLabel>
-          <View style={{ paddingHorizontal: space.xl }}>
-            {tags.slice(0, 12).map((tag) => (
-              <Pressable key={tag.tag} onPress={() => setOpenTag(tag)} style={({ pressed }) => [styles.tagRow, { borderBottomColor: p.hairline, opacity: pressed ? 0.6 : 1 }]} accessibilityRole="button">
-                <Feather name={tagKind(tag.tag) === 'trip' ? 'map-pin' : tagKind(tag.tag) === 'event' ? 'gift' : 'tag'} size={16} color={tagKind(tag.tag) === 'tag' ? p.textSecondary : p.accent} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[t.body, { color: p.text }]} numberOfLines={1}>{tagLabel(tag.tag)}</Text>
-                  <Text style={[t.caption, { color: p.textSecondary }]} numberOfLines={1}>
-                    {trn(tag.count, '{n} time', '{n} times')} · {tag.categories.map((c) => c.name).join(', ')}
-                  </Text>
-                </View>
-                <Text style={[t.amount, { color: p.text }]}>{money(tag.spent)}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </>
-      )}
-
       {spending.length > 0 && (
         <>
-          <SectionLabel>{tr('Money map')}</SectionLabel>
-          <MoneyMap rows={spending} months={allMonths} year={year} money={money} p={p} onDetails={setOpenCategory} />
+          <SectionLabel>{tr('Where the money went')}</SectionLabel>
+          <CategoryBars rows={spending} money={money} p={p} onOpen={setOpenCategory} />
           {split.names.length > 0 && (
             <>
               <SectionLabel>{tr('Each month by category')}</SectionLabel>
@@ -461,7 +438,6 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
 
       {source && <PlanAheadCard sourceId={source.id} p={p} />}
       <CategoryYearSheet row={selected} year={year} money={money} p={p} onClose={() => setOpenCategory(null)} />
-      <TagSheet tag={openTag} year={year} money={money} p={p} onClose={() => setOpenTag(null)} />
     </ScrollView>
   );
 }
@@ -735,227 +711,37 @@ function MoneyFlow({ flow, money, p }: { flow: YearFlow; money: (n: number) => s
   );
 }
 
-type Zoom = { level: 'all' } | { level: 'other' } | { level: 'category'; category: string; name: string };
-type MapItem = { key: string; label: string; spent: number; next: Zoom };
-
 /**
- * The year's spending by category as tiles sized by amount: the biggest blocks are where the money went.
- * "Other" opens the smaller categories. A category opens as a list of what the money went on.
+ * The year's spending by category as bars, longest first. Each bar is split into its subcategories in shades of the
+ * category's colour, so both levels read at a glance; tapping a bar opens the category.
  */
-function MoneyMap({ rows, months, year, money, p, onDetails }: { rows: CategoryYear[]; months: MonthRecord[]; year: number; money: (n: number) => string; p: Palette; onDetails: (category: string) => void }) {
-  const [width, setWidth] = useState(0);
-  const [zoom, setZoom] = useState<Zoom>({ level: 'all' });
-  const height = 260;
-  const top = rows.length > 9 ? rows.slice(0, 8) : rows;
-  const rest = rows.length > 9 ? rows.slice(8) : [];
-  const toItem = (r: CategoryYear): MapItem => ({ key: r.id, label: r.name, spent: r.spent, next: { level: 'category', category: r.id, name: r.name } });
-  const items: MapItem[] = zoom.level === 'all'
-    ? [...top.map(toItem), ...(rest.length ? [{ key: '__other', label: tr('Other'), spent: rest.reduce((s, r) => s + r.spent, 0), next: { level: 'other' } as Zoom }] : [])]
-    : zoom.level === 'other' ? rest.map(toItem) : [];
-  const total = items.reduce((s, x) => s + x.spent, 0);
-  const tiles = width > 0 && items.length ? treemap(items, (x) => x.spent, width, height) : [];
-  const baseIndex = zoom.level === 'other' ? 8 : 0;
-
-  const crumbs: { label: string; to: Zoom }[] = [{ label: tr('All'), to: { level: 'all' } }];
-  if (zoom.level === 'other' || (zoom.level === 'category' && rest.some((r) => r.id === zoom.category))) crumbs.push({ label: tr('Other'), to: { level: 'other' } });
-  if (zoom.level === 'category') crumbs.push({ label: zoom.name, to: zoom });
-
+function CategoryBars({ rows, money, p, onOpen }: { rows: CategoryYear[]; money: (n: number) => string; p: Palette; onOpen: (id: string) => void }) {
+  const max = Math.max(1, ...rows.map((r) => r.spent));
+  const total = rows.reduce((sum, r) => sum + r.spent, 0);
   return (
-    <View style={{ gap: space.sm }}>
-      {zoom.level !== 'all' && (
-        <View style={styles.crumbs}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={styles.crumbRow}>
-            {crumbs.map((c, i) => (
-              <View key={i} style={styles.crumbRow}>
-                {i > 0 && <Feather name="chevron-right" size={14} color={p.textTertiary} />}
-                <Pressable onPress={() => setZoom(c.to)} hitSlop={8} disabled={i === crumbs.length - 1}>
-                  <Text style={[t.caption, { color: i === crumbs.length - 1 ? p.text : p.accent, fontWeight: '600' }]} numberOfLines={1}>
-                    {c.label}
-                  </Text>
-                </Pressable>
-              </View>
-            ))}
-          </ScrollView>
-          {zoom.level === 'category' && (
-            <Pressable onPress={() => onDetails(zoom.category)} hitSlop={8}>
-              <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('By month')}</Text>
-            </Pressable>
-          )}
-        </View>
-      )}
-      {zoom.level === 'category' ? (
-        <SpendList key={zoom.category} category={zoom.category} months={months} year={year} money={money} p={p} />
-      ) : (
-        <>
-          <View style={{ marginHorizontal: space.lg, height, borderRadius: 16, overflow: 'hidden', backgroundColor: p.fill }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-            {tiles.map((tile, i) => {
-              const item = tile.item;
-              const showName = tile.width > 56 && tile.height > 30;
-              return (
-                <Pressable
-                  key={item.key}
-                  onPress={() => setZoom(item.next)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${item.label}: ${money(item.spent)}`}
-                  style={({ pressed }) => [
-                    styles.tile,
-                    { left: tile.x, top: tile.y, width: tile.width, height: tile.height, backgroundColor: item.key === '__other' ? OTHER : SERIES[(baseIndex + i) % SERIES.length], opacity: pressed ? 0.8 : 1 },
-                  ]}
-                >
-                  {showName && (
-                    <>
-                      <Text style={[t.caption, styles.tileText, { fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                        {item.label}
-                      </Text>
-                      {tile.height > 52 && (
-                        <Text style={[t.caption, styles.tileText]} numberOfLines={1}>
-                          {money(item.spent)} · {Math.round((item.spent / Math.max(total, 1)) * 100)}%
-                        </Text>
-                      )}
-                    </>
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
-          <Text style={[t.caption, { color: p.textTertiary, paddingHorizontal: space.xl }]}>{tr('Tap a category to see what the money went on.')}</Text>
-        </>
-      )}
-    </View>
-  );
-}
-
-/**
- * What a category's money went on in a year, biggest first: each subcategory or note with its total, how often
- * and the average. Tap a line to see every payment; press and hold lines to put them together under one name.
- */
-function SpendList({ category, months, year, money, p }: { category: string; months: MonthRecord[]; year: number; money: (n: number) => string; p: Palette }) {
-  const aliases = useBudgetStore((s) => s.settings.spendGroups);
-  const updateSettings = useBudgetStore((s) => s.updateSettings);
-  const [open, setOpen] = useState<string | null>(null);
-  const [picked, setPicked] = useState<SpendGroup[] | null>(null);
-  const [groupName, setGroupName] = useState('');
-  const [query, setQuery] = useState('');
-  const [showAll, setShowAll] = useState(false);
-  const groups = useMemo(() => yearSpendGroups(months, year, category, undefined, aliases), [months, year, category, aliases]);
-  const total = groups.reduce((s, g) => s + g.spent, 0);
-  const max = Math.max(1, ...groups.map((g) => g.spent));
-  const q = query.trim().toLowerCase();
-  const matching = q ? groups.filter((g) => g.name.toLowerCase().includes(q) || g.members.some((m) => m.toLowerCase().includes(q))) : groups;
-  const shown = showAll || q ? matching : matching.slice(0, 12);
-  const prefix = aliasKey(category, '');
-  const keyOf = (g: SpendGroup) => g.name.toLowerCase();
-  const isPicked = (g: SpendGroup) => !!picked?.some((x) => keyOf(x) === keyOf(g));
-  const date = (iso: string) => new Date(iso).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' });
-
-  const press = (g: SpendGroup) => {
-    if (picked) {
-      const next = isPicked(g) ? picked.filter((x) => keyOf(x) !== keyOf(g)) : [...picked, g];
-      setPicked(next.length ? next : null);
-    } else setOpen(open === keyOf(g) ? null : keyOf(g));
-  };
-  const startPicking = (g: SpendGroup) => {
-    if (picked || !g.name) return;
-    triggerHaptic('selection');
-    setOpen(null);
-    setPicked([g]);
-    setGroupName(g.name);
-  };
-  const makeGroup = () => {
-    const name = groupName.trim();
-    if (!picked || !name) return;
-    const next = { ...aliases };
-    for (const g of picked) {
-      for (const member of g.members) next[aliasKey(category, member)] = name;
-      // Regrouping a group moves everything that was in it.
-      for (const [k, v] of Object.entries(aliases)) if (k.startsWith(prefix) && v.toLowerCase() === keyOf(g)) next[k] = name;
-    }
-    updateSettings({ spendGroups: next });
-    triggerHaptic('success');
-    setPicked(null);
-    setQuery('');
-  };
-  const ungroup = (g: SpendGroup) => {
-    updateSettings({ spendGroups: Object.fromEntries(Object.entries(aliases).filter(([k, v]) => !(k.startsWith(prefix) && v.toLowerCase() === keyOf(g)))) });
-    setOpen(null);
-  };
-
-  if (!groups.length) return <Text style={[t.body, styles.hint, { color: p.textSecondary }]}>{tr('No spending logged yet.')}</Text>;
-  return (
-    <View style={{ gap: space.sm }}>
-      {groups.length > 8 && (
-        <View style={[styles.search, { backgroundColor: p.fill }]}>
-          <Feather name="search" size={15} color={p.textTertiary} />
-          <TextInput value={query} onChangeText={setQuery} placeholder={tr('Find, like massage')} placeholderTextColor={p.textTertiary} autoCorrect={false} style={[t.body, { flex: 1, color: p.text, paddingVertical: 8 }]} />
-        </View>
-      )}
-      {picked ? (
-        <View style={[styles.groupBar, { backgroundColor: p.fill }]}>
-          <Text style={[t.caption, { color: p.textSecondary }]}>
-            {trn(picked.length, '{n} picked: tap others that are the same kind of spending.', '{n} picked: tap others that are the same kind of spending.')}
-          </Text>
-          <TextInput value={groupName} onChangeText={setGroupName} placeholder={tr('Group name')} placeholderTextColor={p.textTertiary} returnKeyType="done" onSubmitEditing={makeGroup} style={[t.body, styles.groupInput, { color: p.text, backgroundColor: p.elevated }]} />
-          <View style={styles.groupActions}>
-            <Pressable onPress={() => setPicked(null)} hitSlop={8}>
-              <Text style={[t.bodyStrong, { color: p.textSecondary }]}>{tr('Cancel')}</Text>
-            </Pressable>
-            <Pressable onPress={makeGroup} disabled={!groupName.trim()} hitSlop={8}>
-              <Text style={[t.bodyStrong, { color: groupName.trim() ? p.accent : p.textTertiary }]}>{picked.length > 1 ? tr('Group') : tr('Rename')}</Text>
-            </Pressable>
-          </View>
-        </View>
-      ) : (
-        <Text style={[t.caption, { color: p.textTertiary, paddingHorizontal: space.xl }]}>{tr('Tap a line to see each payment. Press and hold to put similar ones together.')}</Text>
-      )}
-      <View style={{ paddingHorizontal: space.xl }}>
-        {shown.map((g) => {
-          const chosen = isPicked(g);
-          const expanded = !picked && open === keyOf(g);
-          return (
-            <View key={keyOf(g) || '__none'} style={[styles.spendRow, { borderBottomColor: p.hairline }]}>
-              <Pressable onPress={() => press(g)} onLongPress={() => startPicking(g)} style={({ pressed }) => [{ gap: 6, opacity: pressed ? 0.6 : 1 }]} accessibilityRole="button" accessibilityState={picked ? { selected: chosen } : { expanded }}>
-                <View style={styles.line}>
-                  {picked && <Feather name={chosen ? 'check-circle' : 'circle'} size={18} color={chosen ? p.accent : p.textTertiary} />}
-                  {g.grouped && !picked && <Feather name="layers" size={14} color={p.textSecondary} />}
-                  <Text style={[t.body, { color: g.name ? p.text : p.textSecondary, flex: 1 }]} numberOfLines={1}>
-                    {g.name || tr('No note')}
-                  </Text>
-                  <Text style={[t.amount, { color: p.text }]}>{money(g.spent)}</Text>
-                </View>
-                <ProgressBar ratio={g.spent / max} color={p.accent} height={4} />
-                <Text style={[t.caption, { color: p.textSecondary }]}>
-                  {trn(g.count, '{n} time', '{n} times')}
-                  {g.count > 1 ? ` · ${tr('{amount} on average', { amount: money(g.spent / g.count) })}` : ''} · {Math.round((g.spent / Math.max(total, 1)) * 100)}%
-                </Text>
-              </Pressable>
-              {expanded && (
-                <View style={[styles.expenses, { backgroundColor: p.fill }]}>
-                  {g.expenses.map((e) => (
-                    <View key={e.id} style={styles.line}>
-                      <Text style={[t.caption, { color: p.textSecondary, width: 56 }]}>{date(e.date)}</Text>
-                      <Text style={[t.caption, { color: p.text, flex: 1 }]} numberOfLines={1}>
-                        {e.note || g.name || tr('No note')}
-                      </Text>
-                      <Text style={[t.caption, { color: p.text, fontWeight: '600' }]}>{money(e.amount)}</Text>
-                    </View>
-                  ))}
-                  {g.grouped && (
-                    <Pressable onPress={() => ungroup(g)} hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 4 }}>
-                      <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Ungroup')}</Text>
-                    </Pressable>
-                  )}
-                </View>
-              )}
+    <View style={{ paddingHorizontal: space.xl, gap: space.md }}>
+      {rows.map((row, i) => {
+        const color = SERIES[i % SERIES.length];
+        const subs = row.subcategories.filter((x) => x.spent > 0).sort((a, b) => b.spent - a.spent);
+        const parts = subs.length ? subs : [{ name: row.name, spent: row.spent }];
+        return (
+          <Pressable key={row.id} onPress={() => onOpen(row.id)} style={({ pressed }) => [{ gap: 6, opacity: pressed ? 0.6 : 1 }]} accessibilityRole="button" accessibilityLabel={`${row.name}: ${money(row.spent)}`}>
+            <View style={styles.line}>
+              <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>{row.name}</Text>
+              <Text style={[t.amount, { color: p.text }]}>{money(row.spent)}</Text>
+              <Text style={[t.caption, { color: p.textSecondary, width: 36, textAlign: 'right' }]}>{Math.round((row.spent / Math.max(total, 1)) * 100)}%</Text>
             </View>
-          );
-        })}
-      </View>
-      {!q && matching.length > shown.length && (
-        <Pressable onPress={() => setShowAll(true)} hitSlop={8} style={{ alignSelf: 'center', paddingVertical: space.sm }}>
-          <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Show all {n}', { n: matching.length })}</Text>
-        </Pressable>
-      )}
-      {q && matching.length === 0 && <Text style={[t.caption, { color: p.textSecondary, paddingHorizontal: space.xl }]}>{tr('Nothing matches.')}</Text>}
+            <View style={[styles.stackBar, { width: `${Math.max(2, (row.spent / max) * 100)}%` }]}>
+              {parts.map((part, j) => (
+                <View key={part.name || j} style={{ flex: Math.max(part.spent, 0.0001), backgroundColor: color, opacity: Math.max(0.35, 1 - j * 0.16) }} />
+              ))}
+            </View>
+            <Text style={[t.caption, { color: p.textSecondary }]} numberOfLines={1}>
+              {parts.slice(0, 4).map((part) => `${part.name || tr('Other')} ${money(part.spent)}`).join(' · ')}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -1127,53 +913,6 @@ function YearSearch({ months, year, money, p }: { months: MonthRecord[]; year: n
         </View>
       )}
     </View>
-  );
-}
-
-/** A trip or tag across the year: by category, then every payment. */
-function TagSheet({ tag, year, money, p, onClose }: { tag: YearTag | null; year: number; money: (n: number) => string; p: Palette; onClose: () => void }) {
-  const max = tag ? Math.max(1, ...tag.categories.map((c) => c.spent)) : 1;
-  const date = (iso: string) => new Date(iso).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' });
-  return (
-    <Sheet visible={!!tag} onClose={onClose}>
-      {tag && (
-        <ScrollView contentContainerStyle={styles.sheet}>
-          <View style={styles.line}>
-            <Feather name={tagKind(tag.tag) === 'trip' ? 'map-pin' : tagKind(tag.tag) === 'event' ? 'gift' : 'tag'} size={18} color={p.accent} />
-            <Text style={[t.title, { color: p.text, flex: 1 }]} numberOfLines={1}>
-              {tagLabel(tag.tag)}{tag.tag.includes(String(year)) ? '' : ` · ${year}`}
-            </Text>
-            <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={tr('Close')}>
-              <Feather name="x" size={22} color={p.textSecondary} />
-            </Pressable>
-          </View>
-          <Text style={[t.body, { color: p.textSecondary }]}>
-            {money(tag.spent)} · {trn(tag.count, '{n} time', '{n} times')}
-          </Text>
-          <Text style={[t.overline, { color: p.textSecondary, marginTop: space.md }]}>{tr('By category')}</Text>
-          {tag.categories.map((c) => (
-            <View key={c.name} style={{ gap: 6, paddingVertical: space.xs }}>
-              <View style={styles.line}>
-                <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>{c.name || tr('Uncategorized')}</Text>
-                <Text style={[t.amount, { color: p.text }]}>{money(c.spent)}</Text>
-              </View>
-              <ProgressBar ratio={c.spent / max} color={p.accent} height={4} />
-            </View>
-          ))}
-          <Text style={[t.overline, { color: p.textSecondary, marginTop: space.md }]}>{tr('Payments')}</Text>
-          {tag.expenses.map((e) => (
-            <View key={e.id} style={[styles.line, { paddingVertical: 6 }]}>
-              <Text style={[t.caption, { color: p.textSecondary, width: 56 }]}>{date(e.date)}</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={[t.caption, { color: p.text }]} numberOfLines={1}>{e.note || e.category}</Text>
-                <Text style={[t.caption, { color: p.textTertiary }]} numberOfLines={1}>{e.subcategory ? `${e.category} › ${e.subcategory}` : e.category}</Text>
-              </View>
-              <Text style={[t.caption, { color: p.text, fontWeight: '600' }]}>{money(e.amount)}</Text>
-            </View>
-          ))}
-        </ScrollView>
-      )}
-    </Sheet>
   );
 }
 
@@ -1357,6 +1096,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'baseline', gap: space.md },
   shareRow: { paddingHorizontal: space.xl, paddingVertical: space.sm, gap: 6 },
   dayChart: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, paddingHorizontal: space.xl },
+  stackBar: { flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', gap: 2 },
   yearCard: { marginHorizontal: space.lg, marginBottom: space.md, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.md },
   yearStats: { flexDirection: 'row' },
   itemRow: { paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth },
