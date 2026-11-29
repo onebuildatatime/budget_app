@@ -66,7 +66,7 @@ export function NewBudgetSheet({
   const create = () => {
     let record: MonthRecord;
     if (start === 'copy' && source) {
-      record = copyMonth(source, monthId);
+      record = copyMonth(source, monthId, true, goals);
     } else {
       record = createEmptyMonth(monthId, String(incomeValue), currencyCode);
       if (start === 'template') record.categories = buildTemplateCategories(incomeValue);

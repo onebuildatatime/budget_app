@@ -9,13 +9,10 @@ import {
   getMonthLabel,
   getTotalPlanned,
   getTotalSpent,
-  sortTransactions,
-  type Transaction,
 } from '../../budgetModel';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, Button } from '../ui/primitives';
 import { MonthSwitcher } from '../ui/MonthSwitcher';
-import { TransactionRow } from '../ui/TransactionRow';
 import { BudgetPill } from '../ui/BudgetPill';
 import { appLocale } from '../logic/locale';
 import { tr, trn } from '../i18n';
@@ -32,8 +29,6 @@ export function HomeScreen({
   onCreateBudget,
   onEditBudget,
   onOpenCategory,
-  onSeeAll,
-  onEditTransaction,
   onOpenTrends,
   onImportCsv,
   onAddExpense,
@@ -45,8 +40,6 @@ export function HomeScreen({
   onCreateBudget: () => void;
   onEditBudget: () => void;
   onOpenCategory: (categoryId: string) => void;
-  onSeeAll: () => void;
-  onEditTransaction: (tx: Transaction) => void;
   onOpenTrends: () => void;
   onImportCsv: () => void;
   onAddExpense: () => void;
@@ -119,8 +112,6 @@ export function HomeScreen({
         tripName={trip ? book?.name : undefined}
         onOpenCategory={onOpenCategory}
         onEditBudget={onEditBudget}
-        onSeeAll={onSeeAll}
-        onEditTransaction={onEditTransaction}
       />
     );
   }
@@ -131,7 +122,6 @@ export function HomeScreen({
   const left = planned - spent;
   const ratio = planned > 0 ? spent / planned : 0;
   const categoryNames = new Map(month.categories.map((c) => [c.id, c.name]));
-  const recent = sortTransactions(month.transactions, 'recent').slice(0, 5);
   const uncategorised = month.transactions
     .filter((x) => x.kind !== 'income' && !categoryNames.has(x.categoryId))
     .reduce((sum, x) => sum + x.amount, 0);
@@ -201,22 +191,6 @@ export function HomeScreen({
             </View>
           </View>
         )}
-        <HomeSection title={tr('Recent')} right={recent.length > 0 ? <Link label={tr('See all')} onPress={onSeeAll} /> : undefined} />
-        {recent.length === 0 ? (
-          <Text style={[t.body, { color: p.textSecondary, paddingHorizontal: space.xl }]}>
-            {tr('Nothing yet. Tap + to log your first expense.')}
-          </Text>
-        ) : (
-          <View style={[styles.activityGroup, { backgroundColor: p.elevated, borderColor: p.hairline }]}>{recent.map((tx) => (
-            <TransactionRow
-              key={tx.id}
-              transaction={tx}
-              categoryName={categoryNames.get(tx.categoryId) ?? tr('Uncategorised')}
-              currencyCode={currencyCode}
-              onPress={() => onEditTransaction(tx)}
-            />
-          ))}</View>
-        )}
         <View style={styles.secondaryActions}>
           <Link label={tr('Trends')} onPress={onOpenTrends} />
           <Link label={tr('Import from file')} onPress={onImportCsv} />
@@ -249,7 +223,6 @@ const styles = StyleSheet.create({
   period: { alignSelf: 'flex-start', marginLeft: -space.sm, marginTop: space.sm },
   addExpense: { marginHorizontal: space.xl, marginTop: space.md, height: 54, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.md },
-  activityGroup: { marginHorizontal: space.xl, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   category: {
     paddingHorizontal: space.lg,
     paddingVertical: space.md,

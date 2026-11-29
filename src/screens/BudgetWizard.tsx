@@ -20,6 +20,7 @@ import {
   type MonthlyTemplateId,
   type TripTemplateId,
 } from '../budgetTemplate';
+import { useBudgetStore } from '../store/useBudgetStore';
 import { copyMonth } from '../logic/rollover';
 import { formatTripRange, tripLength } from '../logic/period';
 import type { BudgetKind, Conversion, TripDates } from '../logic/books';
@@ -64,6 +65,7 @@ export function BudgetWizard({
   copySource,
   onCreate,
   onCancel,
+  onImport,
 }: {
   monthId: string;
   defaultCurrency: string;
@@ -71,6 +73,8 @@ export function BudgetWizard({
   copySource?: { budgetName: string; month: MonthRecord };
   onCreate: (result: WizardResult) => void;
   onCancel?: () => void;
+  /** Offers building the budget from a file instead (bank export or budget sheet). */
+  onImport?: () => void;
 }) {
   const p = usePalette();
   const [step, setStep] = useState(0);
@@ -141,7 +145,7 @@ export function BudgetWizard({
     const recordMonthId = kind === 'trip' && tripDates ? tripDates.start.slice(0, 7) : monthId;
     let record: MonthRecord;
     if (kind === 'monthly' && start === 'copy' && copySource) {
-      record = { ...copyMonth(copySource.month, recordMonthId, false), monthlyLimit: String(value), currencyCode };
+      record = { ...copyMonth(copySource.month, recordMonthId, false, useBudgetStore.getState().goals), monthlyLimit: String(value), currencyCode };
     } else {
       record = createEmptyMonth(recordMonthId, String(value), currencyCode);
       if (start === 'template') {
@@ -252,6 +256,14 @@ export function BudgetWizard({
               detail={tr('One total for a set of dates: a holiday, a wedding, a move.')}
               onPress={() => chooseKind('trip')}
             />
+            {onImport && (
+              <KindCard
+                icon="upload"
+                title={tr('Import from file')}
+                detail={tr('Start from a bank export or a budget sheet: CSV, Excel or PDF.')}
+                onPress={onImport}
+              />
+            )}
           </>
         )}
 

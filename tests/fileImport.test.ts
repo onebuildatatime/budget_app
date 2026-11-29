@@ -100,8 +100,8 @@ test('budget PDFs are rebuilt into worksheet rows from word positions', () => {
   assert.equal(table.worksheet?.monthId, '2025-09');
   assert.deepEqual(table.worksheet?.categories.map((c) => [c.name, c.planned]), [['Shared household and living', 500]]);
   assert.deepEqual(table.rows, [
-    ['09/01/2025', '60', 'Expense', 'Shared household and living', 'Shared household · Groceries'],
-    ['09/03/2025', '150', 'Expense', 'Shared household and living', 'Phone and internet'],
+    ['09/01/2025', '60', 'Expense', 'Shared household and living', 'Shared household', 'Groceries'],
+    ['09/03/2025', '150', 'Expense', 'Shared household and living', 'Phone and internet', ''],
   ]);
 });
 

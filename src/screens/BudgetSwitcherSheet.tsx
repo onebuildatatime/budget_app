@@ -20,11 +20,13 @@ export function BudgetSwitcherSheet({
   monthId,
   startInNew = false,
   onClose,
+  onImport,
 }: {
   visible: boolean;
   monthId: string;
   startInNew?: boolean;
   onClose: () => void;
+  onImport: () => void;
 }) {
   const [mode, setMode] = useState<Mode>({ kind: 'list' });
   const months = useBudgetStore((s) => s.months);
@@ -58,6 +60,7 @@ export function BudgetSwitcherSheet({
           defaultCurrency={currencyCode}
           copySource={copySource}
           onCancel={() => (startInNew ? onClose() : setMode({ kind: 'list' }))}
+          onImport={onImport}
           onCreate={(result) => {
             createBudget(result);
             triggerHaptic('success');

@@ -133,6 +133,33 @@ test('import navigation retains the imported budget and month until consumed', (
   assert.equal(useImportNavigation.getState().destination, null);
 });
 
+test('worksheet line items become subcategories, with budgets only when the lines make up the plan', () => {
+  const text = [
+    'Dec2026', '11/30/2026 12/30/2026',
+    'Date,,,Goal,Actual Income,Remaining', 'Net Disposable Income,,,0.00,0.00,0.00',
+    'Date,,,Budget Spent,Actual Budget,Remaining',
+    ',Planned,,270.00,270.00,0.00',
+    '12/01/2026,Planned,Christmas,120.00,120.00,0.00,,,,',
+    '12/01/2026,Planned,Anniversary ,150.00,150.00,0.00,,,,',
+    ',Lifestyle,,15.30,275.00,259.70',
+    '12/01/2026,Groceries,Small unexpected,12.15,12.15,0.00,,,,',
+    '11/24/2026,fruits,small unexpected ,3.15,3.15,0.00,,,,',
+    'Total Expenditure,,,285.30,545.00,259.70',
+  ].join('\n');
+  const table = parseCsv(text);
+  const map = suggestCsvMapping(table.headers);
+  const rows = prepareCsvImport(table, map, csvStarterMonths(table, map, 'EUR', 'mdy'), 'EUR', true, 'mdy');
+  const month = createWorksheetBudget(rows, 'EUR', table.worksheet!)[0];
+  const [planned, lifestyle] = month.categories;
+  assert.deepEqual(planned.subcategories, ['Christmas', 'Anniversary']);
+  assert.deepEqual(planned.subcategoryBudgets, { Christmas: 120, Anniversary: 150 });
+  assert.deepEqual(lifestyle.subcategories, ['Small unexpected'], 'names are matched without case or spaces');
+  assert.equal(lifestyle.subcategoryBudgets, undefined, 'spending lines are not a plan for the category');
+  assert.deepEqual(month.transactions.map((tx) => [tx.note, tx.subcategory]), [
+    ['', 'Christmas'], ['', 'Anniversary'], ['Groceries', 'Small unexpected'], ['fruits', 'Small unexpected'],
+  ]);
+});
+
 test('Numbers worksheet imports plans without counting subtotals or income summaries as transactions', () => {
   const text = ['May 2026', 'Budget', 'Date,,,Goal,Actual Income,Remaining', 'Net Disposable Income,,,3000,2800,200', 'Date,,,Budget Spent,Actual Budget,Remaining', ',Food,,30,200,170', '5/12/2026,Store,Groceries,10,10,0,,,,', '4/30/2026,Cafe,,20,20,0,,,,', ',Travel,,0,50,50', 'Total Expenditure,,,30,250,220', ',Saving,,50,100,50'].join('\n');
   const table = parseCsv(text);

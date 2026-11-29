@@ -83,7 +83,7 @@ interface BudgetState extends BudgetAppState {
     patch: { name: string; currencyCode: string; trip?: TripDates; conversion?: Conversion | null },
   ) => void;
   deleteBudget: (id: string) => void;
-  /** Replaces everything with a single first budget (onboarding). */
+  /** Replaces the budgets with a single first budget (onboarding). Goals and accounts are kept unless `accounts` has some. */
   startWith: (book: NewBook, accounts: BankAccount[]) => void;
   restoreBackup: (data: BackupData) => void;
   markOnboarded: () => void;
@@ -143,8 +143,7 @@ export const useBudgetStore = create<BudgetState>()(
           const id = createId('budget');
           set((state) => ({
             ...loadBooks([{ id, ...book }], id, state.preferences),
-            accounts,
-            goals: [],
+            accounts: accounts.length > 0 ? accounts : state.accounts,
             onboarded: true,
             updatedAt: Date.now(),
           }));

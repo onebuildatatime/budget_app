@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
-import { compareMonthIds, createId, currency, inferThemeId, type Goal } from '../../budgetModel';
-import { goalSources } from '../logic/goals';
+import { createId, currency, inferThemeId, type Goal } from '../../budgetModel';
+import { goalSourcesInBudgets } from '../logic/goals';
 import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, LargeTitle, ProgressBar, Button } from '../ui/primitives';
@@ -14,9 +14,14 @@ import { tr, trn } from '../i18n';
 export function GoalsScreen() {
   const p = usePalette();
   const goals = useBudgetStore((s) => s.goals);
+  // Goals are shared by every budget, so links from all of them count.
+  const budgets = useBudgetStore((s) => s.budgets);
+  const activeBudgetId = useBudgetStore((s) => s.activeBudgetId);
   const months = useBudgetStore((s) => s.months);
-  const latest = [...months].sort((a, b) => compareMonthIds(b.id, a.id))[0];
-  const sources = goalSources(latest?.categories ?? []);
+  const sources = useMemo(
+    () => goalSourcesInBudgets(budgets.map((b) => (b.id === activeBudgetId ? { ...b, months } : b))),
+    [budgets, activeBudgetId, months],
+  );
   const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
   const updateState = useBudgetStore((s) => s.updateState);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -156,15 +161,23 @@ export function GoalsScreen() {
   );
 }
 
-function GoalFormSheet({
+/**
+ * Creates or edits a goal. `defaults` fill a new goal's name and target; `forLink` hides "Saved so far", since a
+ * goal made for a category starts with what that category has already spent this month.
+ */
+export function GoalFormSheet({
   goal,
   index,
+  defaults,
+  forLink = false,
   onSave,
   onDelete,
   onClose,
 }: {
   goal: Goal | 'new' | null;
   index: number;
+  defaults?: { name: string; target: number };
+  forLink?: boolean;
   onSave: (goal: Goal) => void;
   onDelete: (id: string) => void;
   onClose: () => void;
@@ -179,10 +192,10 @@ function GoalFormSheet({
   useEffect(() => {
     if (!goal) return;
     setConfirmDelete(false);
-    setName(isNew ? '' : goal.name);
-    setTarget(isNew ? '' : String(goal.target));
+    setName(isNew ? defaults?.name ?? '' : goal.name);
+    setTarget(isNew ? (defaults && defaults.target > 0 ? String(Math.round(defaults.target * 100) / 100) : '') : String(goal.target));
     setSaved(isNew ? '' : String(goal.saved));
-  }, [goal, isNew]);
+  }, [goal, isNew, defaults]);
 
   const valid = name.trim().length > 0 && toAmount(target) > 0;
 
@@ -227,7 +240,7 @@ function GoalFormSheet({
               style={[t.amount, styles.field, { color: p.text, backgroundColor: p.fill }]}
             />
           </View>
-          <View style={{ flex: 1 }}>
+          {!forLink && <View style={{ flex: 1 }}>
             <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{tr('Saved so far')}</Text>
             <TextInput
               value={saved}
@@ -237,7 +250,7 @@ function GoalFormSheet({
               keyboardType="decimal-pad"
               style={[t.amount, styles.field, { color: p.text, backgroundColor: p.fill }]}
             />
-          </View>
+          </View>}
         </View>
         <View style={{ marginTop: space.xl }}>
           <Button label={isNew ? tr('Create goal') : tr('Save')} onPress={submit} disabled={!valid} />

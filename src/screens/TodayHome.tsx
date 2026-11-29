@@ -1,13 +1,12 @@
 import React from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { currency, sortTransactions, type MonthRecord, type Transaction } from '../../budgetModel';
+import { currency, type MonthRecord } from '../../budgetModel';
 import { dailyPlan, type Envelope } from '../logic/daily';
 import type { Period } from '../logic/period';
 import { appLocale } from '../logic/locale';
 import { usePalette, type as t, space, type Palette } from '../ui/theme';
 import { Screen } from '../ui/primitives';
-import { TransactionRow } from '../ui/TransactionRow';
 import { tr, trn } from '../i18n';
 
 const BAR_HEIGHT = 72;
@@ -37,8 +36,6 @@ export function TodayHome({
   tripName,
   onOpenCategory,
   onEditBudget,
-  onSeeAll,
-  onEditTransaction,
 }: {
   month: MonthRecord;
   period: Period;
@@ -51,8 +48,6 @@ export function TodayHome({
   tripName?: string;
   onOpenCategory: (categoryId: string) => void;
   onEditBudget: () => void;
-  onSeeAll: () => void;
-  onEditTransaction: (tx: Transaction) => void;
 }) {
   const p = usePalette();
   const plan = dailyPlan(month, period);
@@ -70,8 +65,6 @@ export function TodayHome({
   const dayCount = tr('Day {day} of {total}', { day: String(plan.todayIndex + 1), total: String(totalDays) });
   const dayMonth = (d: Date) => d.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
   const dayAt = (i: number) => new Date(period.start.getFullYear(), period.start.getMonth(), period.start.getDate() + i);
-  const categoryNames = new Map(month.categories.map((c) => [c.id, c.name]));
-  const recent = sortTransactions(month.transactions, 'recent').slice(0, 3);
   const envelopesLeft = plan.envelopes.reduce((sum, e) => sum + Math.max(e.left, 0), 0);
   const envelopesPlanned = plan.envelopes.reduce((sum, e) => sum + e.category.planned, 0);
 
@@ -265,23 +258,6 @@ export function TodayHome({
               ))}
             </ScrollView>
           </>
-        )}
-
-        <Section title={tr('Recent')} onPress={recent.length ? onSeeAll : undefined} action={tr('See all')} />
-        {recent.length === 0 ? (
-          <Text style={[t.body, { color: p.textSecondary, paddingHorizontal: space.xl }]}>{tr('Nothing yet. Tap + to log your first expense.')}</Text>
-        ) : (
-          <View style={[styles.list, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
-            {recent.map((tx) => (
-              <TransactionRow
-                key={tx.id}
-                transaction={tx}
-                categoryName={categoryNames.get(tx.categoryId) ?? tr('Uncategorised')}
-                currencyCode={currencyCode}
-                onPress={() => onEditTransaction(tx)}
-              />
-            ))}
-          </View>
         )}
       </ScrollView>
     </Screen>

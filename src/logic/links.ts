@@ -1,5 +1,6 @@
 /** A new expense to fill in, from a Siri or Shortcuts link: budgetbuddy://add?amount=12.5&note=Coffee */
-export type ExpenseDraft = { amount: string; note: string };
+/** A new expense with some fields filled in: from Siri or a link, or started inside a category. */
+export type ExpenseDraft = { amount: string; note: string; categoryId?: string; subcategory?: string };
 
 export function parseAddLink(url: string): ExpenseDraft | null {
   const match = url.match(/^budgetbuddy:\/\/add\/?(?:\?(.*))?$/i);

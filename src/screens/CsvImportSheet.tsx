@@ -37,7 +37,6 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
   const [positiveIsIncome, setPositiveIsIncome] = useState(true);
   const [dateOrder, setDateOrder] = useState<CsvDateOrder>(() => inferCsvDateOrder(table, suggestCsvMapping(table.headers)));
   const [decimal, setDecimal] = useState<CsvDecimal>('dot');
-  const [preview, setPreview] = useState(false);
   const [error, setError] = useState('');
   const [selecting, setSelecting] = useState<CsvField | null>(null);
   const [showMapping, setShowMapping] = useState(() => {
@@ -49,6 +48,7 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
     { key: 'date', label: tr('Date') }, { key: 'amount', label: tr('Amount') },
     { key: 'debit', label: tr('Debit') }, { key: 'credit', label: tr('Credit') },
     { key: 'type', label: tr('Type') }, { key: 'category', label: tr('Category') },
+    { key: 'subcategory', label: tr('Subcategory') },
     { key: 'note', label: tr('Note') }, { key: 'currency', label: tr('Currency') },
   ];
   const importMonths = useMemo(() => {
@@ -58,21 +58,23 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
   const rows = useMemo(() => {
     try { if (planOnly && isWorksheet) return isValidMonthId(targetMonth) ? [] : null; return prepareCsvImport(table, mapping, importMonths, currency, positiveIsIncome, dateOrder, decimal, isWorksheet ? targetMonth : undefined); } catch { return null; }
   }, [table, mapping, importMonths, currency, positiveIsIncome, dateOrder, decimal, isWorksheet, targetMonth, planOnly]);
-  const prepare = () => {
+  /** Checks the choices, then imports straight away. */
+  const importNow = () => {
     try {
       if (!currencyOptions.some((option) => option.code === currency)) throw new Error(tr('Enter a valid three-letter currency code.'));
       if (planOnly && isWorksheet) {
         if (!isValidMonthId(targetMonth)) throw new Error(tr('Enter a valid budget month in YYYY-MM format.'));
       } else prepareCsvImport(table, mapping, importMonths, currency, positiveIsIncome, dateOrder, decimal, isWorksheet ? targetMonth : undefined);
-      setError(''); setPreview(true);
+      setError('');
     }
-    catch (e) { if (!isWorksheet) setShowMapping(true); setError(e instanceof Error ? e.message : tr('Something went wrong.')); }
+    catch (e) { if (!isWorksheet) setShowMapping(true); setError(e instanceof Error ? e.message : tr('Something went wrong.')); return; }
+    commit();
   };
   const commit = () => {
     const state = useBudgetStore.getState();
     if (state.activeBudgetId !== targetId) { setError(tr('The selected budget changed. Please choose the file again.')); return; }
     try {
-      if (createBudget && (state.onboarded || state.budgets.length > 1 || state.accounts.length > 0 || state.goals.length > 0 || state.months.some((month) => Number(month.monthlyLimit) > 0 || month.categories.length > 0 || month.transactions.length > 0))) {
+      if (createBudget && (state.onboarded || state.budgets.length > 1 || state.months.some((month) => Number(month.monthlyLimit) > 0 || month.categories.length > 0 || month.transactions.length > 0))) {
         throw new Error(tr('The selected budget changed. Please choose the file again.'));
       }
       const currentCurrency = newBudget ? currency : state.preferences.currencyCode;
@@ -95,7 +97,7 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
       const importedMonth = table.worksheet ? targetMonth : [...currentRows.map((row) => row.monthId)].sort().at(-1);
       if (importedMonth) useImportNavigation.getState().showImport({ budgetId: useBudgetStore.getState().activeBudgetId, monthId: importedMonth });
       onImported(currentRows.length, planOnly && isWorksheet);
-    } catch (e) { setError(e instanceof Error ? e.message : tr('Something went wrong.')); setPreview(false); }
+    } catch (e) { setError(e instanceof Error ? e.message : tr('Something went wrong.')); }
   };
   return (
     <Sheet visible onClose={onClose}>
@@ -103,7 +105,6 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
         <Text style={[t.title, { color: p.text }]}>{tr('Import from file')}</Text>
         <Text style={[t.body, { color: p.textSecondary }]}>{isWorksheet ? (intoCurrent ? tr('Budget worksheet detected. It will be added as a month of {name}.', { name: book?.name ?? '' }) : tr('Numbers budget detected. A separate budget will be created.')) : createBudget ? tr('Create a budget from your transactions.') : tr('Import into {name} ({currency}).', { name: book?.name ?? '', currency })}</Text>
         {!!table.bank && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{bank} export recognised. Columns are matched for you.', { bank: table.bank })}</Text>}
-        {!preview ? (
           <>
             {canAddToCurrent && <View style={{ gap: space.sm }}>
               {([true, false] as const).map((current) => <Pressable key={String(current)} accessibilityRole="radio" accessibilityState={{ checked: intoCurrent === current }} onPress={() => { setIntoCurrent(current); setError(''); }} style={{ backgroundColor: intoCurrent === current ? p.accent : p.fill, padding: space.md, borderRadius: 10 }}><Text style={[t.body, { color: intoCurrent === current ? p.onAccent : p.text }]}>{current ? tr('Add to {name}', { name: book?.name ?? '' }) : tr('Create a new budget')}</Text></Pressable>)}
@@ -148,26 +149,8 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
             {!isWorksheet && showMapping && <Pressable accessibilityRole="button" onPress={() => { setDecimal(decimal === 'dot' ? 'comma' : 'dot'); setError(''); }}><Text style={[t.body, { color: p.accent }]}>{tr('Decimal separator')}: {decimal === 'dot' ? '1.25' : '1,25'}  ›</Text></Pressable>}
             {hasSlashDates && !planOnly && (isWorksheet || showMapping || dateOrder === null) && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Use YYYY-MM-DD dates or choose a date order above.')}</Text>}
             {mapping.currency === null && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Amounts are assumed to be in {currency}.', { currency })}</Text>}
-            <Button label={tr('Preview import')} onPress={prepare} />
+            <Button label={planOnly && isWorksheet && !intoCurrent ? tr('Create budget') : planOnly && isWorksheet ? tr('Add month') : tr('Add transactions')} onPress={importNow} />
           </>
-        ) : rows && (
-          <>
-            <Text style={[t.body, { color: p.text }]}>{planOnly && isWorksheet ? tr('No transactions will be imported.') : tr('{n} transactions ready to add.', { n: rows.length })}</Text>
-            {table.worksheet && <>
-              <Text style={[t.body, { color: p.text }]}>{tr('Budget month')}: {targetMonth} · {tr('Income goal')}: {table.worksheet.incomeGoal.toFixed(2)} {currency}</Text>
-              {rows.some((row) => row.date.slice(0, 7) !== targetMonth) && <Text style={[t.body, { color: p.warning }]}>{tr('Some transactions are dated outside this budget month. They will still count toward this budget.')}</Text>}
-              {table.worksheet.categories.map((category) => <Text key={category.name} style={[t.caption, { color: p.textSecondary }]}>{category.name}: {category.planned.toFixed(2)} {currency}</Text>)}
-              {!planOnly && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Actual income and savings summaries are not imported. Transactions retain their original dates in the selected budget month.')}</Text>}
-            </>}
-            {rows.slice(0, 50).map((r, i) => <Text key={i} style={[t.caption, { color: p.textSecondary }]}>{new Date(Number(r.date.slice(0, 4)), Number(r.date.slice(5, 7)) - 1, Number(r.date.slice(8, 10)), 12).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' })} · {r.kind === 'income' ? '+' : '−'}{r.amount.toFixed(2)} {currency} · {r.category || tr('Uncategorised')} {r.note ? `· ${r.note}` : ''}</Text>)}
-            {rows.length > 50 && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Showing the first 50 transactions.')}</Text>}
-            <Text style={[t.caption, { color: p.textSecondary }]}>{isWorksheet ? tr('Review all amounts before creating this budget.') : createBudget ? tr('Categories start at zero. Set your budget amounts after importing.') : tr('Unmatched categories become uncategorised. Importing twice creates duplicates.')}</Text>
-            {!newBudget && rows.some((row) => !months.some((month) => month.id === row.monthId)) && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Missing months will be created with zero budget amounts.')}</Text>}
-            <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Account, subcategory and repeat details are not imported.')}</Text>
-            <Button label={planOnly && isWorksheet && !intoCurrent ? tr('Create budget') : planOnly && isWorksheet ? tr('Add month') : tr('Add transactions')} onPress={commit} />
-            <Button label={tr('Back')} variant="secondary" onPress={() => { setPreview(false); setError(''); }} />
-          </>
-        )}
         {!!error && <Text accessibilityRole="alert" style={[t.caption, { color: p.negative }]}>{error}</Text>}
         <Button label={tr('Cancel')} variant="secondary" onPress={onClose} />
       </ScrollView>

@@ -3,16 +3,21 @@ import {
   buildIsoDateForMonth,
   compareMonthIds,
   createId,
+  type Goal,
   type MonthRecord,
 } from '../../budgetModel';
+import { keepOpenGoalLinks } from './goals';
 
-/** Copies a month's income and categories (new ids) and, optionally, its recurring transactions. */
-export function copyMonth(source: MonthRecord, targetId: string, withRecurring = true): MonthRecord {
+/**
+ * Copies a month's income and categories (new ids) and, optionally, its recurring transactions. With `goals`,
+ * links to goals that are reached or deleted are dropped.
+ */
+export function copyMonth(source: MonthRecord, targetId: string, withRecurring = true, goals?: Goal[]): MonthRecord {
   const idMap = new Map<string, string>();
   const categories = source.categories.map((c) => {
     const id = createId('cat');
     idMap.set(c.id, id);
-    return { ...c, id };
+    return { ...(goals ? keepOpenGoalLinks(c, goals) : c), id };
   });
   const transactions = withRecurring
     ? source.transactions
@@ -40,6 +45,7 @@ export function copyMonth(source: MonthRecord, targetId: string, withRecurring =
 export function rollForward(
   months: MonthRecord[],
   currentMonthId: string,
+  goals?: Goal[],
 ): { months: MonthRecord[]; created: MonthRecord[] } | null {
   if (months.some((m) => m.id === currentMonthId)) return null;
   const earlier = months
@@ -48,6 +54,6 @@ export function rollForward(
   const previous = earlier[earlier.length - 1];
   if (!previous) return null;
   if (addMonths(previous.id, 1) !== currentMonthId) return null;
-  const created = [copyMonth(previous, currentMonthId)];
+  const created = [copyMonth(previous, currentMonthId, true, goals)];
   return { months: [...months, ...created].sort((a, b) => compareMonthIds(a.id, b.id)), created };
 }

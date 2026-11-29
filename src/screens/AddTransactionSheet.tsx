@@ -88,9 +88,9 @@ export function AddTransactionSheet({
       setKind('expense');
       setAmount(draft?.amount ?? '');
       setNote(draft?.note ?? '');
-      setShowDetails(!!draft?.note);
-      setCategoryId(UNCATEGORIZED_CATEGORY_ID);
-      setSubcategory(undefined);
+      setShowDetails(!!draft?.note || !!draft?.subcategory);
+      setCategoryId(draft?.categoryId ?? UNCATEGORIZED_CATEGORY_ID);
+      setSubcategory(draft?.subcategory);
       setAccountId(accounts.find((a) => a.kinds.includes('spending'))?.id ?? accounts[0]?.id);
       setDate(clampToPeriod(new Date(), range));
       setRecurring(false);

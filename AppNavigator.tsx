@@ -46,8 +46,6 @@ type Route =
 export function AppNavigator() {
   const p = usePalette();
   const months = useBudgetStore((s) => s.months);
-  const goals = useBudgetStore((s) => s.goals);
-  const accounts = useBudgetStore((s) => s.accounts);
   const activeMonthId = useBudgetStore((s) => s.activeMonthId);
   const budgetCount = useBudgetStore((s) => s.budgets.length);
   const activeBudgetId = useBudgetStore((s) => s.activeBudgetId);
@@ -74,11 +72,9 @@ export function AppNavigator() {
   const [locked, setLocked] = useState<boolean | null>(null);
   const backgroundedAt = useRef<number | null>(null);
 
-  const hasData =
-    budgetCount > 1 ||
-    goals.length > 0 ||
-    accounts.length > 0 ||
-    months.some((m) => m.categories.length > 0 || m.transactions.length > 0);
+  // Goals and accounts are shared by all budgets and outlive them, so they don't count: deleting the last
+  // budget leads back to the start screen, and the next budget keeps them.
+  const hasData = budgetCount > 1 || months.some((m) => m.categories.length > 0 || m.transactions.length > 0);
   const needsOnboarding = hydrated && !onboarded && !hasData;
 
   useEffect(() => {
@@ -134,7 +130,7 @@ export function AppNavigator() {
   useEffect(() => {
     if (!hydrated || !onboarded || isTrip) return;
     const state = useBudgetStore.getState();
-    const result = rollForward(state.months, getMonthId(new Date()));
+    const result = rollForward(state.months, getMonthId(new Date()), state.goals);
     if (!result) return;
     let nextGoals = state.goals;
     for (const month of result.created) {
@@ -242,6 +238,9 @@ export function AppNavigator() {
         onBack={pop}
         onEditBudget={editBudget}
         onEditTransaction={editTransaction}
+        onAddExpense={(subcategory) =>
+          setTxSheet({ transaction: null, draft: { amount: '', note: '', categoryId: route.categoryId, subcategory } })
+        }
       />
     );
   } else if (route?.name === 'Accounts') {
@@ -265,11 +264,9 @@ export function AppNavigator() {
                 onCreateBudget={() => setNewBudgetFor(monthId)}
                 onEditBudget={editBudget}
                 onOpenCategory={(categoryId) => push({ name: 'Category', categoryId })}
-                onSeeAll={() => setTab('Spend')}
                 onOpenTrends={() => push({ name: 'Trends' })}
                 onImportCsv={openCsvImport}
                 onAddExpense={() => setTxSheet({ transaction: null })}
-                onEditTransaction={editTransaction}
               />
             )}
             {tab === 'Spend' && (
@@ -332,6 +329,11 @@ export function AppNavigator() {
         startInNew={switcherOpen === 'new'}
         monthId={monthId}
         onClose={() => setSwitcherOpen(false)}
+        onImport={() => {
+          setSwitcherOpen(false);
+          // iOS can't show the file picker while the sheet is still closing.
+          setTimeout(openCsvImport, 450);
+        }}
       />
       <SyncConflictSheet />
     </View>

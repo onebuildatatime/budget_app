@@ -29,13 +29,56 @@ export function applyGoalContribution(
   );
 }
 
-/** Names of the categories / subcategories that pay into each goal, for display. */
-export function goalSources(categories: Category[]): Map<string, string[]> {
+/**
+ * Names of the categories / subcategories that pay into each goal, for display. With `budget`, labels start
+ * with the budget's name, for goals fed from more than one budget.
+ */
+export function goalSources(categories: Category[], budget?: string): Map<string, string[]> {
   const sources = new Map<string, string[]>();
-  const push = (goalId: string, label: string) => sources.set(goalId, [...(sources.get(goalId) ?? []), label]);
+  const push = (goalId: string, label: string) =>
+    sources.set(goalId, [...(sources.get(goalId) ?? []), budget ? `${budget} › ${label}` : label]);
   for (const c of categories) {
     if (c.goalId) push(c.goalId, c.name);
     for (const [sub, goalId] of Object.entries(c.subcategoryGoals ?? {})) push(goalId, `${c.name} › ${sub}`);
   }
   return sources;
+}
+
+/** goalSources across every budget, from each budget's latest month. Budget names are shown only when there are several. */
+export function goalSourcesInBudgets(budgets: { name: string; months: { id: string; categories: Category[] }[] }[]): Map<string, string[]> {
+  const all = new Map<string, string[]>();
+  for (const book of budgets) {
+    const latest = [...book.months].sort((a, b) => b.id.localeCompare(a.id))[0];
+    if (!latest) continue;
+    for (const [goalId, labels] of goalSources(latest.categories, budgets.length > 1 ? book.name : undefined)) {
+      all.set(goalId, [...(all.get(goalId) ?? []), ...labels]);
+    }
+  }
+  return all;
+}
+
+/**
+ * Moves a month's spending in one category from its old goal links to its new ones, so changing a link
+ * counts what's already been spent: linking adds it to the goal, unlinking takes it back out.
+ */
+export function relinkGoals(goals: Goal[], transactions: Transaction[], before: Category, after: Category): Goal[] {
+  return transactions
+    .filter((tx) => tx.categoryId === before.id)
+    .reduce((acc, tx) => applyGoalContribution(applyGoalContribution(acc, [before], tx), [after], undefined, tx), goals);
+}
+
+const goalOpen = (goals: Goal[], id: string | undefined) => {
+  const goal = goals.find((g) => g.id === id);
+  return !!goal && (goal.target <= 0 || goal.saved < goal.target);
+};
+
+/** A copy of the category for next month: links stay until their goal is reached or deleted. */
+export function keepOpenGoalLinks(category: Category, goals: Goal[]): Category {
+  const { goalId, subcategoryGoals, ...rest } = category;
+  const subs = Object.entries(subcategoryGoals ?? {}).filter(([, id]) => goalOpen(goals, id));
+  return {
+    ...rest,
+    ...(goalOpen(goals, goalId) ? { goalId } : {}),
+    ...(subs.length ? { subcategoryGoals: Object.fromEntries(subs) } : {}),
+  };
 }

@@ -1,16 +1,22 @@
-import { createEmptyMonth, createId, isValidMonthId, INCOME_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID, type Goal, type MonthRecord, type Transaction } from '../../budgetModel';
+import { createEmptyMonth, createId, isValidMonthId, INCOME_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID, type Category, type Goal, type MonthRecord, type Transaction } from '../../budgetModel';
 import { applyGoalContribution } from './goals';
 import { applyBankPreset } from './bankPresets';
 import { t } from '../i18n';
 
-export type CsvField = 'date' | 'amount' | 'debit' | 'credit' | 'type' | 'category' | 'note' | 'currency';
+export type CsvField = 'date' | 'amount' | 'debit' | 'credit' | 'type' | 'category' | 'subcategory' | 'note' | 'currency';
 export type CsvMapping = Record<CsvField, number | null>;
 export type CsvDateOrder = 'mdy' | 'dmy' | null;
 export type CsvDecimal = 'dot' | 'comma';
-export type CsvWorksheet = { monthId: string; incomeGoal: number; categories: { name: string; planned: number; reportedSpent: number }[]; reportedIncome: number };
+/** `subcategories` are the worksheet's line items; their budgets are kept only when the lines add up to the category's plan. */
+export type CsvWorksheet = {
+  monthId: string;
+  incomeGoal: number;
+  categories: { name: string; planned: number; reportedSpent: number; subcategories: string[]; subcategoryBudgets?: Record<string, number> }[];
+  reportedIncome: number;
+};
 /** `bank`: the bank whose export was recognised and converted to standard columns. */
 export type CsvTable = { headers: string[]; rows: string[][]; rowNumbers?: number[]; worksheet?: CsvWorksheet; bank?: string };
-export type CsvImportRow = { date: string; amount: number; kind: 'income' | 'expense'; category: string; note: string; monthId: string };
+export type CsvImportRow = { date: string; amount: number; kind: 'income' | 'expense'; category: string; subcategory?: string; note: string; monthId: string };
 
 const MONTH_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const SLASH_DATE = /^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/;
@@ -56,6 +62,8 @@ function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTabl
   const transactions: string[][] = [];
   const rowNumbers: number[] = [];
   let current: (typeof categories)[number] | undefined;
+  // Each line's budget, per category and subcategory, to tell a line-by-line plan from a plain total.
+  const lineBudgets = new Map<(typeof categories)[number], Map<string, number>>();
   let totalFound = false;
   for (let rowIndex = expenseHeader + 1; rowIndex < rows.length; rowIndex++) {
     const r = rows[rowIndex];
@@ -66,7 +74,7 @@ function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTabl
       // A category's budget can be negative after overspending; a plan can't.
       current = categories.find((c) => c.name.toLowerCase() === name.toLowerCase());
       if (!current) {
-        current = { name, planned: Math.max(0, number(r[4])), reportedSpent: 0 };
+        current = { name, planned: Math.max(0, number(r[4])), reportedSpent: 0, subcategories: [] };
         categories.push(current);
       }
       current.reportedSpent += number(r[3]);
@@ -76,12 +84,29 @@ function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTabl
       const spent = /^-?[\d,]+(?:\.\d+)?$/.test(cell(r, 3)) ? number(r[3]) : number(r[4]);
       if (spent === 0) continue; // placeholder lines with nothing spent
       if (Math.abs(spent - number(r[4])) > 0.005) throw invalid();
+      // Lines read "date, description, item": the item becomes a subcategory. A description that only repeats
+      // the category name ("Household, Ikea") adds nothing, so it's dropped.
+      const description = cell(r, 1).toLowerCase() === current.name.toLowerCase() ? '' : cell(r, 1);
+      const item = cell(r, 2);
+      if (item && spent > 0) {
+        const known = current.subcategories.find((s) => s.toLowerCase() === item.toLowerCase());
+        if (!known) current.subcategories.push(item);
+        const budgets = lineBudgets.get(current) ?? new Map<string, number>();
+        const key = known ?? item;
+        budgets.set(key, Math.round(((budgets.get(key) ?? 0) + number(r[4])) * 100) / 100);
+        lineBudgets.set(current, budgets);
+      }
+      const subcategory = item ? current.subcategories.find((s) => s.toLowerCase() === item.toLowerCase()) ?? item : '';
       // Negative lines are refunds or money moved back: they reduce the category, so import them as income.
-      transactions.push([date, String(Math.abs(spent)), spent < 0 ? 'Income' : 'Expense', current.name, [cell(r, 1), cell(r, 2)].filter(Boolean).join(' · ')]);
+      transactions.push([date, String(Math.abs(spent)), spent < 0 ? 'Income' : 'Expense', current.name, description, spent < 0 ? '' : subcategory]);
       rowNumbers.push(sourceLines[rowIndex]);
     } else if (r.some((value) => value.trim())) throw invalid();
   }
   if (!totalFound || !categories.length) throw invalid();
+  for (const [category, budgets] of lineBudgets) {
+    const total = [...budgets.values()].reduce((sum, b) => sum + b, 0);
+    if (category.planned > 0 && Math.abs(total - category.planned) < 0.01) category.subcategoryBudgets = Object.fromEntries(budgets);
+  }
   for (const category of categories) {
     const actual = transactions.filter((row) => row[3] === category.name).reduce((sum, row) => sum + (row[2] === 'Income' ? -1 : 1) * Number(row[1]), 0);
     if (Math.abs(actual - category.reportedSpent) > 0.02) throw invalid();
@@ -89,7 +114,7 @@ function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTabl
   // Without an income goal, the month's budget is what the categories add up to.
   const goal = number(income[3]);
   const incomeGoal = goal > 0 ? goal : Math.round(categories.reduce((sum, c) => sum + c.planned, 0) * 100) / 100;
-  return { headers: ['Date', 'Amount', 'Type', 'Category', 'Note'], rows: transactions, rowNumbers, worksheet: { monthId: `${year}-${String(monthIndex + 1).padStart(2, '0')}`, incomeGoal, reportedIncome: number(income[4]), categories } };
+  return { headers: ['Date', 'Amount', 'Type', 'Category', 'Note', 'Subcategory'], rows: transactions, rowNumbers, worksheet: { monthId: `${year}-${String(monthIndex + 1).padStart(2, '0')}`, incomeGoal, reportedIncome: number(income[4]), categories } };
 }
 
 /** RFC-style CSV, including escaped quotes and line breaks within quoted fields. */
@@ -157,7 +182,7 @@ export function suggestCsvMapping(headers: string[], rows?: string[][]): CsvMapp
   const find = (...names: string[]) => { const i = headers.findIndex((h) => names.includes(h.trim().toLowerCase())); return i < 0 ? null : i; };
   const typeColumn = find('type', 'transaction type');
   const typeUsable = typeColumn === null || !rows || rows.every((r) => ['income', 'expense'].includes((r[typeColumn] ?? '').trim().toLowerCase()));
-  return { date: find('date', 'transaction date', 'booking date', 'posted date', 'completed date', 'started date'), amount: find('amount', 'value'), debit: find('debit', 'withdrawal', 'money out'), credit: find('credit', 'deposit', 'money in'), type: typeUsable ? typeColumn : null, category: find('category'), note: find('note', 'description', 'payee', 'merchant', 'details'), currency: find('currency', 'currency code') };
+  return { date: find('date', 'transaction date', 'booking date', 'posted date', 'completed date', 'started date'), amount: find('amount', 'value'), debit: find('debit', 'withdrawal', 'money out'), credit: find('credit', 'deposit', 'money in'), type: typeUsable ? typeColumn : null, category: find('category'), subcategory: find('subcategory', 'sub category', 'sub-category'), note: find('note', 'description', 'payee', 'merchant', 'details'), currency: find('currency', 'currency code') };
 }
 
 /** Only infer a slash-date order when at least one date rules out the other order. */
@@ -235,7 +260,16 @@ export function createCsvStarterBudget(rows: CsvImportRow[], currency: string): 
 export function createWorksheetBudget(rows: CsvImportRow[], currency: string, worksheet: CsvWorksheet, targetMonth = worksheet.monthId): MonthRecord[] {
   if (!isValidMonthId(targetMonth) || rows.some((row) => row.monthId !== targetMonth)) throw new Error(t('Enter a valid budget month in YYYY-MM format.'));
   const month = createEmptyMonth(targetMonth, String(worksheet.incomeGoal), currency);
-  month.categories = worksheet.categories.map((category) => ({ id: createId('cat'), name: category.name, planned: category.planned, subcategories: [], bucket: 'needs', themeId: 'citrus', recurring: false }));
+  month.categories = worksheet.categories.map((category) => ({
+    id: createId('cat'),
+    name: category.name,
+    planned: category.planned,
+    subcategories: [...category.subcategories],
+    ...(category.subcategoryBudgets ? { subcategoryBudgets: { ...category.subcategoryBudgets } } : {}),
+    bucket: 'needs',
+    themeId: 'citrus',
+    recurring: false,
+  }));
   return appendCsvTransactions([month], rows);
 }
 
@@ -278,7 +312,8 @@ export function prepareCsvImport(table: CsvTable, map: CsvMapping, months: Month
     const rowCurrency = value('currency').toUpperCase();
     if (rowCurrency && rowCurrency !== currency.toUpperCase()) return fail(t('Currency must match {currency}.', { currency }));
     const kind = map.amount === null ? (debit ? 'expense' : 'income') : type ? type as 'income' | 'expense' : (amount > 0) === positiveIsIncome ? 'income' : 'expense';
-    return { date, amount: Math.abs(amount), kind, category: value('category'), note: value('note'), monthId };
+    const subcategory = kind === 'expense' ? value('subcategory') : '';
+    return { date, amount: Math.abs(amount), kind, category: value('category'), ...(subcategory ? { subcategory } : {}), note: value('note'), monthId };
   });
 }
 
@@ -293,17 +328,33 @@ export function applyCsvImport(months: MonthRecord[], goals: Goal[], rows: CsvIm
   return { months: nextMonths, goals: nextGoals };
 }
 
-/** Appends only; no budgets, category plans, or existing transactions are replaced. */
+/**
+ * Appends only; no budgets, category plans, or existing transactions are replaced. Subcategories a row names
+ * that its category doesn't have yet are added to it.
+ */
 export function appendCsvTransactions(months: MonthRecord[], rows: CsvImportRow[]): MonthRecord[] {
   return months.map((month) => {
     const items = rows.filter((r) => r.monthId === month.id);
     if (!items.length) return month;
-    const transactions: Transaction[] = items.map((r) => ({
-      id: createId('txn'), kind: r.kind,
-      categoryId: r.kind === 'income' ? INCOME_CATEGORY_ID : month.categories.find((c) => c.name.trim().toLowerCase() === r.category.toLowerCase())?.id ?? UNCATEGORIZED_CATEGORY_ID,
-      amount: r.amount, note: r.note, happenedAt: new Date(Number(r.date.slice(0, 4)), Number(r.date.slice(5, 7)) - 1, Number(r.date.slice(8, 10)), 12).toISOString(), recurring: false,
-    }));
-    return { ...month, transactions: [...month.transactions, ...transactions], updatedAt: Date.now() };
+    // Copied only when a row brings a new subcategory, so the plan is otherwise left untouched.
+    let categories = month.categories;
+    const withSubcategory = (category: Category, name: string) => {
+      const known = category.subcategories.find((s) => s.toLowerCase() === name.toLowerCase());
+      if (known) return known;
+      categories = categories.map((c) => (c.id === category.id ? { ...c, subcategories: [...c.subcategories, name] } : c));
+      return name;
+    };
+    const transactions: Transaction[] = items.map((r) => {
+      const category = r.kind === 'income' ? undefined : categories.find((c) => c.name.trim().toLowerCase() === r.category.toLowerCase());
+      const subcategory = category && r.subcategory ? withSubcategory(category, r.subcategory) : undefined;
+      return {
+        id: createId('txn'), kind: r.kind,
+        categoryId: r.kind === 'income' ? INCOME_CATEGORY_ID : category?.id ?? UNCATEGORIZED_CATEGORY_ID,
+        ...(subcategory ? { subcategory } : {}),
+        amount: r.amount, note: r.note, happenedAt: new Date(Number(r.date.slice(0, 4)), Number(r.date.slice(5, 7)) - 1, Number(r.date.slice(8, 10)), 12).toISOString(), recurring: false,
+      };
+    });
+    return { ...month, categories, transactions: [...month.transactions, ...transactions], updatedAt: Date.now() };
   });
 }
 

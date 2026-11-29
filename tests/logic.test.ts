@@ -11,7 +11,7 @@ import {
 } from '../budgetModel';
 import { loadBooks, materializeBooks, removeBook, switchBook, type BooksState } from '../src/logic/books';
 import { copyMonth, rollForward } from '../src/logic/rollover';
-import { applyGoalContribution, goalIdFor } from '../src/logic/goals';
+import { applyGoalContribution, goalIdFor, keepOpenGoalLinks, relinkGoals } from '../src/logic/goals';
 import { buildBackup, parseBackup, transactionsCsv } from '../src/logic/backup';
 import { buildTemplateCategories, buildTripCategories, monthlyTemplates, tripTemplates } from '../src/budgetTemplate';
 import { daysLeftInPeriod, formatTripRange, monthPeriod, tripLength } from '../src/logic/period';
@@ -292,4 +292,22 @@ test('Siri and Shortcuts links prefill an expense and ignore everything else', a
   assert.deepEqual(parseAddLink('budgetbuddy://add?amount=-3&note=%E0%A4%'), { amount: '', note: '' });
   assert.equal(parseAddLink('budgetbuddy://expo-development-client/?url=http%3A%2F%2Flocalhost'), null);
   assert.equal(parseAddLink('https://example.com/add?amount=1'), null);
+});
+
+test('linking a subcategory to a goal counts this month, unlinking takes it back, and copies drop reached goals', () => {
+  const goals = [{ id: 'g', name: 'Anniversary', target: 500, saved: 0, themeId: 'citrus' as const }];
+  const plain = { id: 'c', name: 'Planned', planned: 300, subcategories: ['Anniversary', 'Gifts'], bucket: 'wants' as const, themeId: 'citrus' as const, recurring: false };
+  const linked = { ...plain, subcategoryGoals: { Anniversary: 'g' } };
+  const txs = [
+    { id: 't1', kind: 'expense' as const, categoryId: 'c', subcategory: 'Anniversary', amount: 150, note: '', happenedAt: '2026-12-01T12:00:00.000Z', recurring: false },
+    { id: 't2', kind: 'expense' as const, categoryId: 'c', subcategory: 'Gifts', amount: 40, note: '', happenedAt: '2026-12-02T12:00:00.000Z', recurring: false },
+  ];
+  const afterLink = relinkGoals(goals, txs, plain, linked);
+  assert.equal(afterLink[0].saved, 150, 'only the linked subcategory pays in');
+  assert.equal(relinkGoals(afterLink, txs, linked, plain)[0].saved, 0);
+  assert.deepEqual(keepOpenGoalLinks(linked, afterLink).subcategoryGoals, { Anniversary: 'g' }, 'an open goal stays linked');
+  assert.equal(keepOpenGoalLinks(linked, [{ ...afterLink[0], saved: 500 }]).subcategoryGoals, undefined, 'a reached goal is unlinked');
+  assert.equal(keepOpenGoalLinks({ ...plain, goalId: 'gone' }, afterLink).goalId, undefined, 'a deleted goal is unlinked');
+  const source = { id: '2026-12', currencyCode: 'EUR', monthlyLimit: '300', categories: [linked], transactions: txs, updatedAt: 0 };
+  assert.deepEqual(copyMonth(source, '2027-01', true, afterLink).categories[0].subcategoryGoals, { Anniversary: 'g' });
 });
