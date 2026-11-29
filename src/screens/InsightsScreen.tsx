@@ -2,10 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
-import { addMonths, currency, getMonthId, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
+import { addMonths, currency, getMonthId, type MonthRecord, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
 import { formatTripRange, monthPeriod, tripPeriod } from '../logic/period';
 import { categoryChanges, categoryShares, dailyTotals } from '../logic/trends';
-import { categoryYears, monthRange, monthsByCategory, yearFlow, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
+import { categoryYears, monthRange, monthsByCategory, yearFlow, yearSpendGroups, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
 import { monthlyNeeded, withoutTransaction } from '../logic/goals';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
@@ -344,7 +344,7 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
       {spending.length > 0 && (
         <>
           <SectionLabel>{tr('Money map')}</SectionLabel>
-          <MoneyMap rows={spending} money={money} total={totals.spent} onOpen={setOpenCategory} />
+          <MoneyMap rows={spending} months={allMonths} year={year} money={money} p={p} onDetails={setOpenCategory} />
           {split.names.length > 0 && (
             <>
               <SectionLabel>{tr('Each month by category')}</SectionLabel>
@@ -700,44 +700,127 @@ function MoneyFlow({ flow, money, p }: { flow: YearFlow; money: (n: number) => s
   );
 }
 
-/** The year's spending as tiles sized by amount: the biggest blocks are where the money went. */
-function MoneyMap({ rows, money, total, onOpen }: { rows: CategoryYear[]; money: (n: number) => string; total: number; onOpen: (name: string) => void }) {
+type Zoom =
+  | { level: 'all' }
+  | { level: 'other' }
+  | { level: 'category'; category: string }
+  | { level: 'sub'; category: string; sub: string | null };
+type MapItem = { key: string; label: string; spent: number; count?: number; next?: Zoom };
+
+/**
+ * The year's spending as tiles sized by amount: the biggest blocks are where the money went. Tap to zoom in:
+ * a category shows its subcategories, a subcategory the shops and notes behind it, and "Other" the smaller
+ * categories inside it.
+ */
+function MoneyMap({ rows, months, year, money, p, onDetails }: { rows: CategoryYear[]; months: MonthRecord[]; year: number; money: (n: number) => string; p: Palette; onDetails: (category: string) => void }) {
   const [width, setWidth] = useState(0);
+  const [zoom, setZoom] = useState<Zoom>({ level: 'all' });
   const height = 260;
-  // Up to eight categories get their own tile; the rest share one.
-  const items = rows.length > 9 ? [...rows.slice(0, 8), { name: '', spent: rows.slice(8).reduce((s, r) => s + r.spent, 0) } as CategoryYear] : rows;
-  const tiles = width > 0 ? treemap(items, (r) => r.spent, width, height) : [];
+  const top = rows.length > 9 ? rows.slice(0, 8) : rows;
+  const rest = rows.length > 9 ? rows.slice(8) : [];
+  const toItem = (r: CategoryYear): MapItem => ({ key: r.name, label: r.name, spent: r.spent, next: { level: 'category', category: r.name } });
+
+  let items: MapItem[];
+  if (zoom.level === 'all') {
+    items = [...top.map(toItem), ...(rest.length ? [{ key: '__other', label: tr('Other'), spent: rest.reduce((s, r) => s + r.spent, 0), next: { level: 'other' } as Zoom }] : [])];
+  } else if (zoom.level === 'other') {
+    items = rest.map(toItem);
+  } else if (zoom.level === 'category') {
+    items = yearSpendGroups(months, year, zoom.category).map((g) => ({
+      key: g.name || '__none',
+      label: g.name || tr('No subcategory'),
+      spent: g.spent,
+      count: g.count,
+      next: { level: 'sub', category: zoom.category, sub: g.name || null },
+    }));
+  } else {
+    items = yearSpendGroups(months, year, zoom.category, zoom.sub).map((g) => ({ key: g.name || '__none', label: g.name || tr('No note'), spent: g.spent, count: g.count }));
+  }
+  const total = items.reduce((s, x) => s + x.spent, 0);
+  const tiles = width > 0 ? treemap(items, (x) => x.spent, width, height) : [];
+  // Deeper levels keep the colour of the category they came from, so it's clear what you've zoomed into.
+  const baseIndex = zoom.level === 'category' || zoom.level === 'sub' ? Math.max(0, rows.findIndex((r) => r.name === zoom.category)) : zoom.level === 'other' ? 8 : 0;
+
+  const crumbs: { label: string; to: Zoom }[] = [{ label: tr('All'), to: { level: 'all' } }];
+  if (zoom.level === 'other') crumbs.push({ label: tr('Other'), to: zoom });
+  if (zoom.level === 'category' || zoom.level === 'sub') {
+    if (rest.some((r) => r.name === zoom.category)) crumbs.push({ label: tr('Other'), to: { level: 'other' } });
+    crumbs.push({ label: zoom.category, to: { level: 'category', category: zoom.category } });
+  }
+  if (zoom.level === 'sub') crumbs.push({ label: zoom.sub ?? tr('No subcategory'), to: zoom });
+
   return (
-    <View style={{ marginHorizontal: space.lg, height, borderRadius: 16, overflow: 'hidden' }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {tiles.map((tile, i) => {
-        const other = !tile.item.name;
-        const showName = tile.width > 56 && tile.height > 30;
-        return (
-          <Pressable
-            key={tile.item.name || 'other'}
-            onPress={other ? undefined : () => onOpen(tile.item.name)}
-            accessibilityRole={other ? undefined : 'button'}
-            accessibilityLabel={`${tile.item.name || tr('Other')}: ${money(tile.item.spent)}`}
-            style={({ pressed }) => [
-              styles.tile,
-              { left: tile.x, top: tile.y, width: tile.width, height: tile.height, backgroundColor: other ? OTHER : SERIES[i % SERIES.length], opacity: pressed ? 0.8 : 1 },
-            ]}
-          >
-            {showName && (
-              <>
-                <Text style={[t.caption, styles.tileText, { fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-                  {tile.item.name || tr('Other')}
-                </Text>
-                {tile.height > 52 && (
-                  <Text style={[t.caption, styles.tileText]} numberOfLines={1}>
-                    {money(tile.item.spent)} · {Math.round((tile.item.spent / Math.max(total, 1)) * 100)}%
+    <View style={{ gap: space.sm }}>
+      {zoom.level !== 'all' && (
+        <View style={styles.crumbs}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={styles.crumbRow}>
+            {crumbs.map((c, i) => (
+              <View key={i} style={styles.crumbRow}>
+                {i > 0 && <Feather name="chevron-right" size={14} color={p.textTertiary} />}
+                <Pressable onPress={() => setZoom(c.to)} hitSlop={8} disabled={i === crumbs.length - 1}>
+                  <Text style={[t.caption, { color: i === crumbs.length - 1 ? p.text : p.accent, fontWeight: '600' }]} numberOfLines={1}>
+                    {c.label}
                   </Text>
-                )}
-              </>
-            )}
-          </Pressable>
-        );
-      })}
+                </Pressable>
+              </View>
+            ))}
+          </ScrollView>
+          {(zoom.level === 'category' || zoom.level === 'sub') && (
+            <Pressable onPress={() => onDetails(zoom.category)} hitSlop={8}>
+              <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Details')}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
+      <View style={{ marginHorizontal: space.lg, height, borderRadius: 16, overflow: 'hidden', backgroundColor: p.fill }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {tiles.length === 0 && width > 0 && (
+          <Text style={[t.body, styles.hint, { color: p.textSecondary }]}>{tr('No spending logged yet.')}</Text>
+        )}
+        {tiles.map((tile, i) => {
+          const item = tile.item;
+          const showName = tile.width > 56 && tile.height > 30;
+          return (
+            <Pressable
+              key={item.key}
+              onPress={item.next ? () => setZoom(item.next!) : undefined}
+              accessibilityRole={item.next ? 'button' : undefined}
+              accessibilityLabel={`${item.label}: ${money(item.spent)}`}
+              style={({ pressed }) => [
+                styles.tile,
+                {
+                  left: tile.x,
+                  top: tile.y,
+                  width: tile.width,
+                  height: tile.height,
+                  backgroundColor: item.key === '__other' ? OTHER : SERIES[(baseIndex + i) % SERIES.length],
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              {showName && (
+                <>
+                  <Text style={[t.caption, styles.tileText, { fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                    {item.label}
+                  </Text>
+                  {tile.height > 52 && (
+                    <Text style={[t.caption, styles.tileText]} numberOfLines={1}>
+                      {money(item.spent)} · {Math.round((item.spent / Math.max(total, 1)) * 100)}%
+                    </Text>
+                  )}
+                  {tile.height > 72 && item.count !== undefined && (
+                    <Text style={[t.caption, styles.tileText, { opacity: 0.85 }]} numberOfLines={1}>
+                      {trn(item.count, '{n} time', '{n} times')}
+                    </Text>
+                  )}
+                </>
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={[t.caption, { color: p.textTertiary, paddingHorizontal: space.xl }]}>
+        {zoom.level === 'sub' ? tr('Grouped by note: name the shop or app when you add an expense to see it here.') : tr('Tap a block to zoom in.')}
+      </Text>
     </View>
   );
 }
@@ -940,6 +1023,8 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', gap: space.lg, paddingHorizontal: space.xl, paddingTop: space.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 10, height: 10, borderRadius: 3 },
+  crumbs: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.xl },
+  crumbRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   flowBar: { height: 22, borderRadius: 11, overflow: 'hidden', flexDirection: 'row' },
   flowLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   flowItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, minWidth: '28%' },

@@ -276,3 +276,34 @@ export function monthsByCategory(months: MonthRecord[], year: number, top = 5) {
   });
   return { names, months: rows };
 }
+
+export type SpendGroup = { name: string; spent: number; count: number };
+
+/**
+ * What a category's money went on in a year, matched by category name: by subcategory (`subcategory`
+ * undefined), or, inside one subcategory (`null` for spending without one), by note: shops, apps and payees.
+ * Spending without a note is grouped as an empty name.
+ */
+export function yearSpendGroups(months: MonthRecord[], year: number, category: string, subcategory?: string | null): SpendGroup[] {
+  const key = (s: string) => s.trim().toLowerCase();
+  const groups = new Map<string, SpendGroup>();
+  for (const month of months) {
+    if (!month.id.startsWith(`${year}-`)) continue;
+    const cat = month.categories.find((c) => key(c.name) === key(category));
+    if (!cat) continue;
+    for (const tx of month.transactions) {
+      if (tx.categoryId !== cat.id || tx.kind === 'income') continue;
+      const sub = tx.subcategory && cat.subcategories.some((s) => key(s) === key(tx.subcategory!)) ? tx.subcategory : null;
+      let name: string;
+      if (subcategory === undefined) name = sub ?? '';
+      else if (key(sub ?? '') !== key(subcategory ?? '')) continue;
+      else name = tx.note?.trim() ?? '';
+      const k = key(name);
+      const g = groups.get(k) ?? { name, spent: 0, count: 0 };
+      g.spent += tx.amount;
+      g.count += 1;
+      groups.set(k, g);
+    }
+  }
+  return [...groups.values()].map((g) => ({ ...g, spent: round2(g.spent) })).sort((a, b) => b.spent - a.spent);
+}
