@@ -265,6 +265,8 @@ export const fr: Dictionary = {
   "Categories": "Catégories",
   "Subcategories": "Sous-catégories",
   "Subcategory": "Sous-catégorie",
+  "{name} pinned to the top": "{name} épinglée en haut",
+  "{name} unpinned": "{name} désépinglée",
   "Find in {year}, like uber or swimming": "Chercher dans {year}, comme uber ou natation",
   "Clear": "Effacer",
   "{percent} of the category": "{percent} de la catégorie",

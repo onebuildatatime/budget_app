@@ -43,6 +43,8 @@ export type AppSettings = {
   language: LanguageChoice;
   /** Names put together in Insights' money map, so a year shows them as one block. */
   spendGroups: Record<string, string>;
+  /** Categories pinned to the top of Home (by `categoryIdentity`), in the order they were pinned. */
+  pinnedCategories: string[];
   /** The look and feel picked in Appearance. Per device. */
   look: LookId;
   /** iCloud sync between this user's devices. Per device: never included in backups. */
@@ -61,6 +63,7 @@ const defaultSettings: AppSettings = {
   autoBackup: true,
   language: 'system',
   spendGroups: {},
+  pinnedCategories: [],
   look: 'circle',
   icloud: { enabled: false },
 };

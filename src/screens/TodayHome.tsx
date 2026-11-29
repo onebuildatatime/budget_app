@@ -35,6 +35,7 @@ export function TodayHome({
   switcher,
   tripName,
   onOpenCategory,
+  onPinCategory,
   onEditBudget,
 }: {
   month: MonthRecord;
@@ -47,6 +48,7 @@ export function TodayHome({
   /** Set for a trip: its name goes in the header and the day count moves onto the card. */
   tripName?: string;
   onOpenCategory: (categoryId: string) => void;
+  onPinCategory?: (categoryId: string) => void;
   onEditBudget: () => void;
 }) {
   const p = usePalette();
@@ -201,6 +203,7 @@ export function TodayHome({
                   money={money}
                   p={p}
                   onPress={() => onOpenCategory(e.category.id)}
+                  onLongPress={onPinCategory ? () => onPinCategory(e.category.id) : undefined}
                 />
               ))}
             </View>
@@ -215,6 +218,7 @@ export function TodayHome({
                 <Pressable
                   key={b.category.id}
                   onPress={() => onOpenCategory(b.category.id)}
+                  onLongPress={onPinCategory ? () => onPinCategory(b.category.id) : undefined}
                   accessibilityRole="button"
                   style={[styles.booked, i > 0 && { borderTopWidth: 1, borderTopColor: p.hairline }]}
                 >
@@ -242,6 +246,7 @@ export function TodayHome({
                 <Pressable
                   key={b.category.id}
                   onPress={() => onOpenCategory(b.category.id)}
+                  onLongPress={onPinCategory ? () => onPinCategory(b.category.id) : undefined}
                   accessibilityRole="button"
                   style={[styles.card, styles.bill, { backgroundColor: p.elevated, borderColor: p.hairline }]}
                 >
@@ -275,6 +280,7 @@ function EnvelopeTile({
   money,
   p,
   onPress,
+  onLongPress,
 }: {
   envelope: Envelope;
   wide: boolean;
@@ -282,6 +288,7 @@ function EnvelopeTile({
   money: (n: number) => string;
   p: Palette;
   onPress: () => void;
+  onLongPress?: () => void;
 }) {
   const { category, left } = envelope;
   const share = category.planned > 0 ? Math.max(0, Math.min(1, left / category.planned)) : 0;
@@ -296,6 +303,7 @@ function EnvelopeTile({
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
       accessibilityRole="button"
       accessibilityLabel={tr('{name}: {left} left of {planned}', { name: category.name, left: money(left), planned: money(category.planned) })}
       style={({ pressed }) => [

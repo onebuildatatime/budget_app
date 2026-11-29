@@ -20,6 +20,9 @@ import { dailyPlan } from '../logic/daily';
 import { TodayHome } from './TodayHome';
 import { CategoryRows, HomeHero, type HeroData } from './HomeLayouts';
 import { looks } from '../ui/looks';
+import { categoryIdentity, homeCategories } from '../logic/yearInsights';
+import { useToast } from '../ui/Toast';
+import { triggerHaptic } from '../utils/haptics';
 
 export function HomeScreen({
   monthId,
@@ -44,7 +47,21 @@ export function HomeScreen({
   const [showAllCategories, setShowAllCategories] = useState(false);
   const months = useBudgetStore((s) => s.months);
   const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
-  const month = months.find((m) => m.id === monthId);
+  const stored = months.find((m) => m.id === monthId);
+  const pins = useBudgetStore((s) => s.settings.pinnedCategories);
+  const updateSettings = useBudgetStore((s) => s.updateSettings);
+  // Pinned categories first; empty leftovers (no budget, nothing logged) hidden.
+  const month = stored ? { ...stored, categories: homeCategories(stored, pins) } : undefined;
+  const pinnedIds = new Set((month?.categories ?? []).filter((c) => pins.includes(categoryIdentity(c))).map((c) => c.id));
+  const togglePin = (categoryId: string) => {
+    const category = month?.categories.find((c) => c.id === categoryId);
+    if (!category) return;
+    const id = categoryIdentity(category);
+    const pinned = pins.includes(id);
+    updateSettings({ pinnedCategories: pinned ? pins.filter((x) => x !== id) : [...pins, id] });
+    triggerHaptic('selection');
+    useToast.getState().show(pinned ? tr('{name} unpinned', { name: category.name }) : tr('{name} pinned to the top', { name: category.name }), 'success');
+  };
   const book = useActiveBook();
   const trip = book?.kind === 'trip' ? book.trip : undefined;
   const look = useBudgetStore((s) => s.settings.look);
@@ -107,6 +124,7 @@ export function HomeScreen({
         switcher={trip ? undefined : <MonthSwitcher monthId={monthId} onChange={onMonthChange} onOpenList={onOpenBudgets} />}
         tripName={trip ? book?.name : undefined}
         onOpenCategory={onOpenCategory}
+        onPinCategory={togglePin}
         onEditBudget={onEditBudget}
       />
     );
@@ -173,6 +191,8 @@ export function HomeScreen({
             progress={hero.progress}
             currencyCode={currencyCode}
             onOpen={onOpenCategory}
+            onPin={togglePin}
+            pinned={pinnedIds}
           />
         )}
         {uncategorised > 0 && (

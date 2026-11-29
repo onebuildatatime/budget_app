@@ -436,3 +436,17 @@ export const tagLabel = (tag: string) => {
 /** Trips ("trip:…"), events ("event:…") and other tags. */
 export const tagKind = (tag: string): 'trip' | 'event' | 'tag' =>
   /^trip:/i.test(tag) ? 'trip' : /^event:/i.test(tag) ? 'event' : 'tag';
+
+/**
+ * Home's categories: pinned ones first, in the order they were pinned, then the rest as planned. A category with
+ * no budget and nothing logged is left out (an empty leftover from an import or a copied month).
+ */
+export function homeCategories(month: MonthRecord, pins: string[]): Category[] {
+  const used = new Set(month.transactions.map((tx) => tx.categoryId));
+  const shown = month.categories.filter((c) => c.planned > 0 || used.has(c.id));
+  const rank = (c: Category) => {
+    const i = pins.indexOf(categoryIdentity(c));
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  return shown.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map((x) => x.c);
+}

@@ -305,12 +305,17 @@ export function CategoryRows({
   progress,
   currencyCode,
   onOpen,
+  onPin,
+  pinned,
 }: {
   summaries: CategorySummary[];
   layout: HomeLayout;
   progress: number | null;
   currencyCode: string;
   onOpen: (id: string) => void;
+  /** Press and hold a category to pin it to the top (or unpin it). */
+  onPin?: (id: string) => void;
+  pinned?: Set<string>;
 }) {
   const p = usePalette();
   const money = (n: number) => currency(n, currencyCode);
@@ -324,6 +329,7 @@ export function CategoryRows({
       <Pressable
         key={s.category.id}
         onPress={() => onOpen(s.category.id)}
+        onLongPress={onPin ? () => onPin(s.category.id) : undefined}
         accessibilityRole="button"
         accessibilityLabel={`${s.category.name}, ${leftLabel}`}
         style={({ pressed }) => [
@@ -339,7 +345,10 @@ export function CategoryRows({
         </View>
         <View style={{ flex: 1, gap: 6 }}>
           <View style={styles.between}>
-            <Text style={[t.bodyStrong, { color: p.text, flex: 1 }]} numberOfLines={1}>{s.category.name}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+              {pinned?.has(s.category.id) && <Feather name="bookmark" size={13} color={p.accent} />}
+              <Text style={[t.bodyStrong, { color: p.text, flexShrink: 1 }]} numberOfLines={1}>{s.category.name}</Text>
+            </View>
             {layout.amount === 'pill' && !noBudget ? (
               <View style={[styles.pill, { backgroundColor: over ? p.negative : p.accent }]}>
                 <Text style={[t.caption, { color: p.onAccent, fontWeight: '700' }]}>{leftLabel}</Text>

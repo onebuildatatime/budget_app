@@ -184,3 +184,13 @@ test('a note that only repeats its original category shows the item recorded wit
   assert.equal(transactionLabel({ note: 'Intermarché', raw: { original_category: 'Discretionary and Flex' } }), 'Intermarché');
   assert.equal(transactionLabel({ note: 'Coffee' }), 'Coffee');
 });
+
+test('Home shows pinned categories first and leaves out empty leftovers', async () => {
+  const { homeCategories } = await import('../src/logic/yearInsights');
+  const cat = (id: string, name: string, planned: number) => ({ id, name, planned, subcategories: [], bucket: 'needs' as const, themeId: 'citrus' as const, recurring: false });
+  const month = { id: '2026-12', currencyCode: 'EUR', monthlyLimit: '0', updatedAt: 0,
+    categories: [cat('a', 'Recurring', 900), cat('b', 'Planned Expenses & Goals', 0), cat('c', 'Lifestyle and Flex', 300), cat('d', 'Travel', 0)],
+    transactions: [{ id: 't', categoryId: 'd', amount: 5, note: '', happenedAt: '2026-12-02T12:00:00Z', recurring: false }] };
+  assert.deepEqual(homeCategories(month, []).map((c) => c.name), ['Recurring', 'Lifestyle and Flex', 'Travel'], 'empty with no spending is hidden');
+  assert.deepEqual(homeCategories(month, ['lifestyle and flex']).map((c) => c.name), ['Lifestyle and Flex', 'Recurring', 'Travel']);
+});
