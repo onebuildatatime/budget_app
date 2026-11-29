@@ -96,3 +96,16 @@ export function withoutTransaction(
     goals: month ? applyGoalContribution(goals, month.categories, tx) : goals,
   };
 }
+
+/**
+ * What a goal with a target date still needs each month: what's left spread over the months until then,
+ * counting the current month. Null without a date, once reached, or when the date has passed.
+ */
+export function monthlyNeeded(goal: Goal, today = new Date()): number | null {
+  if (!goal.targetDate || goal.saved >= goal.target) return null;
+  const [y, m, d] = goal.targetDate.split('-').map(Number);
+  const end = new Date(y, m - 1, d);
+  if (end < new Date(today.getFullYear(), today.getMonth(), today.getDate())) return null;
+  const months = (y - today.getFullYear()) * 12 + (m - 1 - today.getMonth()) + 1;
+  return Math.ceil(((goal.target - goal.saved) / Math.max(months, 1)) * 100) / 100;
+}

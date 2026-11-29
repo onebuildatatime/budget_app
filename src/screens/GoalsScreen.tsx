@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Pressable, TextInput, StyleSheet, Platform } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { createId, currency, inferThemeId, type Goal } from '../../budgetModel';
-import { goalSourcesInBudgets } from '../logic/goals';
+import { goalSourcesInBudgets, monthlyNeeded } from '../logic/goals';
+import { fromDateKey, toDateKey } from '../logic/period';
+import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, LargeTitle, ProgressBar, Button } from '../ui/primitives';
@@ -184,6 +187,7 @@ export function GoalFormSheet({
   const [name, setName] = useState('');
   const [target, setTarget] = useState('');
   const [saved, setSaved] = useState('');
+  const [targetDate, setTargetDate] = useState<string | undefined>();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const isNew = goal === 'new';
 
@@ -193,6 +197,7 @@ export function GoalFormSheet({
     setName(isNew ? defaults?.name ?? '' : goal.name);
     setTarget(isNew ? (defaults && defaults.target > 0 ? String(Math.round(defaults.target * 100) / 100) : '') : String(goal.target));
     setSaved(isNew ? '' : String(goal.saved));
+    setTargetDate(isNew ? undefined : goal.targetDate);
   }, [goal, isNew, defaults]);
 
   const valid = name.trim().length > 0 && toAmount(target) > 0;
@@ -205,6 +210,7 @@ export function GoalFormSheet({
       target: toAmount(target),
       saved: toAmount(saved),
       themeId: isNew ? inferThemeId(name, index) : goal.themeId,
+      ...(targetDate ? { targetDate } : {}),
     });
   };
 
@@ -250,6 +256,40 @@ export function GoalFormSheet({
             />
           </View>}
         </View>
+        <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{tr('Target date')}</Text>
+        {targetDate ? (
+          <View style={styles.dateRow}>
+            {Platform.OS === 'web' ? (
+              <Text style={[t.body, { color: p.text, flex: 1 }]}>{formatGoalDate(targetDate)}</Text>
+            ) : (
+              <View style={{ flex: 1, alignItems: 'flex-start' }}>
+                <DateTimePicker
+                  value={fromDateKey(targetDate)}
+                  mode="date"
+                  display={Platform.OS === 'ios' ? 'compact' : 'default'}
+                  minimumDate={new Date()}
+                  onChange={(_, selected) => selected && setTargetDate(toDateKey(selected))}
+                />
+              </View>
+            )}
+            <Pressable onPress={() => setTargetDate(undefined)} hitSlop={10}>
+              <Text style={[t.caption, { color: p.textSecondary, fontWeight: '600' }]}>{tr('Remove')}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable
+            onPress={() => {
+              // Starts six months out; the picker changes it.
+              const d = new Date();
+              setTargetDate(toDateKey(new Date(d.getFullYear(), d.getMonth() + 6, d.getDate())));
+            }}
+            style={[styles.field, styles.dateRow, { backgroundColor: p.fill }]}
+            accessibilityRole="button"
+          >
+            <Feather name="calendar" size={16} color={p.accent} />
+            <Text style={[t.body, { color: p.accent }]}>{tr('Add a target date')}</Text>
+          </Pressable>
+        )}
         <View style={{ marginTop: space.xl }}>
           <Button label={isNew ? tr('Create goal') : tr('Save')} onPress={submit} disabled={!valid} />
         </View>
@@ -282,6 +322,7 @@ function GoalRow({
   const p = usePalette();
   const ratio = goal.target > 0 ? goal.saved / goal.target : 0;
   const done = ratio >= 1;
+  const perMonth = monthlyNeeded(goal);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && { backgroundColor: p.fill }]}>
       <View style={styles.rowLine}>
@@ -297,6 +338,16 @@ function GoalRow({
       <Text style={[t.caption, { color: done ? p.positive : p.textSecondary }]}>
         {done ? tr('Reached') : tr('{percent}% · {amount} to go', { percent: Math.round(ratio * 100), amount: currency(goal.target - goal.saved, currencyCode) })}
       </Text>
+      {goal.targetDate && !done && (
+        <View style={styles.funded}>
+          <Feather name="calendar" size={12} color={perMonth === null ? p.warning : p.textSecondary} />
+          <Text style={[t.caption, { color: perMonth === null ? p.warning : p.textSecondary, flexShrink: 1 }]} numberOfLines={1}>
+            {perMonth === null
+              ? tr('Target date passed')
+              : `${tr('By {date}', { date: formatGoalDate(goal.targetDate) })} · ${tr('{amount} a month', { amount: currency(perMonth, currencyCode) })}`}
+          </Text>
+        </View>
+      )}
       {fundedBy && (
         <View style={styles.funded}>
           <Feather name="link" size={12} color={p.textTertiary} />
@@ -309,7 +360,10 @@ function GoalRow({
   );
 }
 
+const formatGoalDate = (key: string) => fromDateKey(key).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+
 const styles = StyleSheet.create({
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   summary: { paddingHorizontal: space.xl, paddingTop: space.sm },
   empty: { paddingHorizontal: space.xl, paddingTop: space.xxl },
   row: { paddingHorizontal: space.xl, paddingVertical: space.md, gap: space.sm },

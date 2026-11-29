@@ -100,6 +100,8 @@ export type Goal = {
   target: number;
   saved: number;
   themeId: ThemeId;
+  /** When the goal should be reached, YYYY-MM-DD. */
+  targetDate?: string;
 };
 
 export type MonthRecord = {

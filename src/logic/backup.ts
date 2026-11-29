@@ -86,7 +86,7 @@ export function parseBackup(text: string): BackupData {
     throw new Error(t('This backup is damaged: its budgets could not be read.'));
   }
   if (!Array.isArray(data.accounts) || !hasUniqueIds(data.accounts) || !data.accounts.every((a) => isObject(a) && isString(a.name) && isStringArray(a.kinds) && a.kinds.every((kind) => hasKey(bankAccountKindMeta, kind)) && isStringArray(a.customKinds)) ||
-      !Array.isArray(data.goals) || !hasUniqueIds(data.goals) || !data.goals.every((g) => isObject(g) && isString(g.name) && isNonNegativeNumber(g.target) && isNonNegativeNumber(g.saved) && hasKey(categoryThemes, g.themeId)) ||
+      !Array.isArray(data.goals) || !hasUniqueIds(data.goals) || !data.goals.every((g) => isObject(g) && isString(g.name) && isNonNegativeNumber(g.target) && isNonNegativeNumber(g.saved) && hasKey(categoryThemes, g.themeId) && (g.targetDate === undefined || (isString(g.targetDate) && /^\d{4}-\d{2}-\d{2}$/.test(g.targetDate)))) ||
       !isObject(data.preferences) || !isNonEmptyString(data.preferences.currencyCode) || !hasKey(appThemes, data.preferences.appThemeId)) {
     throw new Error(t('This backup is damaged: accounts, goals or settings are missing.'));
   }

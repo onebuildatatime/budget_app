@@ -11,7 +11,7 @@ import {
 } from '../budgetModel';
 import { loadBooks, materializeBooks, removeBook, switchBook, type BooksState } from '../src/logic/books';
 import { copyMonth, rollForward } from '../src/logic/rollover';
-import { applyGoalContribution, goalIdFor, keepOpenGoalLinks, relinkGoals, withoutTransaction } from '../src/logic/goals';
+import { applyGoalContribution, goalIdFor, keepOpenGoalLinks, monthlyNeeded, relinkGoals, withoutTransaction } from '../src/logic/goals';
 import { buildBackup, parseBackup, transactionsCsv } from '../src/logic/backup';
 import { buildTemplateCategories, buildTripCategories, monthlyTemplates, tripTemplates } from '../src/budgetTemplate';
 import { daysLeftInPeriod, formatTripRange, monthPeriod, tripLength } from '../src/logic/period';
@@ -324,4 +324,14 @@ test('deleting a transaction takes it out of its month and out of the goal it pa
   assert.equal(next.months[0].transactions.length, 0);
   assert.equal(next.months[1].transactions.length, 1, 'other months are untouched');
   assert.equal(next.goals[0].saved, 120);
+});
+
+test('a goal with a target date shows what it still needs each month', () => {
+  const goal = { id: 'g', name: 'Trip', target: 1200, saved: 300, themeId: 'citrus' as const, targetDate: '2027-05-15' };
+  const today = new Date(2026, 11, 10); // 10 Dec 2026: Dec to May is 6 months
+  assert.equal(monthlyNeeded(goal, today), 150);
+  assert.equal(monthlyNeeded({ ...goal, targetDate: undefined }, today), null, 'no date, no monthly amount');
+  assert.equal(monthlyNeeded({ ...goal, saved: 1200 }, today), null, 'reached goals need nothing');
+  assert.equal(monthlyNeeded({ ...goal, targetDate: '2026-11-30' }, today), null, 'a passed date needs a new one');
+  assert.equal(monthlyNeeded({ ...goal, targetDate: '2026-12-31' }, today), 900, 'this month only');
 });
