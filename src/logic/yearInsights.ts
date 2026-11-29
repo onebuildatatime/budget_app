@@ -286,7 +286,8 @@ export function monthsByCategory(months: MonthRecord[], year: number, top = 5) {
 }
 
 /** A block of a category's year: what it's called, what it took, how often, and what's inside it. */
-export type SpendGroup = { name: string; spent: number; count: number; members: string[]; grouped: boolean; inner: number };
+export type SpendExpense = { id: string; date: string; note: string; amount: number };
+export type SpendGroup = { name: string; spent: number; count: number; members: string[]; grouped: boolean; inner: number; expenses: SpendExpense[] };
 /** Names the user put together in a year view, per category: `aliasKey(category, name)` → the group's name. */
 export type SpendAliases = Record<string, string>;
 export const aliasKey = (category: string, name: string) => `${category.trim().toLowerCase()}|${name.trim().toLowerCase()}`;
@@ -314,15 +315,16 @@ export function yearSpendGroups(months: MonthRecord[], year: number, category: s
       const name = label === undefined ? block : note;
       const k = key(name);
       let g = groups.get(k);
-      if (!g) groups.set(k, (g = { name, spent: 0, count: 0, members: [], grouped: false, inner: 0, names: new Set(), inside: new Set() }));
+      if (!g) groups.set(k, (g = { name, spent: 0, count: 0, members: [], grouped: false, inner: 0, expenses: [], names: new Set(), inside: new Set() }));
       g.spent += tx.amount;
       g.count += 1;
       if (alias !== undefined) g.grouped = true;
       if (!g.names.has(key(raw))) { g.names.add(key(raw)); g.members.push(raw); }
       g.inside.add(key(note));
+      g.expenses.push({ id: tx.id, date: tx.happenedAt, note, amount: tx.amount });
     }
   }
   return [...groups.values()]
-    .map(({ names, inside, ...g }) => ({ ...g, spent: round2(g.spent), inner: inside.size }))
+    .map(({ names, inside, ...g }) => ({ ...g, spent: round2(g.spent), inner: inside.size, expenses: g.expenses.sort((a, b) => a.date.localeCompare(b.date)) }))
     .sort((a, b) => b.spent - a.spent);
 }
