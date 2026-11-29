@@ -5,7 +5,7 @@ import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
 import { addMonths, currency, getMonthId, type MonthRecord, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
 import { formatTripRange, monthPeriod, tripPeriod } from '../logic/period';
 import { categoryChanges, categoryShares, dailyTotals } from '../logic/trends';
-import { categoryYears, monthRange, monthsByCategory, yearFlow, yearSpendGroups, aliasKey, type SpendGroup, yearTags, tagLabel, type YearTag, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
+import { categoryYears, monthRange, monthsByCategory, yearFlow, yearSpendGroups, aliasKey, type SpendGroup, yearTags, tagLabel, tagKind, type YearTag, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
 import { monthlyNeeded, withoutTransaction } from '../logic/goals';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
@@ -349,7 +349,7 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
           <View style={{ paddingHorizontal: space.xl }}>
             {tags.slice(0, 12).map((tag) => (
               <Pressable key={tag.tag} onPress={() => setOpenTag(tag)} style={({ pressed }) => [styles.tagRow, { borderBottomColor: p.hairline, opacity: pressed ? 0.6 : 1 }]} accessibilityRole="button">
-                <Feather name={tag.trip ? 'map-pin' : 'tag'} size={16} color={tag.trip ? p.accent : p.textSecondary} />
+                <Feather name={tagKind(tag.tag) === 'trip' ? 'map-pin' : tagKind(tag.tag) === 'event' ? 'gift' : 'tag'} size={16} color={tagKind(tag.tag) === 'tag' ? p.textSecondary : p.accent} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={[t.body, { color: p.text }]} numberOfLines={1}>{tagLabel(tag.tag)}</Text>
                   <Text style={[t.caption, { color: p.textSecondary }]} numberOfLines={1}>
@@ -1038,7 +1038,7 @@ function TagSheet({ tag, year, money, p, onClose }: { tag: YearTag | null; year:
       {tag && (
         <ScrollView contentContainerStyle={styles.sheet}>
           <View style={styles.line}>
-            <Feather name={tag.trip ? 'map-pin' : 'tag'} size={18} color={p.accent} />
+            <Feather name={tagKind(tag.tag) === 'trip' ? 'map-pin' : tagKind(tag.tag) === 'event' ? 'gift' : 'tag'} size={18} color={p.accent} />
             <Text style={[t.title, { color: p.text, flex: 1 }]} numberOfLines={1}>
               {tagLabel(tag.tag)}{tag.tag.includes(String(year)) ? '' : ` · ${year}`}
             </Text>

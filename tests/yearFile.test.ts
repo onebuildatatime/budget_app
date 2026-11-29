@@ -149,6 +149,9 @@ test('trips and tags join spending across categories, and copied months are new 
   assert.deepEqual(tags.map((x) => [x.tag, x.trip, x.spent, x.count]), [['trip:cote-divoire-2026', true, 345, 2], ['eating-out', false, 45, 1]]);
   assert.deepEqual(tags[0].categories.map((c) => [c.name, c.spent]), [['Travel', 300], ['Food', 45]]);
   assert.equal(tagLabel('trip:cote-divoire-2026'), 'Cote divoire 2026');
+  assert.equal(tagLabel('event:anniversary-2026'), 'Anniversary 2026');
+  assert.equal(tagLabel('one-off'), 'One-off');
+  assert.equal(tagLabel('trip:ghent-antwerp-2025'), 'Ghent antwerp 2025');
   assert.equal(categoryYears(months, 2026, '2026-03').find((c) => c.name === 'Food')!.spent, 105, 'a tagged payment still counts once in its category');
   assert.equal(months[0].transactions.find((x) => x.importId === 'h')!.raw!.original_category, 'Abidjan trip', 'extra columns are kept');
 

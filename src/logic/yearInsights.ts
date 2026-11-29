@@ -389,6 +389,8 @@ export type YearTag = {
  * Spending by tag in a year. A transaction counts once in each of its tags, so tags can overlap; within a tag,
  * each transaction is in exactly one category.
  */
+const order = (tag: string) => ({ trip: 0, event: 1, tag: 2 })[tagKind(tag)];
+
 export function yearTags(months: MonthRecord[], year: number): YearTag[] {
   const tags = new Map<string, YearTag>();
   for (const month of months) {
@@ -417,11 +419,15 @@ export function yearTags(months: MonthRecord[], year: number): YearTag[] {
       categories: r.categories.map((c) => ({ ...c, spent: round2(c.spent) })).sort((a, b) => b.spent - a.spent),
       expenses: r.expenses.sort((a, b) => a.date.localeCompare(b.date)),
     }))
-    .sort((a, b) => Number(b.trip) - Number(a.trip) || b.spent - a.spent);
+    .sort((a, b) => order(a.tag) - order(b.tag) || b.spent - a.spent);
 }
 
-/** "trip:cote-divoire-2026" → "Cote divoire 2026"; other tags as they are. */
+/** "trip:cote-divoire-2026" → "Cote divoire 2026", "event:anniversary-2026" → "Anniversary 2026", "one-off" → "One-off". */
 export const tagLabel = (tag: string) => {
-  const text = tag.replace(/^trip:/i, '').replace(/[-_]+/g, ' ').trim();
-  return tag.toLowerCase().startsWith('trip:') ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+  const text = tag.replace(/^[a-z]+:/i, '').replace(/_+/g, ' ').replace(/-(?=[^-\s]*\d|[a-z]{4,})/gi, ' ').trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
 };
+
+/** Trips ("trip:…"), events ("event:…") and other tags. */
+export const tagKind = (tag: string): 'trip' | 'event' | 'tag' =>
+  /^trip:/i.test(tag) ? 'trip' : /^event:/i.test(tag) ? 'event' : 'tag';
