@@ -266,7 +266,6 @@ export function AppNavigator() {
                 onOpenCategory={(categoryId) => push({ name: 'Category', categoryId })}
                 onOpenTrends={() => push({ name: 'Trends' })}
                 onImportCsv={openCsvImport}
-                onAddExpense={() => setTxSheet({ transaction: null })}
               />
             )}
             {tab === 'Spend' && (

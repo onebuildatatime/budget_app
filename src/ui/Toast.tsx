@@ -1,24 +1,32 @@
 import React, { useEffect } from 'react';
-import { Text, StyleSheet, Animated } from 'react-native';
+import { Text, StyleSheet, Animated, Pressable } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { create } from 'zustand';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePalette, type as t, space } from './theme';
 
 type Tone = 'info' | 'warning' | 'over' | 'success';
-type ToastState = { message: string | null; tone: Tone; key: number; show: (message: string, tone?: Tone) => void };
+type ToastAction = { label: string; run: () => void };
+type ToastState = {
+  message: string | null;
+  tone: Tone;
+  key: number;
+  /** A button on the message, such as Undo. */
+  action?: ToastAction;
+  show: (message: string, tone?: Tone, action?: ToastAction) => void;
+};
 
 export const useToast = create<ToastState>((set) => ({
   message: null,
   tone: 'info',
   key: 0,
-  show: (message, tone = 'info') => set((s) => ({ message, tone, key: s.key + 1 })),
+  show: (message, tone = 'info', action) => set((s) => ({ message, tone, action, key: s.key + 1 })),
 }));
 
 export function ToastHost() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const { message, tone, key } = useToast();
+  const { message, tone, key, action } = useToast();
   const opacity = React.useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -39,7 +47,7 @@ export function ToastHost() {
 
   return (
     <Animated.View
-      pointerEvents="none"
+      pointerEvents={action ? 'box-none' : 'none'}
       accessibilityLiveRegion="polite"
       style={[
         styles.toast,
@@ -52,6 +60,18 @@ export function ToastHost() {
     >
       <Feather name={icon} size={18} color={color} />
       <Text style={[t.body, styles.text]}>{message}</Text>
+      {action && (
+        <Pressable
+          onPress={() => {
+            action.run();
+            useToast.setState({ message: null, action: undefined });
+          }}
+          hitSlop={12}
+          accessibilityRole="button"
+        >
+          <Text style={[t.bodyStrong, { color }]}>{action.label}</Text>
+        </Pressable>
+      )}
     </Animated.View>
   );
 }

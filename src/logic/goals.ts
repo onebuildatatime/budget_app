@@ -1,4 +1,4 @@
-import type { Category, Goal, Transaction } from '../../budgetModel';
+import type { Category, Goal, MonthRecord, Transaction } from '../../budgetModel';
 
 /** The goal an expense pays into: a subcategory's link wins over its category's. */
 export function goalIdFor(category: Category | undefined, tx: Transaction): string | undefined {
@@ -80,5 +80,19 @@ export function keepOpenGoalLinks(category: Category, goals: Goal[]): Category {
     ...rest,
     ...(goalOpen(goals, goalId) ? { goalId } : {}),
     ...(subs.length ? { subcategoryGoals: Object.fromEntries(subs) } : {}),
+  };
+}
+
+/** A month without one transaction, and the goals without what it paid in. */
+export function withoutTransaction(
+  months: MonthRecord[],
+  goals: Goal[],
+  monthId: string,
+  tx: Transaction,
+) {
+  const month = months.find((m) => m.id === monthId);
+  return {
+    months: months.map((m) => (m.id === monthId ? { ...m, transactions: m.transactions.filter((x) => x.id !== tx.id), updatedAt: Date.now() } : m)),
+    goals: month ? applyGoalContribution(goals, month.categories, tx) : goals,
   };
 }

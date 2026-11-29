@@ -3,13 +3,15 @@ import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { createId, currency, inferThemeId, sortTransactions, type Category, type Goal, type Transaction } from '../../budgetModel';
-import { relinkGoals } from '../logic/goals';
+import { relinkGoals, withoutTransaction } from '../logic/goals';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space, toneColor, type Palette } from '../ui/theme';
 import { Screen, Header, SectionLabel, ProgressBar, Divider, Chip } from '../ui/primitives';
 import { TransactionRow } from '../ui/TransactionRow';
 import { GoalFormSheet } from './GoalsScreen';
+import { SwipeToDelete } from '../ui/SwipeToDelete';
+import { deleteWithUndo } from '../ui/deleteWithUndo';
 import { tr } from '../i18n';
 
 /** Whose goal link is being changed: the whole category's (`null`) or one subcategory's. */
@@ -86,6 +88,29 @@ export function CategoryScreen({
     saveCategory({ ...category, subcategories: [...category.subcategories, name] });
     setOpen(name);
   };
+
+  /** Removes a subcategory with its budget and goal link; its transactions stay in the category. */
+  const deleteSubcategory = (name: string) =>
+    deleteWithUndo(name, (s) => {
+      const { [name]: _budget, ...budgets } = category.subcategoryBudgets ?? {};
+      const { [name]: _goal, ...links } = category.subcategoryGoals ?? {};
+      const next: Category = { ...category, subcategories: category.subcategories.filter((x) => x !== name), subcategoryBudgets: budgets, subcategoryGoals: links };
+      return {
+        goals: relinkGoals(s.goals, month.transactions, category, next),
+        months: s.months.map((m) =>
+          m.id === monthId
+            ? {
+                ...m,
+                categories: m.categories.map((c) => (c.id === categoryId ? next : c)),
+                transactions: m.transactions.map((x) => (x.categoryId === categoryId && x.subcategory === name ? { ...x, subcategory: undefined } : x)),
+                updatedAt: Date.now(),
+              }
+            : m,
+        ),
+      };
+    });
+  const deleteTransaction = (tx: Transaction) =>
+    deleteWithUndo(tx.note?.trim() || tr('Transaction'), (s) => withoutTransaction(s.months, s.goals, monthId, tx));
 
   const linkGoal = (scope: Scope, goalId: string | undefined, nextGoals: Goal[] = goals) => {
     if (scope.sub === null) {
@@ -234,7 +259,7 @@ export function CategoryScreen({
         </SectionLabel>
 
         {adding && (
-          <View style={[styles.card, styles.addRow, { borderColor: p.hairline, backgroundColor: p.elevated }]}>
+          <View style={[styles.cardWrap, styles.card, styles.addRow, { borderColor: p.hairline, backgroundColor: p.elevated }]}>
             <TextInput
               autoFocus
               value={newName}
@@ -259,7 +284,9 @@ export function CategoryScreen({
           const subOver = g.budget > 0 && g.spent > g.budget + 0.005;
           const linked = category.subcategoryGoals?.[g.name];
           return (
-            <View key={g.name} style={[styles.card, { borderColor: expanded ? p.accent : p.hairline, backgroundColor: p.elevated }]}>
+            <View key={g.name} style={styles.cardWrap}>
+            <SwipeToDelete onDelete={() => deleteSubcategory(g.name)} radius={18} background={p.elevated}>
+            <View style={[styles.card, { borderColor: expanded ? p.accent : p.hairline, backgroundColor: p.elevated }]}>
               <Pressable onPress={() => setOpen(expanded ? null : g.name)} style={styles.cardHead} accessibilityRole="button" accessibilityState={{ expanded }}>
                 <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={p.accent} style={{ marginTop: 1 }} />
                 <View style={{ flex: 1, gap: 6 }}>
@@ -291,7 +318,9 @@ export function CategoryScreen({
                 <View style={[styles.expanded, { borderTopColor: p.hairline }]}>
                   {goalLink({ sub: g.name }, linked, g.name, g.budget || g.spent)}
                   {g.items.map((tx) => (
-                    <CompactRow key={tx.id} tx={tx} money={money} p={p} onPress={() => onEditTransaction(tx)} />
+                    <SwipeToDelete key={tx.id} onDelete={() => deleteTransaction(tx)} radius={10} background={p.bg}>
+                      <CompactRow tx={tx} money={money} p={p} onPress={() => onEditTransaction(tx)} />
+                    </SwipeToDelete>
                   ))}
                   <Pressable onPress={() => onAddExpense(g.name)} hitSlop={8} style={styles.inlineLink} accessibilityRole="button">
                     <Feather name="plus-circle" size={15} color={p.accent} />
@@ -299,6 +328,8 @@ export function CategoryScreen({
                   </Pressable>
                 </View>
               )}
+            </View>
+            </SwipeToDelete>
             </View>
           );
         })}
@@ -308,7 +339,9 @@ export function CategoryScreen({
             <SectionLabel>{category.subcategories.length > 0 ? tr('No subcategory') : tr('Transactions')}</SectionLabel>
             {unsorted.map((tx, i) => (
               <View key={tx.id}>
-                <TransactionRow transaction={tx} categoryName={category.name} currencyCode={currencyCode} onPress={() => onEditTransaction(tx)} />
+                <SwipeToDelete onDelete={() => deleteTransaction(tx)}>
+                  <TransactionRow transaction={tx} categoryName={category.name} currencyCode={currencyCode} onPress={() => onEditTransaction(tx)} />
+                </SwipeToDelete>
                 {i < unsorted.length - 1 && <Divider inset={space.xl + 36 + space.md} />}
               </View>
             ))}
@@ -375,7 +408,8 @@ const styles = StyleSheet.create({
   heroFoot: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md },
   addExpense: { height: 46, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   inlineLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
-  card: { marginHorizontal: space.lg, marginBottom: space.sm, borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
+  cardWrap: { marginHorizontal: space.lg, marginBottom: space.sm },
+  card: { borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
   cardHead: { flexDirection: 'row', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   expanded: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.sm },

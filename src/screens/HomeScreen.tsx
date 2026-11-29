@@ -31,7 +31,6 @@ export function HomeScreen({
   onOpenCategory,
   onOpenTrends,
   onImportCsv,
-  onAddExpense,
 }: {
   monthId: string;
   onMonthChange: (id: string) => void;
@@ -42,7 +41,6 @@ export function HomeScreen({
   onOpenCategory: (categoryId: string) => void;
   onOpenTrends: () => void;
   onImportCsv: () => void;
-  onAddExpense: () => void;
 }) {
   const p = usePalette();
   const [showAllCategories, setShowAllCategories] = useState(false);
@@ -168,10 +166,6 @@ export function HomeScreen({
         {top}
 
         <HomeHero layout={layout.hero === 'today' ? 'ring' : layout.hero} data={hero} />
-        <Pressable onPress={onAddExpense} accessibilityRole="button" style={({ pressed }) => [styles.addExpense, { backgroundColor: p.accent, opacity: pressed ? 0.8 : 1 }]}>
-          <Feather name="plus" size={20} color={p.onAccent} />
-          <Text style={[t.bodyStrong, { color: p.onAccent }]}>{tr('Add expense')}</Text>
-        </Pressable>
 
         <HomeSection title={tr('Categories')} right={<View style={{ flexDirection: 'row', gap: space.lg }}>{summaries.length > 4 && <Link label={showAllCategories ? tr('Show less') : tr('See all')} onPress={() => setShowAllCategories(!showAllCategories)} />}<Link label={tr('Edit')} onPress={onEditBudget} /></View>} />
         {summaries.length > 0 && (
@@ -221,7 +215,6 @@ const styles = StyleSheet.create({
   },
   topHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   period: { alignSelf: 'flex-start', marginLeft: -space.sm, marginTop: space.sm },
-  addExpense: { marginHorizontal: space.xl, marginTop: space.md, height: 54, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.md },
   category: {
     paddingHorizontal: space.lg,

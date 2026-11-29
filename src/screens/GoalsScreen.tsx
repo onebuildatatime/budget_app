@@ -8,6 +8,8 @@ import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, LargeTitle, ProgressBar, Button } from '../ui/primitives';
 import { Sheet } from '../ui/Sheet';
+import { SwipeToDelete } from '../ui/SwipeToDelete';
+import { deleteWithUndo } from '../ui/deleteWithUndo';
 import { cleanAmountInput, toAmount } from './CategorySheet';
 import { tr, trn } from '../i18n';
 
@@ -95,13 +97,9 @@ export function GoalsScreen() {
 
             <View style={{ marginTop: space.lg }}>
               {goals.map((goal) => (
-                <GoalRow
-                  key={goal.id}
-                  goal={goal}
-                  currencyCode={currencyCode}
-                  fundedBy={sources.get(goal.id)}
-                  onPress={() => setSelectedId(goal.id)}
-                />
+                <SwipeToDelete key={goal.id} onDelete={() => deleteWithUndo(goal.name, (s) => ({ goals: s.goals.filter((g) => g.id !== goal.id) }))}>
+                  <GoalRow goal={goal} currencyCode={currencyCode} fundedBy={sources.get(goal.id)} onPress={() => setSelectedId(goal.id)} />
+                </SwipeToDelete>
               ))}
             </View>
           </>

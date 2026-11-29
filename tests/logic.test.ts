@@ -11,7 +11,7 @@ import {
 } from '../budgetModel';
 import { loadBooks, materializeBooks, removeBook, switchBook, type BooksState } from '../src/logic/books';
 import { copyMonth, rollForward } from '../src/logic/rollover';
-import { applyGoalContribution, goalIdFor, keepOpenGoalLinks, relinkGoals } from '../src/logic/goals';
+import { applyGoalContribution, goalIdFor, keepOpenGoalLinks, relinkGoals, withoutTransaction } from '../src/logic/goals';
 import { buildBackup, parseBackup, transactionsCsv } from '../src/logic/backup';
 import { buildTemplateCategories, buildTripCategories, monthlyTemplates, tripTemplates } from '../src/budgetTemplate';
 import { daysLeftInPeriod, formatTripRange, monthPeriod, tripLength } from '../src/logic/period';
@@ -310,4 +310,18 @@ test('linking a subcategory to a goal counts this month, unlinking takes it back
   assert.equal(keepOpenGoalLinks({ ...plain, goalId: 'gone' }, afterLink).goalId, undefined, 'a deleted goal is unlinked');
   const source = { id: '2026-12', currencyCode: 'EUR', monthlyLimit: '300', categories: [linked], transactions: txs, updatedAt: 0 };
   assert.deepEqual(copyMonth(source, '2027-01', true, afterLink).categories[0].subcategoryGoals, { Anniversary: 'g' });
+});
+
+test('deleting a transaction takes it out of its month and out of the goal it paid into', () => {
+  const goals = [{ id: 'g', name: 'Trip', target: 500, saved: 200, themeId: 'citrus' as const }];
+  const category = { id: 'c', name: 'Saving', planned: 100, subcategories: [], goalId: 'g', bucket: 'savings' as const, themeId: 'citrus' as const, recurring: false };
+  const tx = { id: 't', kind: 'expense' as const, categoryId: 'c', amount: 80, note: '', happenedAt: '2026-12-01T12:00:00.000Z', recurring: false };
+  const months = [
+    { id: '2026-12', currencyCode: 'EUR', monthlyLimit: '100', categories: [category], transactions: [tx], updatedAt: 0 },
+    { id: '2027-01', currencyCode: 'EUR', monthlyLimit: '100', categories: [category], transactions: [tx], updatedAt: 0 },
+  ];
+  const next = withoutTransaction(months, goals, '2026-12', tx);
+  assert.equal(next.months[0].transactions.length, 0);
+  assert.equal(next.months[1].transactions.length, 1, 'other months are untouched');
+  assert.equal(next.goals[0].saved, 120);
 });

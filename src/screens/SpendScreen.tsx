@@ -7,6 +7,9 @@ import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, LargeTitle, Segmented, Divider, Chip } from '../ui/primitives';
 import { MonthSwitcher } from '../ui/MonthSwitcher';
 import { TransactionRow } from '../ui/TransactionRow';
+import { SwipeToDelete } from '../ui/SwipeToDelete';
+import { deleteWithUndo } from '../ui/deleteWithUndo';
+import { withoutTransaction } from '../logic/goals';
 import { BudgetPill } from '../ui/BudgetPill';
 import { appLocale } from '../logic/locale';
 import { tr } from '../i18n';
@@ -103,13 +106,19 @@ export function SpendScreen({
         }
         ItemSeparatorComponent={() => <Divider inset={space.xl + 36 + space.md} />}
         renderItem={({ item }) => (
-          <TransactionRow
-            transaction={item}
-            categoryName={categoryNames.get(item.categoryId) ?? tr('Uncategorised')}
-            currencyCode={currencyCode}
-            showDate={sort === 'highest'}
-            onPress={() => onEditTransaction(item)}
-          />
+          <SwipeToDelete
+            onDelete={() =>
+              deleteWithUndo(item.note?.trim() || tr('Transaction'), (s) => withoutTransaction(s.months, s.goals, monthId, item))
+            }
+          >
+            <TransactionRow
+              transaction={item}
+              categoryName={categoryNames.get(item.categoryId) ?? tr('Uncategorised')}
+              currencyCode={currencyCode}
+              showDate={sort === 'highest'}
+              onPress={() => onEditTransaction(item)}
+            />
+          </SwipeToDelete>
         )}
         ListEmptyComponent={
           <View style={styles.empty}>
