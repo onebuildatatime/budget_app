@@ -35,12 +35,16 @@ export function SwipeToDelete({
     offset.current = to;
     Animated.spring(x, { toValue: to, useNativeDriver: true, bounciness: 0, speed: 20 }).start();
   };
+  const removing = useRef(false);
   const remove = () => {
+    if (removing.current) return;
+    removing.current = true;
     triggerHaptic('success');
     Animated.timing(x, { toValue: -width.current, duration: 160, useNativeDriver: true }).start(() => {
-      deleteRef.current();
       x.setValue(0);
       offset.current = 0;
+      removing.current = false;
+      deleteRef.current();
     });
   };
 

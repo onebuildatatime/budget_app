@@ -267,6 +267,7 @@ export const pt: Dictionary = {
   "Categories": "Categorias",
   "Subcategories": "Subcategorias",
   "Subcategory": "Subcategoria",
+  "Set budget": "Definir orçamento",
   "{name} deleted": "{name} excluído",
   "Undo": "Desfazer",
   "Transaction": "Transação",

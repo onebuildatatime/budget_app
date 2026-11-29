@@ -10,6 +10,7 @@ import { usePalette, type as t, space, toneColor, type Palette } from '../ui/the
 import { Screen, Header, SectionLabel, ProgressBar, Divider, Chip } from '../ui/primitives';
 import { TransactionRow } from '../ui/TransactionRow';
 import { GoalFormSheet } from './GoalsScreen';
+import { cleanAmountInput, toAmount } from './CategorySheet';
 import { SwipeToDelete } from '../ui/SwipeToDelete';
 import { deleteWithUndo } from '../ui/deleteWithUndo';
 import { tr } from '../i18n';
@@ -46,6 +47,7 @@ export function CategoryScreen({
   const [linking, setLinking] = useState<Scope | null>(null);
   const [newGoal, setNewGoal] = useState<{ scope: Scope; defaults: { name: string; target: number } } | null>(null);
   const [editGoal, setEditGoal] = useState<Goal | null>(null);
+  const [budgetFocus, setBudgetFocus] = useState<string | null>(null);
 
   if (!month || !category) {
     return (
@@ -110,6 +112,12 @@ export function CategoryScreen({
         ),
       };
     });
+  /** Sets a subcategory's own budget; 0 removes it. */
+  const setSubBudget = (name: string, amount: number) => {
+    const { [name]: _old, ...rest } = category.subcategoryBudgets ?? {};
+    if ((category.subcategoryBudgets?.[name] ?? 0) === amount) return;
+    saveCategory({ ...category, subcategoryBudgets: amount > 0 ? { ...rest, [name]: amount } : rest });
+  };
   const deleteTransaction = (tx: Transaction) =>
     deleteWithUndo(tx.note?.trim() || tr('Transaction'), (s) => withoutTransaction(s.months, s.goals, monthId, tx));
 
@@ -291,7 +299,8 @@ export function CategoryScreen({
 
         {groups.map((g) => {
           const expanded = open === g.name;
-          const subRatio = g.budget > 0 ? g.spent / g.budget : 0;
+          // Without its own budget, the bar shows the subcategory's share of the category's plan.
+          const subRatio = g.budget > 0 ? g.spent / g.budget : category.planned > 0 ? g.spent / category.planned : 0;
           const done = g.budget > 0 && Math.abs(g.spent - g.budget) < 0.005;
           const subOver = g.budget > 0 && g.spent > g.budget + 0.005;
           const linked = category.subcategoryGoals?.[g.name];
@@ -311,8 +320,21 @@ export function CategoryScreen({
                   </View>
                   <View style={styles.line}>
                     <Text style={[t.caption, { color: p.textSecondary, flex: 1 }]} numberOfLines={1}>
-                      {g.budget > 0 ? tr('{spent} of {planned}', { spent: money(g.spent), planned: money(g.budget) }) : money(g.spent)}
+                      {g.budget > 0
+                        ? tr('{spent} of {planned}', { spent: money(g.spent), planned: money(g.budget) })
+                        : tr('{amount} spent', { amount: money(g.spent) })}
                     </Text>
+                    {g.budget <= 0 && (
+                      <Pressable
+                        onPress={() => {
+                          setOpen(g.name);
+                          setBudgetFocus(g.name);
+                        }}
+                        hitSlop={8}
+                      >
+                        <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Set budget')}</Text>
+                      </Pressable>
+                    )}
                     {g.budget > 0 && (
                       <Text style={[t.caption, { color: subOver ? p.negative : done ? p.positive : p.textSecondary, fontWeight: done || subOver ? '600' : '400' }]}>
                         {done
@@ -323,11 +345,25 @@ export function CategoryScreen({
                       </Text>
                     )}
                   </View>
-                  {g.budget > 0 && <ProgressBar ratio={subRatio} color={done ? p.positive : toneColor(p, subRatio)} height={7} />}
+                  <ProgressBar ratio={subRatio} color={g.budget <= 0 ? p.textTertiary : done ? p.positive : toneColor(p, subRatio)} height={7} />
                 </View>
               </Pressable>
               {expanded && (
                 <View style={[styles.expanded, { borderTopColor: p.hairline }]}>
+                  <View style={styles.line}>
+                    <Text style={[t.caption, { color: p.textSecondary, flex: 1 }]}>{tr('Budget')}</Text>
+                    <TextInput
+                      key={`${g.name}-${g.budget}`}
+                      defaultValue={g.budget > 0 ? String(g.budget) : ''}
+                      autoFocus={budgetFocus === g.name}
+                      onFocus={() => setBudgetFocus(null)}
+                      onEndEditing={(e) => setSubBudget(g.name, toAmount(cleanAmountInput(e.nativeEvent.text)))}
+                      keyboardType="decimal-pad"
+                      placeholder="0"
+                      placeholderTextColor={p.textTertiary}
+                      style={[t.body, styles.budgetInput, { color: p.text, backgroundColor: p.bg }]}
+                    />
+                  </View>
                   {goalLink({ sub: g.name }, linked, g.name, g.budget || g.spent)}
                   {g.items.map((tx) => (
                     <SwipeToDelete key={tx.id} onDelete={() => deleteTransaction(tx)} radius={10} background={p.bg}>
@@ -441,5 +477,6 @@ const styles = StyleSheet.create({
   expanded: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.sm },
   compact: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  budgetInput: { minWidth: 110, textAlign: 'right', borderRadius: 10, paddingHorizontal: space.md, paddingVertical: 6 },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg },
 });
