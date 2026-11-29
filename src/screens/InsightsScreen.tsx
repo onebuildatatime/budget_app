@@ -1156,6 +1156,18 @@ function YearItem({ item, total, money, p }: { item: CategoryYear['subcategories
   const [open, setOpen] = useState(false);
   const over = item.planned > 0 && item.spent > item.planned + 0.005;
   const date = (iso: string) => new Date(iso).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' });
+  // A third level when the lines carry one (a trip's Transport, Stay, Food…), biggest first.
+  const details = useMemo(() => {
+    const groups = new Map<string, { name: string; total: number; payments: typeof item.payments }>();
+    for (const x of item.payments) {
+      const name = x.detail ?? '';
+      const g = groups.get(name) ?? { name: name || tr('Other'), total: 0, payments: [] };
+      g.total += x.amount;
+      g.payments.push(x);
+      groups.set(name, g);
+    }
+    return [...groups.values()].sort((a, b) => b.total - a.total);
+  }, [item.payments]);
   return (
     <View style={[styles.itemRow, { borderBottomColor: p.hairline }]}>
       <Pressable onPress={() => setOpen(!open)} style={({ pressed }) => [{ gap: 6, opacity: pressed ? 0.6 : 1 }]} accessibilityRole="button" accessibilityState={{ expanded: open }}>
@@ -1181,13 +1193,28 @@ function YearItem({ item, total, money, p }: { item: CategoryYear['subcategories
         </View>
         <ProgressBar ratio={item.planned > 0 ? Math.min(1, item.spent / item.planned) : total > 0 ? item.spent / total : 0} color={over ? p.negative : p.accent} height={6} />
       </Pressable>
+      {!open && details.length > 1 && (
+        <Text style={[t.caption, { color: p.textSecondary, marginTop: 4 }]} numberOfLines={2}>
+          {details.map((d) => `${d.name} ${money(d.total)}`).join(' · ')}
+        </Text>
+      )}
       {open && (
         <View style={[styles.expenses, { backgroundColor: p.fill, marginTop: space.sm }]}>
-          {item.payments.map((x) => (
-            <View key={x.id} style={styles.line}>
-              <Text style={[t.caption, { color: p.textSecondary, width: 56 }]}>{date(x.date)}</Text>
-              <Text style={[t.caption, { color: p.text, flex: 1 }]} numberOfLines={1}>{x.note || item.name}</Text>
-              <Text style={[t.caption, { color: p.text, fontWeight: '600' }]}>{money(x.amount)}</Text>
+          {details.map((d) => (
+            <View key={d.name} style={{ gap: 6 }}>
+              {details.length > 1 && (
+                <View style={[styles.line, { marginTop: 4 }]}>
+                  <Text style={[t.caption, { color: p.text, fontWeight: '700', flex: 1 }]}>{d.name}</Text>
+                  <Text style={[t.caption, { color: p.text, fontWeight: '700' }]}>{money(d.total)}</Text>
+                </View>
+              )}
+              {d.payments.map((x) => (
+                <View key={x.id} style={styles.line}>
+                  <Text style={[t.caption, { color: p.textSecondary, width: 56 }]}>{date(x.date)}</Text>
+                  <Text style={[t.caption, { color: p.text, flex: 1 }]} numberOfLines={1}>{x.note || item.name}</Text>
+                  <Text style={[t.caption, { color: p.text, fontWeight: '600' }]}>{money(x.amount)}</Text>
+                </View>
+              ))}
             </View>
           ))}
         </View>

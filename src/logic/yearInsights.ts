@@ -156,7 +156,7 @@ export type CategoryYear = {
   unknownSpent: number;
   months: { monthId: string; planned: number; spent: number }[];
   /** Each item's year, with its payments (newest first). */
-  subcategories: { name: string; planned: number; spent: number; payments: { id: string; date: string; note: string; amount: number }[] }[];
+  subcategories: { name: string; planned: number; spent: number; payments: { id: string; date: string; note: string; amount: number; detail?: string }[] }[];
   lastYear: { planned: number; spent: number };
 };
 
@@ -221,7 +221,7 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
         if (tx.categoryId === c.id && tx.kind !== 'income') {
           const s = sub(r, tx.subcategory ?? '');
           s.spent += tx.amount;
-          s.payments.push({ id: tx.id, date: tx.happenedAt, note: transactionLabel(tx), amount: tx.amount });
+          s.payments.push({ id: tx.id, date: tx.happenedAt, note: transactionLabel(tx), amount: tx.amount, ...(tx.raw?.detail ? { detail: tx.raw.detail } : {}) });
         }
       }
     }
