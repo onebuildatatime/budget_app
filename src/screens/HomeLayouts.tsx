@@ -349,7 +349,8 @@ export function CategoryRows({
             )}
           </View>
           <View>
-            <ProgressBar ratio={s.ratio} color={ahead ? p.warning : toneColor(p, s.ratio)} height={6} />
+            {/* Spent exactly to plan (a bill paid, a saving made) is done, not a warning. */}
+            <ProgressBar ratio={s.ratio} color={Math.abs(s.ratio - 1) < 0.0005 ? p.positive : ahead ? p.warning : toneColor(p, s.ratio)} height={6} />
             {layout.paceMarker && progress !== null && <View style={[styles.marker, { left: `${progress * 100}%`, backgroundColor: p.textSecondary, height: 12, top: -3 }]} />}
           </View>
           <View style={styles.between}>
