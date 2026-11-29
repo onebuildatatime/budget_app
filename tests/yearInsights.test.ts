@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Category, MonthRecord, Transaction } from '../budgetModel';
-import { monthRange, planAhead, yearMonths, yearPatterns } from '../src/logic/yearInsights';
+import { categoryYears, monthRange, planAhead, yearMonths, yearPatterns } from '../src/logic/yearInsights';
 import { rollForward } from '../src/logic/rollover';
 
 const cat = (id: string, name: string, planned: number, extra: Partial<Category> = {}): Category => ({ id, name, planned, subcategories: [], bucket: 'needs', themeId: 'citrus', recurring: false, ...extra });
@@ -60,4 +60,20 @@ test('planning the year copies a month to the empty months after it, and repeats
   assert.equal(julyNow.transactions[0].categoryId, julyNow.categories[2].id, 'matched to July\'s own Rent');
   assert.equal(julyNow.recurringPending, undefined);
   assert.equal(rollForward(begun.months, '2027-07'), null, 'only once');
+});
+
+test('a category year adds up its months by name, against the plan so far and last year', () => {
+  const twoYears = [
+    month('2026-11', [tx('x', 'food', 90, '2026-11-02')]),
+    month('2026-12', [tx('y', 'food', 80, '2026-12-02')]),
+    ...year,
+  ];
+  const food = categoryYears(twoYears, 2027, '2027-03').find((c) => c.name === 'Food')!;
+  assert.equal(food.planned, 1800, 'six months of 300');
+  assert.equal(food.plannedToDate, 900, 'January to March');
+  assert.equal(food.spent, 1080);
+  assert.deepEqual(food.months.slice(0, 3).map((m) => [m.planned, m.spent]), [[300, 100], [300, 120], [300, 110]]);
+  assert.deepEqual(food.months[11], { monthId: '2027-12', planned: 0, spent: 0 });
+  assert.deepEqual(food.lastYear, { planned: 600, spent: 170 });
+  assert.equal(categoryYears(twoYears, 2027, '2027-03')[0].name, 'Rent', 'biggest spending first');
 });

@@ -133,3 +133,90 @@ export function planAhead(months: MonthRecord[], sourceId: string, count: number
   }
   return { months: [...next].sort((a, b) => compareMonthIds(a.id, b.id)), created };
 }
+
+export type CategoryYear = {
+  name: string;
+  /** Planned for the whole year, from every month that has this category (including months planned ahead). */
+  planned: number;
+  /** Planned for the months up to and including `upTo`: where spending should be by now. */
+  plannedToDate: number;
+  spent: number;
+  months: { monthId: string; planned: number; spent: number }[];
+  subcategories: { name: string; planned: number; spent: number }[];
+  lastYear: { planned: number; spent: number };
+};
+
+/**
+ * Each category's year, matched by name across months (ids differ from month to month): planned and spent for
+ * every month, the year so far against its plan, subcategories, and the year before for comparison.
+ */
+export function categoryYears(months: MonthRecord[], year: number, upTo: string): CategoryYear[] {
+  const key = (name: string) => name.trim().toLowerCase();
+  const rows = new Map<string, CategoryYear>();
+  const row = (name: string) => {
+    const k = key(name);
+    if (!rows.has(k)) {
+      rows.set(k, {
+        name,
+        planned: 0,
+        plannedToDate: 0,
+        spent: 0,
+        months: monthRange(`${year}-01`, `${year}-12`).map((monthId) => ({ monthId, planned: 0, spent: 0 })),
+        subcategories: [],
+        lastYear: { planned: 0, spent: 0 },
+      });
+    }
+    return rows.get(k)!;
+  };
+  const sub = (r: CategoryYear, name: string) => {
+    let s = r.subcategories.find((x) => key(x.name) === key(name));
+    if (!s) r.subcategories.push((s = { name, planned: 0, spent: 0 }));
+    return s;
+  };
+  for (const month of months) {
+    if (!month.id.startsWith(`${year}-`)) continue;
+    const names = new Map(month.categories.map((c) => [c.id, c.name]));
+    const spentBy = new Map<string, number>();
+    for (const tx of month.transactions) {
+      if (tx.kind === 'income' || !names.has(tx.categoryId)) continue;
+      spentBy.set(tx.categoryId, (spentBy.get(tx.categoryId) ?? 0) + tx.amount);
+    }
+    const index = Number(month.id.slice(5, 7)) - 1;
+    for (const c of month.categories) {
+      const r = row(c.name);
+      const spent = spentBy.get(c.id) ?? 0;
+      r.planned += c.planned;
+      if (compareMonthIds(month.id, upTo) <= 0) r.plannedToDate += c.planned;
+      r.spent += spent;
+      r.months[index].planned += c.planned;
+      r.months[index].spent += spent;
+      for (const name of c.subcategories) sub(r, name).planned += c.subcategoryBudgets?.[name] ?? 0;
+      for (const tx of month.transactions) {
+        if (tx.categoryId === c.id && tx.kind !== 'income' && tx.subcategory) sub(r, tx.subcategory).spent += tx.amount;
+      }
+    }
+  }
+  // Last year, for the categories that exist this year.
+  for (const month of months) {
+    if (!month.id.startsWith(`${year - 1}-`)) continue;
+    for (const c of month.categories) {
+      const r = rows.get(key(c.name));
+      if (!r) continue;
+      r.lastYear.planned += c.planned;
+      r.lastYear.spent += month.transactions.filter((tx) => tx.categoryId === c.id && tx.kind !== 'income').reduce((sum, tx) => sum + tx.amount, 0);
+    }
+  }
+  const tidy = (r: CategoryYear): CategoryYear => ({
+    ...r,
+    planned: round2(r.planned),
+    plannedToDate: round2(r.plannedToDate),
+    spent: round2(r.spent),
+    months: r.months.map((m) => ({ ...m, planned: round2(m.planned), spent: round2(m.spent) })),
+    subcategories: r.subcategories
+      .map((s) => ({ ...s, planned: round2(s.planned), spent: round2(s.spent) }))
+      .filter((s) => s.planned > 0 || s.spent > 0)
+      .sort((a, b) => b.spent - a.spent),
+    lastYear: { planned: round2(r.lastYear.planned), spent: round2(r.lastYear.spent) },
+  });
+  return [...rows.values()].map(tidy).sort((a, b) => b.spent - a.spent || b.planned - a.planned);
+}

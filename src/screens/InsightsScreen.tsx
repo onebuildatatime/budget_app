@@ -5,7 +5,7 @@ import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
 import { addMonths, currency, getMonthId, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
 import { formatTripRange, monthPeriod, tripPeriod } from '../logic/period';
 import { categoryChanges, categoryShares, dailyTotals } from '../logic/trends';
-import { monthRange, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
+import { categoryYears, monthRange, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
 import { monthlyNeeded, withoutTransaction } from '../logic/goals';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
@@ -17,6 +17,8 @@ import { SwipeToDelete } from '../ui/SwipeToDelete';
 import { deleteWithUndo } from '../ui/deleteWithUndo';
 import { BudgetPill } from '../ui/BudgetPill';
 import { useToast } from '../ui/Toast';
+import { Sheet } from '../ui/Sheet';
+import type { CategoryYear } from '../logic/yearInsights';
 import { tr, trn } from '../i18n';
 
 type View_ = 'overview' | 'month' | 'year';
@@ -296,6 +298,10 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
   const savedMax = Math.max(1, ...months.map((m) => m.saved));
   const totals = months.reduce((acc, m) => ({ spent: acc.spent + m.spent, saved: acc.saved + m.saved, goals: acc.goals + m.toGoals }), { spent: 0, saved: 0, goals: 0 });
   const years = [...new Set(allMonths.map((m) => Number(m.id.slice(0, 4))))];
+  const today = getMonthId(new Date());
+  const categories = useMemo(() => categoryYears(allMonths, year, today), [allMonths, year, today]);
+  const [openCategory, setOpenCategory] = useState<string | null>(null);
+  const selected = categories.find((c) => c.name === openCategory) ?? null;
 
   // Plan the year from the month being viewed (or the latest planned month of this year).
   const source = allMonths.find((m) => m.id === monthId && m.id.startsWith(`${year}-`) && m.categories.length > 0) ??
@@ -350,6 +356,15 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
         <Legend color={p.negative} label={tr('Over budget')} p={p} />
       </View>
 
+      {categories.length > 0 && (
+        <>
+          <SectionLabel>{tr('Categories')}</SectionLabel>
+          {categories.map((c) => (
+            <CategoryYearRow key={c.name} row={c} money={money} p={p} onPress={() => setOpenCategory(c.name)} />
+          ))}
+        </>
+      )}
+
       {totals.saved > 0 && (
         <>
           <SectionLabel>{tr('Saved each month')}</SectionLabel>
@@ -394,6 +409,7 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
       <PatternList patterns={patterns} money={money} p={p} />
 
       {source && <PlanAheadCard sourceId={source.id} p={p} />}
+      <CategoryYearSheet row={selected} year={year} money={money} p={p} onClose={() => setOpenCategory(null)} />
     </ScrollView>
   );
 }
@@ -621,6 +637,119 @@ function PlanAheadCard({ sourceId, p }: { sourceId: string; p: Palette }) {
   );
 }
 
+/**
+ * One category's year so far: spent against the year's plan, with a marker where spending should be by now.
+ */
+function CategoryYearRow({ row, money, p, onPress }: { row: CategoryYear; money: (n: number) => string; p: Palette; onPress: () => void }) {
+  const scale = Math.max(row.planned, row.spent, 1);
+  const diff = row.spent - row.plannedToDate;
+  const over = row.plannedToDate > 0 && diff > 0.005;
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.shareRow, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+      <View style={styles.line}>
+        <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>
+          {row.name}
+        </Text>
+        <Text style={[t.amount, { color: over ? p.negative : p.text }]}>
+          {money(row.spent)}
+          {row.planned > 0 && <Text style={{ color: p.textTertiary }}> / {money(row.planned)}</Text>}
+        </Text>
+      </View>
+      <View>
+        <ProgressBar ratio={row.spent / scale} color={over ? p.negative : p.accent} height={6} />
+        {row.plannedToDate > 0 && row.plannedToDate < scale && (
+          <View style={[styles.marker, { left: `${(row.plannedToDate / scale) * 100}%`, backgroundColor: p.text }]} />
+        )}
+      </View>
+      {row.plannedToDate > 0 && (
+        <Text style={[t.caption, { color: over ? p.negative : p.textSecondary, fontWeight: over ? '600' : '400' }]}>
+          {over ? tr('{amount} over so far', { amount: money(diff) }) : tr('{amount} under so far', { amount: money(-diff) })}
+        </Text>
+      )}
+    </Pressable>
+  );
+}
+
+/** A category across the year: month by month, against last year, and by subcategory. */
+function CategoryYearSheet({ row, year, money, p, onClose }: { row: CategoryYear | null; year: number; money: (n: number) => string; p: Palette; onClose: () => void }) {
+  const max = row ? Math.max(1, ...row.months.map((m) => Math.max(m.planned, m.spent))) : 1;
+  const short = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'narrow' });
+  return (
+    <Sheet visible={!!row} onClose={onClose}>
+      {row && (
+        <ScrollView contentContainerStyle={styles.sheet}>
+          <View style={styles.line}>
+            <Text style={[t.title, { color: p.text, flex: 1 }]} numberOfLines={1}>
+              {row.name} · {year}
+            </Text>
+            <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={tr('Close')}>
+              <Feather name="x" size={22} color={p.textSecondary} />
+            </Pressable>
+          </View>
+          <View style={[styles.card, { backgroundColor: p.hero, borderColor: p.heroBorder, marginHorizontal: 0 }]}>
+            <View style={styles.stats}>
+              <Stat label={tr('Spent')} value={money(row.spent)} p={p} />
+              <Stat label={tr('Planned')} value={money(row.planned)} p={p} />
+              <Stat label={tr('Last year')} value={row.lastYear.planned > 0 || row.lastYear.spent > 0 ? money(row.lastYear.spent) : '–'} p={p} />
+            </View>
+            {row.plannedToDate > 0 && (
+              <Text style={[t.caption, { color: p.onHero, marginTop: space.sm }]}>
+                {row.spent > row.plannedToDate
+                  ? tr('{amount} over so far', { amount: money(row.spent - row.plannedToDate) })
+                  : tr('{amount} under so far', { amount: money(row.plannedToDate - row.spent) })}
+                {row.lastYear.planned > 0 ? ` · ${tr('Last year')}: ${tr('{spent} of {planned} planned', { spent: money(row.lastYear.spent), planned: money(row.lastYear.planned) })}` : ''}
+              </Text>
+            )}
+          </View>
+
+          <Text style={[t.overline, { color: p.textSecondary, marginTop: space.lg }]}>{tr('By month')}</Text>
+          <View style={[styles.chart, { paddingHorizontal: 0 }]}>
+            {row.months.map((m) => {
+              const over = m.planned > 0 && m.spent > m.planned + 0.005;
+              return (
+                <View key={m.monthId} style={styles.column}>
+                  <Text style={[t.caption, { fontSize: 9, color: over ? p.negative : p.textTertiary }]} numberOfLines={1}>
+                    {m.spent > 0 ? Math.round(m.spent) : ''}
+                  </Text>
+                  <View style={[styles.barArea, { height: 110 }]}>
+                    <View style={[styles.bar, { height: (m.planned / max) * 110, backgroundColor: p.fill }]} />
+                    <View style={[styles.bar, styles.front, { height: Math.max(m.spent > 0 ? 2 : 0, (m.spent / max) * 110), backgroundColor: over ? p.negative : p.accent }]} />
+                  </View>
+                  <Text style={[t.caption, { color: p.textSecondary, fontSize: 11 }]}>{short(m.monthId)}</Text>
+                </View>
+              );
+            })}
+          </View>
+
+          {row.subcategories.length > 0 && (
+            <>
+              <Text style={[t.overline, { color: p.textSecondary, marginTop: space.lg }]}>{tr('Subcategories')}</Text>
+              {row.subcategories.map((s) => {
+                const scale = Math.max(s.planned, s.spent, 1);
+                const over = s.planned > 0 && s.spent > s.planned + 0.005;
+                return (
+                  <View key={s.name} style={{ gap: 6, paddingVertical: space.sm }}>
+                    <View style={styles.line}>
+                      <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>
+                        {s.name}
+                      </Text>
+                      <Text style={[t.amount, { color: over ? p.negative : p.text }]}>
+                        {money(s.spent)}
+                        {s.planned > 0 && <Text style={{ color: p.textTertiary }}> / {money(s.planned)}</Text>}
+                      </Text>
+                    </View>
+                    <ProgressBar ratio={s.spent / scale} color={over ? p.negative : p.accent} />
+                  </View>
+                );
+              })}
+            </>
+          )}
+        </ScrollView>
+      )}
+    </Sheet>
+  );
+}
+
 function Stat({ label, value, p }: { label: string; value: string; p: Palette }) {
   return (
     <View style={{ flex: 1, gap: 2 }}>
@@ -674,6 +803,8 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', gap: space.lg, paddingHorizontal: space.xl, paddingTop: space.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 10, height: 10, borderRadius: 3 },
+  marker: { position: 'absolute', top: -3, width: 2, height: 12, borderRadius: 1, marginLeft: -1 },
+  sheet: { paddingHorizontal: space.xl, paddingBottom: space.xl, gap: space.sm },
   pattern: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
   planCard: { marginHorizontal: space.lg, marginTop: space.xl, padding: space.lg, borderRadius: 18, borderWidth: 1, gap: space.sm },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.lg, marginTop: space.sm },
