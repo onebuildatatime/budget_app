@@ -265,6 +265,8 @@ export const hi: Dictionary = {
   "Categories": "श्रेणियाँ",
   "Subcategories": "उप-श्रेणियाँ",
   "Subcategory": "उपश्रेणी",
+  "On plan so far": "अब तक योजना के मुताबिक",
+  "Spent {spent}: {amount} more than the income in your budgets ({income}).": "{spent} खर्च: आपके बजट की आमदनी ({income}) से {amount} ज़्यादा।",
   "Details": "विवरण",
   "No note": "कोई नोट नहीं",
   "{n} time": "{n} बार",

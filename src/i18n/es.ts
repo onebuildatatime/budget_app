@@ -265,6 +265,8 @@ export const es: Dictionary = {
   "Categories": "Categorías",
   "Subcategories": "Subcategorías",
   "Subcategory": "Subcategoría",
+  "On plan so far": "En el plan hasta ahora",
+  "Spent {spent}: {amount} more than the income in your budgets ({income}).": "Gastado {spent}: {amount} más que los ingresos de tus presupuestos ({income}).",
   "Details": "Detalles",
   "No note": "Sin nota",
   "{n} time": "{n} vez",

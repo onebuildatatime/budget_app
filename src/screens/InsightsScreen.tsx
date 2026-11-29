@@ -675,9 +675,14 @@ function MoneyFlow({ flow, money, p }: { flow: YearFlow; money: (n: number) => s
     { key: 'left', label: tr('Not spent'), value: flow.left, color: p.fill },
   ].filter((x) => x.value > 0);
   const total = Math.max(flow.income, parts.reduce((s, x) => s + x.value, 0), 1);
+  const spentAll = flow.needs + flow.wants + flow.savings + flow.other;
   return (
     <View style={{ paddingHorizontal: space.lg, gap: space.md }}>
-      <Text style={[t.caption, { color: p.textSecondary, paddingHorizontal: space.xs }]}>{tr('Income {amount}', { amount: money(flow.income) })}</Text>
+      <Text style={[t.caption, { color: spentAll > flow.income + 0.005 ? p.warning : p.textSecondary, paddingHorizontal: space.xs }]}>
+        {spentAll > flow.income + 0.005
+          ? tr('Spent {spent}: {amount} more than the income in your budgets ({income}).', { spent: money(spentAll), amount: money(spentAll - flow.income), income: money(flow.income) })
+          : tr('Income {amount}', { amount: money(flow.income) })}
+      </Text>
       <View style={[styles.flowBar, { backgroundColor: p.fill }]}>
         {parts.map((x) => (
           <View key={x.key} style={{ width: `${(x.value / total) * 100}%`, backgroundColor: x.color }} />
@@ -883,7 +888,7 @@ function CategoryYearRow({ row, money, p, onPress }: { row: CategoryYear; money:
       </View>
       {row.plannedToDate > 0 && (
         <Text style={[t.caption, { color: over ? p.negative : p.textSecondary, fontWeight: over ? '600' : '400' }]}>
-          {over ? tr('{amount} over so far', { amount: money(diff) }) : tr('{amount} under so far', { amount: money(-diff) })}
+          {over ? tr('{amount} over so far', { amount: money(diff) }) : diff > -0.005 ? tr('On plan so far') : tr('{amount} under so far', { amount: money(-diff) })}
         </Text>
       )}
     </Pressable>
@@ -914,9 +919,11 @@ function CategoryYearSheet({ row, year, money, p, onClose }: { row: CategoryYear
             </View>
             {row.plannedToDate > 0 && (
               <Text style={[t.caption, { color: p.onHero, marginTop: space.sm }]}>
-                {row.spent > row.plannedToDate
+                {row.spent > row.plannedToDate + 0.005
                   ? tr('{amount} over so far', { amount: money(row.spent - row.plannedToDate) })
-                  : tr('{amount} under so far', { amount: money(row.plannedToDate - row.spent) })}
+                  : row.spent > row.plannedToDate - 0.005
+                    ? tr('On plan so far')
+                    : tr('{amount} under so far', { amount: money(row.plannedToDate - row.spent) })}
                 {row.lastYear.planned > 0 ? ` · ${tr('Last year')}: ${tr('{spent} of {planned} planned', { spent: money(row.lastYear.spent), planned: money(row.lastYear.planned) })}` : ''}
               </Text>
             )}
