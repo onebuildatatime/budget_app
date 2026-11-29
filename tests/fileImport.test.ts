@@ -34,7 +34,7 @@ test('worksheets import refunds, skip placeholders, repair broken formulas and r
   ]));
   const ws = table.worksheet!;
   assert.deepEqual(ws.categories.map((c) => [c.name, c.planned]), [['Recurring', 60], ['Wifi', 40], ['Trips', 0]], 'a negative budget becomes 0');
-  assert.equal(ws.incomeGoal, 100, 'without an income goal the categories add up to the budget');
+  assert.equal(ws.incomeGoal, null, 'without any income the month\'s income is not recorded, not borrowed from the plan');
   assert.deepEqual(table.rows.map((r) => [r[0], r[1], r[2]]), [
     ['08/08/2024', '50', 'Expense'], ['08/09/2024', '10', 'Income'], ['2024-08-08', '39.99', 'Expense'], ['08/20/2024', '5', 'Expense'],
   ]);
@@ -45,7 +45,7 @@ test('worksheets import refunds, skip placeholders, repair broken formulas and r
 test('a worksheet with a plan but no spending yet can be imported', () => {
   const table = parseCsv(worksheet('Dec2026', '11/30/2026 12/30/2026', [',Household,,0.00,500.00,500.00', ',Health,,0.00,142.50,142.50']));
   assert.equal(table.rows.length, 0);
-  assert.equal(table.worksheet?.incomeGoal, 642.5);
+  assert.equal(table.worksheet?.incomeGoal, null);
 });
 
 test('worksheets whose subtotals disagree with their lines still need manual review', () => {

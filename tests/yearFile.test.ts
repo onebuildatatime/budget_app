@@ -49,7 +49,7 @@ test('a yearly file imports several months with plans kept apart from what happe
   assert.deepEqual(result.months.map((m) => m.id), ['2026-01', '2026-02']);
   const [jan, feb] = result.months;
   assert.equal(jan.monthlyLimit, '3000', 'the month row plans the month');
-  assert.equal(feb.monthlyLimit, '450.5', 'without one, the month plans what its categories add up to');
+  assert.equal(feb.monthlyLimit, '', 'without one, the month\'s income is not recorded');
 
   const fun = jan.categories.find((c) => c.key === 'fun')!;
   assert.equal(fun.planned, 500);

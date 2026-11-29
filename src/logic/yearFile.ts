@@ -218,7 +218,8 @@ export function buildYearImport(records: YearRecord[], into: { months: MonthReco
     const plannedSum = inMonth('category_budget').reduce((s, raw) => s + Number(raw.amount ?? 0), 0);
     const month: MonthRecord = existing
       ? { ...before!, categories: [...before!.categories], transactions: [...before!.transactions] }
-      : { ...createEmptyMonth(monthId, String(round2(monthRaw?.amount !== undefined ? Number(monthRaw.amount) : plannedSum)), currency), ...(monthRaw ? { raw: monthRaw } : {}) };
+      // A blank month amount is income not recorded: the month's income stays blank rather than borrowing its plan.
+      : { ...createEmptyMonth(monthId, monthRaw?.amount !== undefined ? String(round2(Number(monthRaw.amount))) : '', currency), ...(monthRaw ? { raw: monthRaw } : {}) };
     const sum: YearMonthSummary = { monthId, categories: 0, transactions: 0, income: 0, expenses: 0, planned: round2(plannedSum), outside: 0, review: 0, duplicates: 0, existing };
 
     const categoryFor = (raw: ImportRaw) => month.categories.find((c) => c.key === raw.category_id) ?? month.categories.find((c) => !c.key && key(c.name) === key(raw.name));
@@ -375,13 +376,12 @@ export function exportYearFile(months: MonthRecord[], goals: Goal[], accounts: B
   };
 
   for (const month of [...months].sort((a, b) => a.id.localeCompare(b.id))) {
-    const plannedSum = round2(month.categories.reduce((s, c) => s + c.planned, 0));
     const limit = Number(month.monthlyLimit) || 0;
     put(month.raw, {
       record_type: 'month',
       record_id: month.raw?.record_id ?? `month-${month.id}`,
       budget_month: month.id,
-      amount: month.raw && month.raw.amount === undefined && limit === plannedSum ? undefined : amountText(limit, month.raw?.amount),
+      amount: month.monthlyLimit.trim() === '' ? undefined : amountText(limit, month.raw?.amount),
       currency: month.raw ? month.raw.currency : currency,
     });
     const catKeys = new Map(month.categories.map((c) => [c.id, categoryKey(c)]));

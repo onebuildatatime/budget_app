@@ -137,7 +137,7 @@ export function HomeScreen({
   })();
 
   const totalDays = daysBetween(period.start, period.end) + 1;
-  const income = trip ? undefined : parseFloat(month.monthlyLimit) || 0;
+  const income = trip || !month.monthlyLimit.trim() ? undefined : parseFloat(month.monthlyLimit) || 0;
   const hero: HeroData = {
     label: planned <= 0 ? tr('Spent') : left < 0 ? tr('Over budget') : trip ? tr('Left for this trip') : tr('Left to spend'),
     amount: planned <= 0 ? spent : Math.abs(left),
