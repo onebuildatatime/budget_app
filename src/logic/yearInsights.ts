@@ -155,7 +155,8 @@ export type CategoryYear = {
   /** Spent in months whose budget wasn't recorded (blank in an imported file), so it can't be over or under. */
   unknownSpent: number;
   months: { monthId: string; planned: number; spent: number }[];
-  subcategories: { name: string; planned: number; spent: number }[];
+  /** Each item's year, with its payments (newest first). */
+  subcategories: { name: string; planned: number; spent: number; payments: { id: string; date: string; note: string; amount: number }[] }[];
   lastYear: { planned: number; spent: number };
 };
 
@@ -188,7 +189,7 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
   };
   const sub = (r: CategoryYear, name: string) => {
     let s = r.subcategories.find((x) => key(x.name) === key(name));
-    if (!s) r.subcategories.push((s = { name, planned: 0, spent: 0 }));
+    if (!s) r.subcategories.push((s = { name, planned: 0, spent: 0, payments: [] }));
     return s;
   };
   for (const month of [...months].sort((a, b) => compareMonthIds(a.id, b.id))) {
@@ -217,7 +218,11 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
       for (const name of c.subcategories) sub(r, name).planned += c.subcategoryBudgets?.[name] ?? 0;
       for (const tx of month.transactions) {
         // Spending outside any subcategory is kept under '' so the subcategories add up to the category.
-        if (tx.categoryId === c.id && tx.kind !== 'income') sub(r, tx.subcategory ?? '').spent += tx.amount;
+        if (tx.categoryId === c.id && tx.kind !== 'income') {
+          const s = sub(r, tx.subcategory ?? '');
+          s.spent += tx.amount;
+          s.payments.push({ id: tx.id, date: tx.happenedAt, note: transactionLabel(tx), amount: tx.amount });
+        }
       }
     }
   }
@@ -240,7 +245,7 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
     unknownSpent: round2(r.unknownSpent),
     months: r.months.map((m) => ({ ...m, planned: round2(m.planned), spent: round2(m.spent) })),
     subcategories: r.subcategories
-      .map((s) => ({ ...s, planned: round2(s.planned), spent: round2(s.spent) }))
+      .map((s) => ({ ...s, planned: round2(s.planned), spent: round2(s.spent), payments: [...s.payments].sort((a, b) => b.date.localeCompare(a.date)) }))
       .filter((s) => s.planned > 0 || s.spent > 0)
       .sort((a, b) => b.spent - a.spent),
   });

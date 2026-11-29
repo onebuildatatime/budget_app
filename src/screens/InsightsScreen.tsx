@@ -994,38 +994,45 @@ function MonthsByCategory({ split, money, p }: { split: ReturnType<typeof months
  * One category's year so far: spent against the year's plan, with a marker where spending should be by now.
  */
 function CategoryYearRow({ row, money, p, onPress }: { row: CategoryYear; money: (n: number) => string; p: Palette; onPress: () => void }) {
-  const scale = Math.max(row.planned, row.spent, 1);
   const diff = row.spentPlanned - row.plannedToDate;
   const over = row.plannedToDate > 0 && diff > 0.005;
+  const left = row.planned - row.spent;
+  const share = row.planned > 0 ? row.spent / row.planned : 0;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.shareRow, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.yearCard, { backgroundColor: p.elevated, borderColor: p.hairline }, pressed && { opacity: 0.7 }]} accessibilityRole="button">
       <View style={styles.line}>
-        <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>
+        <Text style={[t.bodyStrong, { color: p.text, flex: 1 }]} numberOfLines={1}>
           {row.name}
         </Text>
-        <Text style={[t.amount, { color: over ? p.negative : p.text }]}>
-          {money(row.spent)}
-          {row.planned > 0 && <Text style={{ color: p.textTertiary }}> / {money(row.planned)}</Text>}
+        <Feather name="chevron-right" size={18} color={p.textTertiary} />
+      </View>
+      <View style={styles.yearStats}>
+        <YearStat label={tr('Spent')} value={money(row.spent)} p={p} />
+        <YearStat label={tr('Budgeted')} value={row.planned > 0 ? money(row.planned) : '–'} p={p} />
+        <YearStat
+          label={row.planned > 0 && left < 0 ? tr('Over') : tr('Remaining')}
+          value={row.planned > 0 ? money(Math.abs(left)) : '–'}
+          color={row.planned > 0 && left < 0 ? p.negative : undefined}
+          p={p}
+        />
+      </View>
+      <View style={{ gap: 4 }}>
+        <ProgressBar ratio={row.planned > 0 ? Math.min(1, share) : row.spent > 0 ? 1 : 0} color={row.planned === 0 ? p.textTertiary : share > 1.0005 ? p.negative : p.accent} height={8} />
+        <Text style={[t.caption, { color: p.textSecondary }]}>
+          {row.planned > 0 ? tr('{percent} of the year’s budget', { percent: `${Math.round(share * 100)}%` }) : row.unknownSpent > 0 ? tr('Budget not recorded') : tr('Not planned')}
+          {row.plannedToDate > 0 && over ? ` · ${tr('{amount} over so far', { amount: money(diff) })}` : ''}
         </Text>
       </View>
-      <View>
-        <ProgressBar ratio={row.spent / scale} color={over ? p.negative : p.accent} height={6} />
-        {row.plannedToDate > 0 && row.plannedToDate < scale && (
-          <View style={[styles.marker, { left: `${(row.plannedToDate / scale) * 100}%`, backgroundColor: p.text }]} />
-        )}
-      </View>
-      {row.planned === 0 && (
-        <Text style={[t.caption, { color: p.textSecondary }]}>{row.unknownSpent > 0 ? tr('Budget not recorded') : tr('Not planned')}</Text>
-      )}
-      {row.plannedToDate > 0 && (
-        <Text style={[t.caption, { color: over ? p.negative : p.textSecondary, fontWeight: over ? '600' : '400' }]}>
-          {over ? tr('{amount} over so far', { amount: money(diff) }) : diff > -0.005 ? tr('On plan so far') : tr('{amount} under so far', { amount: money(-diff) })}
-          {row.unknownSpent > 0 && (
-            <Text style={{ color: p.textSecondary, fontWeight: '400' }}> · {tr('{amount} in months without a recorded budget', { amount: money(row.unknownSpent) })}</Text>
-          )}
-        </Text>
-      )}
     </Pressable>
+  );
+}
+
+function YearStat({ label, value, color, p }: { label: string; value: string; color?: string; p: Palette }) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+      <Text style={[t.caption, { color: p.textSecondary }]} numberOfLines={1}>{label}</Text>
+      <Text style={[t.bodyStrong, { color: color ?? p.text }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    </View>
   );
 }
 
@@ -1133,29 +1140,59 @@ function CategoryYearSheet({ row, year, money, p, onClose }: { row: CategoryYear
           {row.subcategories.length > 0 && (
             <>
               <Text style={[t.overline, { color: p.textSecondary, marginTop: space.lg }]}>{tr('Subcategories')}</Text>
-              {row.subcategories.map((s) => {
-                const scale = Math.max(s.planned, s.spent, 1);
-                const over = s.planned > 0 && s.spent > s.planned + 0.005;
-                return (
-                  <View key={s.name || '__none'} style={{ gap: 6, paddingVertical: space.sm }}>
-                    <View style={styles.line}>
-                      <Text style={[t.body, { color: s.name ? p.text : p.textSecondary, flex: 1 }]} numberOfLines={1}>
-                        {s.name || tr('No subcategory')}
-                      </Text>
-                      <Text style={[t.amount, { color: over ? p.negative : p.text }]}>
-                        {money(s.spent)}
-                        {s.planned > 0 && <Text style={{ color: p.textTertiary }}> / {money(s.planned)}</Text>}
-                      </Text>
-                    </View>
-                    <ProgressBar ratio={s.spent / scale} color={over ? p.negative : p.accent} />
-                  </View>
-                );
-              })}
+              {row.subcategories.map((s) => (
+                <YearItem key={s.name || '__none'} item={s} total={row.spent} money={money} p={p} />
+              ))}
             </>
           )}
         </ScrollView>
       )}
     </Sheet>
+  );
+}
+
+/** An item's year: what it took (of its budget, when one was set), and its payments when opened. */
+function YearItem({ item, total, money, p }: { item: CategoryYear['subcategories'][number]; total: number; money: (n: number) => string; p: Palette }) {
+  const [open, setOpen] = useState(false);
+  const over = item.planned > 0 && item.spent > item.planned + 0.005;
+  const date = (iso: string) => new Date(iso).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' });
+  return (
+    <View style={[styles.itemRow, { borderBottomColor: p.hairline }]}>
+      <Pressable onPress={() => setOpen(!open)} style={({ pressed }) => [{ gap: 6, opacity: pressed ? 0.6 : 1 }]} accessibilityRole="button" accessibilityState={{ expanded: open }}>
+        <View style={styles.line}>
+          <Feather name={open ? 'chevron-up' : 'chevron-down'} size={16} color={p.accent} />
+          <Text style={[t.body, { color: item.name ? p.text : p.textSecondary, flex: 1 }]} numberOfLines={1}>
+            {item.name || tr('No subcategory')}
+          </Text>
+          <Text style={[t.caption, { color: p.textSecondary }]}>{trn(item.payments.length, '{n} time', '{n} times')}</Text>
+        </View>
+        <View style={styles.line}>
+          <Text style={[t.caption, { color: over ? p.negative : p.accent, flex: 1, fontWeight: '600' }]}>
+            {item.planned > 0 ? tr('{spent} of {planned} spent', { spent: money(item.spent), planned: money(item.planned) }) : tr('{amount} spent', { amount: money(item.spent) })}
+          </Text>
+          {item.planned === 0 && total > 0 && (
+            <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{percent} of the category', { percent: `${Math.round((item.spent / total) * 100)}%` })}</Text>
+          )}
+          {item.planned > 0 && (
+            <Text style={[t.caption, { color: over ? p.negative : p.accent, fontWeight: '600' }]}>
+              {over ? tr('{amount} over', { amount: money(item.spent - item.planned) }) : tr('{amount} remaining', { amount: money(item.planned - item.spent) })}
+            </Text>
+          )}
+        </View>
+        <ProgressBar ratio={item.planned > 0 ? Math.min(1, item.spent / item.planned) : total > 0 ? item.spent / total : 0} color={over ? p.negative : p.accent} height={6} />
+      </Pressable>
+      {open && (
+        <View style={[styles.expenses, { backgroundColor: p.fill, marginTop: space.sm }]}>
+          {item.payments.map((x) => (
+            <View key={x.id} style={styles.line}>
+              <Text style={[t.caption, { color: p.textSecondary, width: 56 }]}>{date(x.date)}</Text>
+              <Text style={[t.caption, { color: p.text, flex: 1 }]} numberOfLines={1}>{x.note || item.name}</Text>
+              <Text style={[t.caption, { color: p.text, fontWeight: '600' }]}>{money(x.amount)}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -1199,6 +1236,9 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'baseline', gap: space.md },
   shareRow: { paddingHorizontal: space.xl, paddingVertical: space.sm, gap: 6 },
   dayChart: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, paddingHorizontal: space.xl },
+  yearCard: { marginHorizontal: space.lg, marginBottom: space.md, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.md },
+  yearStats: { flexDirection: 'row' },
+  itemRow: { paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth },
   tagRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.lg, paddingHorizontal: space.md, borderRadius: 12 },
   filters: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md },
