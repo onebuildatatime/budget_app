@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { currency, type Transaction } from '../../budgetModel';
+import { currency, transactionLabel, type Transaction } from '../../budgetModel';
 import { usePalette, type as t, space } from './theme';
 import { appLocale } from '../logic/locale';
 import { tr } from '../i18n';
@@ -21,7 +21,7 @@ export function TransactionRow({
 }) {
   const p = usePalette();
   const income = transaction.kind === 'income';
-  const note = transaction.note?.trim();
+  const note = transactionLabel(transaction);
   const title = note || (income ? tr('Income') : transaction.subcategory || categoryName);
   const date = new Date(transaction.happenedAt).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' });
   const context = income

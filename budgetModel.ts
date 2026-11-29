@@ -1701,6 +1701,19 @@ export const copiedCategory = <C extends Category>({ raw: _raw, subRaw: _subRaw,
 /** A transaction repeated into another month is a new record, not the imported one. */
 export const copiedTransaction = <T extends Transaction>({ importId: _id, raw: _raw, ...transaction }: T): Omit<T, 'importId' | 'raw'> => transaction;
 
+/**
+ * What a transaction is, for showing in lists. An imported line whose note only repeats its original category
+ * ("Recurring", "Lifestyle and Flex") shows the item recorded with it instead ("Basicfit Gym Membership").
+ */
+export const transactionLabel = (tx: Pick<Transaction, 'note' | 'raw'>): string => {
+  const note = (tx.note ?? '').trim();
+  const raw = tx.raw;
+  if (!raw) return note;
+  const same = (a?: string) => !!a && a.trim().toLowerCase() === note.toLowerCase();
+  if (!note || same(raw.original_category)) return (raw.original_subcategory || raw.original_description || note).trim();
+  return note;
+};
+
 export const copyMonthBudget = (sourceMonth: MonthRecord, targetMonthId: string): MonthRecord => ({
   id: targetMonthId,
   currencyCode: sourceMonth.currencyCode,

@@ -173,3 +173,11 @@ test('a blank imported budget is unknown, so its month is not counted as over th
   const food = categoryYears(months, 2026, '2026-02').find((c) => c.name === 'Food')!;
   assert.deepEqual([food.spent, food.plannedToDate, food.spentPlanned, food.unknownSpent], [380, 100, 80, 300]);
 });
+
+test('a note that only repeats its original category shows the item recorded with it', async () => {
+  const { transactionLabel } = await import('../budgetModel');
+  assert.equal(transactionLabel({ note: 'Recurring', raw: { original_category: 'Recurring', original_subcategory: 'Basicfit Gym Membership' } }), 'Basicfit Gym Membership');
+  assert.equal(transactionLabel({ note: '', raw: { original_description: 'Massage Rahul' } }), 'Massage Rahul');
+  assert.equal(transactionLabel({ note: 'Intermarché', raw: { original_category: 'Discretionary and Flex' } }), 'Intermarché');
+  assert.equal(transactionLabel({ note: 'Coffee' }), 'Coffee');
+});

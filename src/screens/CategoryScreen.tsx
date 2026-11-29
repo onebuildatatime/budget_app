@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
-import { createId, currency, inferThemeId, sortTransactions, type Category, type Goal, type Transaction } from '../../budgetModel';
+import { createId, currency, inferThemeId, sortTransactions, transactionLabel, type Category, type Goal, type Transaction } from '../../budgetModel';
 import { relinkGoals, withoutTransaction } from '../logic/goals';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
@@ -455,7 +455,7 @@ function CompactRow({ tx, money, p, onPress }: { tx: Transaction; money: (n: num
     <Pressable onPress={onPress} style={({ pressed }) => [styles.compact, { backgroundColor: p.bg }, pressed && { opacity: 0.6 }]} accessibilityRole="button">
       <Text style={[t.caption, { color: p.textSecondary, width: 52 }]}>{date}</Text>
       <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>
-        {tx.note?.trim() || ''}
+        {transactionLabel(tx)}
       </Text>
       <Text style={[t.body, { color: p.text }]}>{money(tx.amount)}</Text>
     </Pressable>

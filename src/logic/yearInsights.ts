@@ -1,4 +1,4 @@
-import { addMonths, compareMonthIds, getTotalPlanned, getTotalSpent, type Category, type Goal, type MonthRecord, type Transaction } from '../../budgetModel';
+import { addMonths, compareMonthIds, getTotalPlanned, getTotalSpent, transactionLabel, type Category, type Goal, type MonthRecord, type Transaction } from '../../budgetModel';
 import { goalIdFor } from './goals';
 import { copyMonth } from './rollover';
 
@@ -340,10 +340,11 @@ export function yearSpendGroups(months: MonthRecord[], year: number, category: s
     for (const tx of month.transactions) {
       if (tx.categoryId !== cat.id || tx.kind === 'income') continue;
       const sub = tx.subcategory && cat.subcategories.find((s) => key(s) === key(tx.subcategory!));
-      const raw = (sub || tx.note || '').trim();
+      const shown = transactionLabel(tx);
+      const raw = (sub || shown || '').trim();
       const alias = aliases[aliasKey(category, raw)];
       const block = alias ?? raw;
-      const note = (tx.note || raw).trim();
+      const note = (shown || raw).trim();
       if (label !== undefined && key(block) !== key(label)) continue;
       const name = label === undefined ? block : note;
       const k = key(name);
@@ -405,7 +406,7 @@ export function yearTags(months: MonthRecord[], year: number): YearTag[] {
         const c = row.categories.find((x) => x.name === category);
         if (c) c.spent += tx.amount;
         else row.categories.push({ name: category, spent: tx.amount });
-        row.expenses.push({ id: tx.id, date: tx.happenedAt, note: tx.note, category, amount: tx.amount });
+        row.expenses.push({ id: tx.id, date: tx.happenedAt, note: transactionLabel(tx), category, amount: tx.amount });
       }
     }
   }
