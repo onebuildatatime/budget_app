@@ -5,7 +5,7 @@ import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
 import { addMonths, currency, getMonthId, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
 import { formatTripRange, monthPeriod, tripPeriod } from '../logic/period';
 import { categoryChanges, categoryShares, dailyTotals } from '../logic/trends';
-import { categoryYears, monthRange, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
+import { categoryYears, monthRange, monthsByCategory, yearFlow, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
 import { monthlyNeeded, withoutTransaction } from '../logic/goals';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
@@ -18,11 +18,15 @@ import { deleteWithUndo } from '../ui/deleteWithUndo';
 import { BudgetPill } from '../ui/BudgetPill';
 import { useToast } from '../ui/Toast';
 import { Sheet } from '../ui/Sheet';
-import type { CategoryYear } from '../logic/yearInsights';
+import type { CategoryYear, YearFlow } from '../logic/yearInsights';
+import { treemap } from '../logic/treemap';
 import { tr, trn } from '../i18n';
 
 type View_ = 'overview' | 'month' | 'year';
 const CHART = 120;
+/** Colours for categories in the year charts, the same category keeping its colour in each; the last is "other". */
+const SERIES = ['#4E79A7', '#E15759', '#59A14F', '#F28E2B', '#B07AA1', '#76B7B2', '#EDC948', '#FF9DA7', '#9C755F'];
+const OTHER = '#9AA0A6';
 
 /**
  * Insights: how a month went (compared with the one before, by category and by day) with all its transactions,
@@ -302,6 +306,9 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
   const categories = useMemo(() => categoryYears(allMonths, year, today), [allMonths, year, today]);
   const [openCategory, setOpenCategory] = useState<string | null>(null);
   const selected = categories.find((c) => c.name === openCategory) ?? null;
+  const flow = useMemo(() => yearFlow(allMonths, year), [allMonths, year]);
+  const split = useMemo(() => monthsByCategory(allMonths, year, 7), [allMonths, year]);
+  const spending = categories.filter((c) => c.spent > 0);
 
   // Plan the year from the month being viewed (or the latest planned month of this year).
   const source = allMonths.find((m) => m.id === monthId && m.id.startsWith(`${year}-`) && m.categories.length > 0) ??
@@ -326,6 +333,26 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
           <Stat label={tr('To goals')} value={money(totals.goals)} p={p} />
         </View>
       </View>
+
+      {flow.income > 0 && (
+        <>
+          <SectionLabel>{tr('Where the income went')}</SectionLabel>
+          <MoneyFlow flow={flow} money={money} p={p} />
+        </>
+      )}
+
+      {spending.length > 0 && (
+        <>
+          <SectionLabel>{tr('Money map')}</SectionLabel>
+          <MoneyMap rows={spending} money={money} total={totals.spent} onOpen={setOpenCategory} />
+          {split.names.length > 0 && (
+            <>
+              <SectionLabel>{tr('Each month by category')}</SectionLabel>
+              <MonthsByCategory split={split} money={money} p={p} />
+            </>
+          )}
+        </>
+      )}
 
       <SectionLabel>{tr('Spent vs planned')}</SectionLabel>
       <View style={styles.chart}>
@@ -530,7 +557,8 @@ function Timeline({ months, current, selected, p, onOpen }: { months: YearMonth[
                     style={[
                       styles.bar,
                       styles.front,
-                      { height: Math.max(m.spent > 0 ? 2 : 0, (m.spent / max) * CHART), backgroundColor: over ? p.negative : m.monthId === current ? p.accent : p.textTertiary },
+                      // Spending is the accent colour throughout; this month stands out by being solid.
+                      { height: Math.max(m.spent > 0 ? 2 : 0, (m.spent / max) * CHART), backgroundColor: over ? p.negative : p.accent, opacity: m.monthId === current ? 1 : 0.6 },
                     ]}
                   />
                 )}
@@ -634,6 +662,115 @@ function PlanAheadCard({ sourceId, p }: { sourceId: string; p: Palette }) {
         </Text>
       </Pressable>
     </View>
+  );
+}
+
+/** The year's income as one bar: what went to needs, wants and savings, outside categories, and what was left. */
+function MoneyFlow({ flow, money, p }: { flow: YearFlow; money: (n: number) => string; p: Palette }) {
+  const parts = [
+    { key: 'needs', label: tr('Needs'), value: flow.needs, color: SERIES[0] },
+    { key: 'wants', label: tr('Wants'), value: flow.wants, color: SERIES[3] },
+    { key: 'savings', label: tr('Savings'), value: flow.savings, color: SERIES[2] },
+    { key: 'other', label: tr('Uncategorised'), value: flow.other, color: OTHER },
+    { key: 'left', label: tr('Not spent'), value: flow.left, color: p.fill },
+  ].filter((x) => x.value > 0);
+  const total = Math.max(flow.income, parts.reduce((s, x) => s + x.value, 0), 1);
+  return (
+    <View style={{ paddingHorizontal: space.lg, gap: space.md }}>
+      <Text style={[t.caption, { color: p.textSecondary, paddingHorizontal: space.xs }]}>{tr('Income {amount}', { amount: money(flow.income) })}</Text>
+      <View style={[styles.flowBar, { backgroundColor: p.fill }]}>
+        {parts.map((x) => (
+          <View key={x.key} style={{ width: `${(x.value / total) * 100}%`, backgroundColor: x.color }} />
+        ))}
+      </View>
+      <View style={styles.flowLegend}>
+        {parts.map((x) => (
+          <View key={x.key} style={styles.flowItem}>
+            <View style={[styles.legendDot, { backgroundColor: x.color, borderWidth: x.key === 'left' ? 1 : 0, borderColor: p.textTertiary }]} />
+            <View>
+              <Text style={[t.caption, { color: p.textSecondary }]}>
+                {x.label} · {Math.round((x.value / total) * 100)}%
+              </Text>
+              <Text style={[t.bodyStrong, { color: p.text }]}>{money(x.value)}</Text>
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** The year's spending as tiles sized by amount: the biggest blocks are where the money went. */
+function MoneyMap({ rows, money, total, onOpen }: { rows: CategoryYear[]; money: (n: number) => string; total: number; onOpen: (name: string) => void }) {
+  const [width, setWidth] = useState(0);
+  const height = 260;
+  // Up to eight categories get their own tile; the rest share one.
+  const items = rows.length > 9 ? [...rows.slice(0, 8), { name: '', spent: rows.slice(8).reduce((s, r) => s + r.spent, 0) } as CategoryYear] : rows;
+  const tiles = width > 0 ? treemap(items, (r) => r.spent, width, height) : [];
+  return (
+    <View style={{ marginHorizontal: space.lg, height, borderRadius: 16, overflow: 'hidden' }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {tiles.map((tile, i) => {
+        const other = !tile.item.name;
+        const showName = tile.width > 56 && tile.height > 30;
+        return (
+          <Pressable
+            key={tile.item.name || 'other'}
+            onPress={other ? undefined : () => onOpen(tile.item.name)}
+            accessibilityRole={other ? undefined : 'button'}
+            accessibilityLabel={`${tile.item.name || tr('Other')}: ${money(tile.item.spent)}`}
+            style={({ pressed }) => [
+              styles.tile,
+              { left: tile.x, top: tile.y, width: tile.width, height: tile.height, backgroundColor: other ? OTHER : SERIES[i % SERIES.length], opacity: pressed ? 0.8 : 1 },
+            ]}
+          >
+            {showName && (
+              <>
+                <Text style={[t.caption, styles.tileText, { fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                  {tile.item.name || tr('Other')}
+                </Text>
+                {tile.height > 52 && (
+                  <Text style={[t.caption, styles.tileText]} numberOfLines={1}>
+                    {money(tile.item.spent)} · {Math.round((tile.item.spent / Math.max(total, 1)) * 100)}%
+                  </Text>
+                )}
+              </>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Each month's spending stacked by the year's top categories, to see how the spread changes over the year. */
+function MonthsByCategory({ split, money, p }: { split: ReturnType<typeof monthsByCategory>; money: (n: number) => string; p: Palette }) {
+  const max = Math.max(1, ...split.months.map((m) => m.values.reduce((a, b) => a + b, 0) + m.other));
+  const short = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'narrow' });
+  return (
+    <>
+      <View style={styles.chart}>
+        {split.months.map((m) => {
+          const sum = m.values.reduce((a, b) => a + b, 0) + m.other;
+          return (
+            <View key={m.monthId} style={styles.column} accessible accessibilityLabel={`${getMonthLabel(m.monthId, appLocale())}: ${money(sum)}`}>
+              <View style={[styles.barArea, { height: CHART }]}>
+                <View style={{ width: '80%', borderRadius: 4, overflow: 'hidden', height: (sum / max) * CHART, flexDirection: 'column-reverse' }}>
+                  {m.values.map((v, i) => (v > 0 ? <View key={i} style={{ height: `${(v / sum) * 100}%`, backgroundColor: SERIES[i] }} /> : null))}
+                  {m.other > 0 && <View style={{ height: `${(m.other / sum) * 100}%`, backgroundColor: OTHER }} />}
+                </View>
+              </View>
+              <Text style={[t.caption, { color: p.textSecondary, fontSize: 11 }]}>{short(m.monthId)}</Text>
+            </View>
+          );
+        })}
+      </View>
+      <View style={[styles.legend, { flexWrap: 'wrap', rowGap: space.sm }]}>
+        {split.names.map((name, i) => (
+          <Legend key={name} color={SERIES[i]} label={name} p={p} />
+        ))}
+        {split.months.some((m) => m.other > 0) && <Legend color={OTHER} label={tr('Other')} p={p} />}
+      </View>
+    </>
   );
 }
 
@@ -803,6 +940,11 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', gap: space.lg, paddingHorizontal: space.xl, paddingTop: space.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 10, height: 10, borderRadius: 3 },
+  flowBar: { height: 22, borderRadius: 11, overflow: 'hidden', flexDirection: 'row' },
+  flowLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  flowItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, minWidth: '28%' },
+  tile: { position: 'absolute', padding: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)', justifyContent: 'flex-start', gap: 2 },
+  tileText: { color: '#FFFFFF' },
   marker: { position: 'absolute', top: -3, width: 2, height: 12, borderRadius: 1, marginLeft: -1 },
   sheet: { paddingHorizontal: space.xl, paddingBottom: space.xl, gap: space.sm },
   pattern: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },

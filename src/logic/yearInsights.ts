@@ -220,3 +220,59 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
   });
   return [...rows.values()].map(tidy).sort((a, b) => b.spent - a.spent || b.planned - a.planned);
 }
+
+export type YearFlow = { income: number; needs: number; wants: number; savings: number; other: number; left: number };
+
+/**
+ * Where a year's income went: planned income (or logged income, whichever is larger) split into what was
+ * spent on needs, wants and savings, spending outside any category, and what was left.
+ */
+export function yearFlow(months: MonthRecord[], year: number): YearFlow {
+  const flow = { income: 0, needs: 0, wants: 0, savings: 0, other: 0, left: 0 };
+  for (const month of months) {
+    if (!month.id.startsWith(`${year}-`)) continue;
+    const logged = month.transactions.filter((t) => t.kind === 'income').reduce((s, t) => s + t.amount, 0);
+    const spent = getTotalSpent(month);
+    // Months planned ahead without any spending yet don't add income that hasn't arrived.
+    if (spent > 0 || logged > 0) flow.income += Math.max(Number(month.monthlyLimit) || 0, logged);
+    const buckets = new Map(month.categories.map((c) => [c.id, c.bucket]));
+    for (const tx of month.transactions) {
+      if (tx.kind === 'income') continue;
+      const bucket = buckets.get(tx.categoryId);
+      if (bucket) flow[bucket] += tx.amount;
+      else flow.other += tx.amount;
+    }
+  }
+  const spent = flow.needs + flow.wants + flow.savings + flow.other;
+  return {
+    income: round2(flow.income),
+    needs: round2(flow.needs),
+    wants: round2(flow.wants),
+    savings: round2(flow.savings),
+    other: round2(flow.other),
+    left: round2(Math.max(0, flow.income - spent)),
+  };
+}
+
+/** Each month's spending split over the year's biggest categories (by name), with the rest as "other". */
+export function monthsByCategory(months: MonthRecord[], year: number, top = 5) {
+  const years = categoryYears(months, year, `${year}-12`).filter((c) => c.spent > 0);
+  const names = years.slice(0, top).map((c) => c.name);
+  const index = new Map(names.map((n, i) => [n.trim().toLowerCase(), i]));
+  const rows = monthRange(`${year}-01`, `${year}-12`).map((monthId) => {
+    const month = months.find((m) => m.id === monthId);
+    const values = names.map(() => 0);
+    let other = 0;
+    if (month) {
+      const catNames = new Map(month.categories.map((c) => [c.id, c.name.trim().toLowerCase()]));
+      for (const tx of month.transactions) {
+        if (tx.kind === 'income') continue;
+        const i = index.get(catNames.get(tx.categoryId) ?? '');
+        if (i === undefined) other += tx.amount;
+        else values[i] += tx.amount;
+      }
+    }
+    return { monthId, values: values.map(round2), other: round2(other) };
+  });
+  return { names, months: rows };
+}

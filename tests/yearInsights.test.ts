@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Category, MonthRecord, Transaction } from '../budgetModel';
-import { categoryYears, monthRange, planAhead, yearMonths, yearPatterns } from '../src/logic/yearInsights';
+import { categoryYears, monthRange, monthsByCategory, planAhead, yearFlow, yearMonths, yearPatterns } from '../src/logic/yearInsights';
+import { treemap } from '../src/logic/treemap';
 import { rollForward } from '../src/logic/rollover';
 
 const cat = (id: string, name: string, planned: number, extra: Partial<Category> = {}): Category => ({ id, name, planned, subcategories: [], bucket: 'needs', themeId: 'citrus', recurring: false, ...extra });
@@ -76,4 +77,25 @@ test('a category year adds up its months by name, against the plan so far and la
   assert.deepEqual(food.months[11], { monthId: '2027-12', planned: 0, spent: 0 });
   assert.deepEqual(food.lastYear, { planned: 600, spent: 170 });
   assert.equal(categoryYears(twoYears, 2027, '2027-03')[0].name, 'Rent', 'biggest spending first');
+});
+
+test('a treemap fills its area with tiles in proportion to their values', () => {
+  const tiles = treemap([6, 6, 4, 3, 2, 2, 1], (v) => v, 600, 400);
+  assert.equal(tiles.length, 7);
+  const area = tiles.reduce((sum, t) => sum + t.width * t.height, 0);
+  assert.ok(Math.abs(area - 240000) < 1, 'nothing is lost or overlapping in total');
+  for (const t of tiles) assert.ok(Math.abs(t.width * t.height - t.item * 10000) < 1, 'each tile is sized by its value');
+  assert.ok(tiles.every((t) => t.x >= -0.01 && t.y >= -0.01 && t.x + t.width <= 600.01 && t.y + t.height <= 400.01));
+  assert.deepEqual(treemap([], (v: number) => v, 100, 100), []);
+});
+
+test('the year flow splits income into needs, wants, savings and what was left', () => {
+  const flow = yearFlow(year, 2027);
+  assert.equal(flow.income, 6000, 'six months of 1000');
+  assert.equal(flow.savings, 350);
+  assert.equal(flow.needs, 2180);
+  assert.equal(flow.left, 6000 - 2530);
+  const split = monthsByCategory(year, 2027, 1);
+  assert.deepEqual(split.names, ['Rent']);
+  assert.deepEqual(split.months[0], { monthId: '2027-01', values: [500], other: 300 });
 });
