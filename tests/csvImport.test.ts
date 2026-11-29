@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { type MonthRecord, UNCATEGORIZED_CATEGORY_ID } from '../budgetModel';
-import { addMissingCsvMonths, appendCsvTransactions, applyCsvImport, createCsvStarterBudget, createWorksheetBudget, csvStarterMonths, inferCsvDateOrder, inferWorksheetMonth, parseCsv, prepareCsvImport, suggestCsvMapping } from '../src/logic/csvImport';
+import { addMissingCsvMonths, appendCsvTransactions, applyCsvImport, createCsvStarterBudget, createWorksheetBudget, csvStarterMonths, inferCsvDateOrder, inferWorksheetMonth, parseCsv, parseCsvRows, planWorksheetMonths, prepareCsvImport, splitWorksheets, suggestCsvMapping, tableFromRows } from '../src/logic/csvImport';
 import { useImportNavigation } from '../src/store/useImportNavigation';
 import { transactionsCsv } from '../src/logic/backup';
 
@@ -190,4 +190,16 @@ test('Numbers worksheet imports plans without counting subtotals or income summa
   assert.deepEqual(planOnly.transactions, [], 'a fresh plan must not include past spending');
   assert.throws(() => prepareCsvImport(table, map, [], 'EUR', true, 'mdy', 'dot', '2026-13'));
   assert.throws(() => parseCsv(text.replace(',Food,,30,200,170', ',Food,,40,200,160')));
+});
+
+test('a yearly file with worksheets one after another imports as its months', () => {
+  const month = (title: string, period: string, day: string) => [title, period, 'Incomes', 'Date,,,Goal,Actual Income,Remaining', 'Net Disposable Income,,,2000,2000,0', 'Expenditures', 'Date,,,Budget Spent,Actual Budget,Remaining', ',Food,,30,200,170', `${day},Store,Groceries,30,30,0`, 'Total Expenditure,,,30,200,170', ',Saving,,-30,-200,-170'];
+  const text = [...month('January', '12/31/2024 01/30/2025', '01/05/2025'), '', ...month('February', '01/31/2025 02/27/2025', '02/03/2025')].join('\n');
+  const { rows, rowNumbers } = parseCsvRows(text);
+  const parts = splitWorksheets(rows, rowNumbers);
+  assert.deepEqual(parts.map((p) => p.title), ['January', 'February']);
+  const files = parts.map((p) => ({ name: p.title, table: tableFromRows(p.rows, p.rowNumbers) }));
+  const plans = planWorksheetMonths(files, [], 'EUR');
+  assert.deepEqual(plans.map((p) => [p.monthId, p.rows.length, p.skipped ?? '']), [['2025-01', 1, ''], ['2025-02', 1, '']]);
+  assert.equal(splitWorksheets(parseCsvRows(month('March', '02/28/2025 03/30/2025', '03/02/2025').join('\n')).rows).length, 1);
 });

@@ -136,6 +136,12 @@ function csvDelimiter(input: string): ',' | ';' | '\t' {
 }
 
 export function parseCsv(text: string): CsvTable {
+  const { rows, rowNumbers } = parseCsvRows(text);
+  return tableFromRows(rows, rowNumbers);
+}
+
+/** The CSV's non-empty rows, with the line each one starts on. */
+export function parseCsvRows(text: string): { rows: string[][]; rowNumbers: number[] } {
   if (text.length > 5_000_000) throw new Error(t('CSV file is too large (maximum 5 MB).'));
   const input = text.replace(/^\uFEFF/, '');
   const delimiter = csvDelimiter(input);
@@ -162,7 +168,20 @@ export function parseCsv(text: string): CsvTable {
   }
   if (quoted) throw new Error(t('The CSV contains an unfinished quoted field.'));
   if (cell || row.length) { row.push(cell); if (row.some((x) => x.trim())) { rows.push(row); rowNumbers.push(rowStart); } }
-  return tableFromRows(rows, rowNumbers);
+  return { rows, rowNumbers };
+}
+
+/**
+ * A yearly file holds several monthly worksheets one after another. Each starts with its title and period,
+ * two lines above its "Incomes" heading. Returns one part per worksheet, or the whole file when there's one.
+ */
+export function splitWorksheets(rows: string[][], rowNumbers = rows.map((_, i) => i + 1)): { title: string; rows: string[][]; rowNumbers: number[] }[] {
+  const starts = rows.flatMap((r, i) => ((r[0] ?? '').trim().toLowerCase() === 'incomes' && i >= 2 ? [i - 2] : []));
+  if (starts.length < 2) return [{ title: '', rows, rowNumbers }];
+  return starts.map((start, k) => {
+    const from = k === 0 ? 0 : start, to = starts[k + 1] ?? rows.length;
+    return { title: (rows[start]?.[0] ?? '').trim(), rows: rows.slice(from, to), rowNumbers: rowNumbers.slice(from, to) };
+  });
 }
 
 /** Turns parsed rows (from CSV, Excel or PDF) into a table: a budget worksheet, or a header plus data rows. */
