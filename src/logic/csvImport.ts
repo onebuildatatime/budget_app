@@ -89,7 +89,8 @@ function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTabl
       // Lines read "date, description, item": the item becomes a subcategory. A description that only repeats
       // the category name ("Household, Ikea") adds nothing, so it's dropped.
       const description = cell(r, 1).toLowerCase() === current.name.toLowerCase() ? '' : cell(r, 1);
-      const item = cell(r, 2);
+      // "Select a value" is the empty choice of a Numbers pop-up menu, not an item.
+      const item = /^select a value$/i.test(cell(r, 2)) ? '' : cell(r, 2);
       if (item && spent > 0) {
         const known = current.subcategories.find((s) => s.toLowerCase() === item.toLowerCase());
         if (!known) current.subcategories.push(item);

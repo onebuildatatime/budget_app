@@ -265,6 +265,7 @@ export const de: Dictionary = {
   "Categories": "Kategorien",
   "Subcategories": "Unterkategorien",
   "Subcategory": "Unterkategorie",
+  "Not planned": "Nicht geplant",
   "On plan so far": "Bisher im Plan",
   "Spent {spent}: {amount} more than the income in your budgets ({income}).": "{spent} ausgegeben: {amount} mehr als das Einkommen in deinen Budgets ({income}).",
   "Details": "Details",

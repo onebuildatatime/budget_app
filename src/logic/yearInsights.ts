@@ -192,7 +192,8 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
       r.months[index].spent += spent;
       for (const name of c.subcategories) sub(r, name).planned += c.subcategoryBudgets?.[name] ?? 0;
       for (const tx of month.transactions) {
-        if (tx.categoryId === c.id && tx.kind !== 'income' && tx.subcategory) sub(r, tx.subcategory).spent += tx.amount;
+        // Spending outside any subcategory is kept under '' so the subcategories add up to the category.
+        if (tx.categoryId === c.id && tx.kind !== 'income') sub(r, tx.subcategory ?? '').spent += tx.amount;
       }
     }
   }
@@ -216,9 +217,16 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
       .map((s) => ({ ...s, planned: round2(s.planned), spent: round2(s.spent) }))
       .filter((s) => s.planned > 0 || s.spent > 0)
       .sort((a, b) => b.spent - a.spent),
+  });
+  const named = (r: CategoryYear): CategoryYear => ({
+    ...r,
+    // With no named subcategory, a lone "no subcategory" line says nothing.
+    subcategories: r.subcategories.some((s) => s.name) ? r.subcategories : [],
     lastYear: { planned: round2(r.lastYear.planned), spent: round2(r.lastYear.spent) },
   });
-  return [...rows.values()].map(tidy).sort((a, b) => b.spent - a.spent || b.planned - a.planned);
+  return [...rows.values()].map(tidy).map(named)
+    .filter((r) => r.spent > 0 || r.planned > 0)
+    .sort((a, b) => b.spent - a.spent || b.planned - a.planned);
 }
 
 export type YearFlow = { income: number; needs: number; wants: number; savings: number; other: number; left: number };

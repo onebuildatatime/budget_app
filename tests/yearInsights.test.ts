@@ -77,6 +77,13 @@ test('a category year adds up its months by name, against the plan so far and la
   assert.deepEqual(food.months[11], { monthId: '2027-12', planned: 0, spent: 0 });
   assert.deepEqual(food.lastYear, { planned: 600, spent: 170 });
   assert.equal(categoryYears(twoYears, 2027, '2027-03')[0].name, 'Rent', 'biggest spending first');
+  assert.deepEqual(food.subcategories, [], 'no named subcategories, so no breakdown');
+  const split = twoYears.map((m) => (m.id === '2027-01' ? { ...m, transactions: m.transactions.map((x, i) => (i === 0 ? { ...x, subcategory: 'Market' } : x)) } : m));
+  const subs = categoryYears(split, 2027, '2027-03').find((c) => c.name === 'Food')!.subcategories;
+  assert.equal(subs.reduce((sum, x) => sum + x.spent, 0), 1080, 'subcategories add up to the category');
+  assert.ok(subs.some((x) => x.name === ''), 'spending outside a subcategory is its own line');
+  const empty = [...twoYears, { ...month('2027-02', []), id: '2027-02' }].map((m) => (m.id === '2027-01' ? { ...m, categories: [...m.categories, { ...m.categories[0], id: 'trip', name: 'Trip', planned: 0 }] } : m));
+  assert.ok(!categoryYears(empty, 2027, '2027-03').some((c) => c.name === 'Trip'), 'nothing planned or spent is left out');
 });
 
 test('a treemap fills its area with tiles in proportion to their values', () => {

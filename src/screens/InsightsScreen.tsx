@@ -886,6 +886,7 @@ function CategoryYearRow({ row, money, p, onPress }: { row: CategoryYear; money:
           <View style={[styles.marker, { left: `${(row.plannedToDate / scale) * 100}%`, backgroundColor: p.text }]} />
         )}
       </View>
+      {row.planned === 0 && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Not planned')}</Text>}
       {row.plannedToDate > 0 && (
         <Text style={[t.caption, { color: over ? p.negative : p.textSecondary, fontWeight: over ? '600' : '400' }]}>
           {over ? tr('{amount} over so far', { amount: money(diff) }) : diff > -0.005 ? tr('On plan so far') : tr('{amount} under so far', { amount: money(-diff) })}
@@ -955,10 +956,10 @@ function CategoryYearSheet({ row, year, money, p, onClose }: { row: CategoryYear
                 const scale = Math.max(s.planned, s.spent, 1);
                 const over = s.planned > 0 && s.spent > s.planned + 0.005;
                 return (
-                  <View key={s.name} style={{ gap: 6, paddingVertical: space.sm }}>
+                  <View key={s.name || '__none'} style={{ gap: 6, paddingVertical: space.sm }}>
                     <View style={styles.line}>
-                      <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>
-                        {s.name}
+                      <Text style={[t.body, { color: s.name ? p.text : p.textSecondary, flex: 1 }]} numberOfLines={1}>
+                        {s.name || tr('No subcategory')}
                       </Text>
                       <Text style={[t.amount, { color: over ? p.negative : p.text }]}>
                         {money(s.spent)}
