@@ -285,33 +285,44 @@ export function monthsByCategory(months: MonthRecord[], year: number, top = 5) {
   return { names, months: rows };
 }
 
-export type SpendGroup = { name: string; spent: number; count: number };
+/** A block of a category's year: what it's called, what it took, how often, and what's inside it. */
+export type SpendGroup = { name: string; spent: number; count: number; members: string[]; grouped: boolean; inner: number };
+/** Names the user put together in a year view, per category: `aliasKey(category, name)` → the group's name. */
+export type SpendAliases = Record<string, string>;
+export const aliasKey = (category: string, name: string) => `${category.trim().toLowerCase()}|${name.trim().toLowerCase()}`;
 
 /**
- * What a category's money went on in a year, matched by category name: by subcategory (`subcategory`
- * undefined), or, inside one subcategory (`null` for spending without one), by note: shops, apps and payees.
- * Spending without a note is grouped as an empty name.
+ * Where a category's money went in a year. Each expense goes by its subcategory, or its note when it has none,
+ * so a "Massage" subcategory and expenses noted "massage" are one block; `aliases` put more names together.
+ * With `label`, the expenses in that block, by note.
  */
-export function yearSpendGroups(months: MonthRecord[], year: number, category: string, subcategory?: string | null): SpendGroup[] {
+export function yearSpendGroups(months: MonthRecord[], year: number, category: string, label?: string, aliases: SpendAliases = {}): SpendGroup[] {
   const key = (s: string) => s.trim().toLowerCase();
-  const groups = new Map<string, SpendGroup>();
+  const groups = new Map<string, SpendGroup & { names: Set<string>; inside: Set<string> }>();
   for (const month of months) {
     if (!month.id.startsWith(`${year}-`)) continue;
     const cat = month.categories.find((c) => key(c.name) === key(category));
     if (!cat) continue;
     for (const tx of month.transactions) {
       if (tx.categoryId !== cat.id || tx.kind === 'income') continue;
-      const sub = tx.subcategory && cat.subcategories.some((s) => key(s) === key(tx.subcategory!)) ? tx.subcategory : null;
-      let name: string;
-      if (subcategory === undefined) name = sub ?? '';
-      else if (key(sub ?? '') !== key(subcategory ?? '')) continue;
-      else name = tx.note?.trim() ?? '';
+      const sub = tx.subcategory && cat.subcategories.find((s) => key(s) === key(tx.subcategory!));
+      const raw = (sub || tx.note || '').trim();
+      const alias = aliases[aliasKey(category, raw)];
+      const block = alias ?? raw;
+      const note = (tx.note || raw).trim();
+      if (label !== undefined && key(block) !== key(label)) continue;
+      const name = label === undefined ? block : note;
       const k = key(name);
-      const g = groups.get(k) ?? { name, spent: 0, count: 0 };
+      let g = groups.get(k);
+      if (!g) groups.set(k, (g = { name, spent: 0, count: 0, members: [], grouped: false, inner: 0, names: new Set(), inside: new Set() }));
       g.spent += tx.amount;
       g.count += 1;
-      groups.set(k, g);
+      if (alias !== undefined) g.grouped = true;
+      if (!g.names.has(key(raw))) { g.names.add(key(raw)); g.members.push(raw); }
+      g.inside.add(key(note));
     }
   }
-  return [...groups.values()].map((g) => ({ ...g, spent: round2(g.spent) })).sort((a, b) => b.spent - a.spent);
+  return [...groups.values()]
+    .map(({ names, inside, ...g }) => ({ ...g, spent: round2(g.spent), inner: inside.size }))
+    .sort((a, b) => b.spent - a.spent);
 }

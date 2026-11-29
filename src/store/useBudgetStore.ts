@@ -41,6 +41,8 @@ export type AppSettings = {
   autoBackup: boolean;
   lastAutoBackup?: string;
   language: LanguageChoice;
+  /** Names put together in Insights' money map, so a year shows them as one block. */
+  spendGroups: Record<string, string>;
   /** The look and feel picked in Appearance. Per device. */
   look: LookId;
   /** iCloud sync between this user's devices. Per device: never included in backups. */
@@ -58,6 +60,7 @@ const defaultSettings: AppSettings = {
   lock: false,
   autoBackup: true,
   language: 'system',
+  spendGroups: {},
   look: 'circle',
   icloud: { enabled: false },
 };

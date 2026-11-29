@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Category, MonthRecord, Transaction } from '../budgetModel';
-import { categoryYears, monthRange, monthsByCategory, planAhead, yearFlow, yearMonths, yearPatterns, yearSpendGroups } from '../src/logic/yearInsights';
+import { categoryYears, monthRange, monthsByCategory, planAhead, yearFlow, yearMonths, yearPatterns, yearSpendGroups, aliasKey } from '../src/logic/yearInsights';
 import { treemap } from '../src/logic/treemap';
 import { rollForward } from '../src/logic/rollover';
 
@@ -107,20 +107,24 @@ test('the year flow splits income into needs, wants, savings and what was left',
   assert.deepEqual(split.months[0], { monthId: '2027-01', values: [500], other: 300 });
 });
 
-test('spending in a category zooms into subcategories, then into notes', () => {
+test('spending in a category zooms into subcategories and notes, which can be grouped', () => {
   const eat = (id: string, amount: number, sub: string | undefined, note: string) => tx(id, 'food', amount, '2027-01-10', { subcategory: sub, note });
   const months = [
-    { ...month('2027-01', [eat('1', 20, 'Ordering in', 'Uber Eats'), eat('2', 30, 'Ordering in', 'uber eats '), eat('3', 15, 'Restaurants', 'Pizza'), eat('4', 5, undefined, '')]), },
-    { ...month('2027-02', [eat('5', 25, 'Ordering in', 'Deliveroo')]) },
+    { ...month('2027-01', [eat('1', 20, 'Ordering in', 'Uber Eats'), eat('2', 30, 'Ordering in', 'uber eats '), eat('3', 15, 'Restaurants', 'Pizza'), eat('4', 5, undefined, ''), eat('6', 12, undefined, 'restaurants')]), },
+    { ...month('2027-02', [eat('5', 25, 'Ordering in', 'Deliveroo'), eat('7', 8, undefined, 'Bakery')]) },
   ].map((m) => ({ ...m, categories: m.categories.map((c) => (c.name === 'Food' ? { ...c, subcategories: ['Ordering in', 'Restaurants'] } : c)) }));
-  assert.deepEqual(yearSpendGroups(months, 2027, 'food'), [
-    { name: 'Ordering in', spent: 75, count: 3 },
-    { name: 'Restaurants', spent: 15, count: 1 },
-    { name: '', spent: 5, count: 1 },
-  ]);
-  assert.deepEqual(yearSpendGroups(months, 2027, 'Food', 'Ordering in'), [
-    { name: 'Uber Eats', spent: 50, count: 2 },
-    { name: 'Deliveroo', spent: 25, count: 1 },
-  ]);
-  assert.deepEqual(yearSpendGroups(months, 2027, 'Food', null), [{ name: '', spent: 5, count: 1 }]);
+  const short = (groups: ReturnType<typeof yearSpendGroups>) => groups.map((g) => [g.name, g.spent, g.count]);
+  assert.deepEqual(short(yearSpendGroups(months, 2027, 'food')), [
+    ['Ordering in', 75, 3],
+    ['Restaurants', 27, 2],
+    ['Bakery', 8, 1],
+    ['', 5, 1],
+  ], 'a note with a subcategory\'s name joins it');
+  assert.deepEqual(short(yearSpendGroups(months, 2027, 'Food', 'Ordering in')), [['Uber Eats', 50, 2], ['Deliveroo', 25, 1]]);
+  const aliases = { [aliasKey('Food', 'Restaurants')]: 'Eating out', [aliasKey('Food', 'Bakery')]: 'Eating out' };
+  const grouped = yearSpendGroups(months, 2027, 'Food', undefined, aliases);
+  assert.deepEqual(short(grouped), [['Ordering in', 75, 3], ['Eating out', 35, 3], ['', 5, 1]]);
+  assert.ok(grouped[1].grouped);
+  assert.deepEqual(grouped[1].members, ['Restaurants', 'Bakery']);
+  assert.deepEqual(short(yearSpendGroups(months, 2027, 'Food', 'Eating out', aliases)), [['Pizza', 15, 1], ['restaurants', 12, 1], ['Bakery', 8, 1]]);
 });

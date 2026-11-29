@@ -5,7 +5,7 @@ import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
 import { addMonths, currency, getMonthId, type MonthRecord, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
 import { formatTripRange, monthPeriod, tripPeriod } from '../logic/period';
 import { categoryChanges, categoryShares, dailyTotals } from '../logic/trends';
-import { categoryYears, monthRange, monthsByCategory, yearFlow, yearSpendGroups, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
+import { categoryYears, monthRange, monthsByCategory, yearFlow, yearSpendGroups, aliasKey, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
 import { monthlyNeeded, withoutTransaction } from '../logic/goals';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
@@ -709,17 +709,26 @@ type Zoom =
   | { level: 'all' }
   | { level: 'other' }
   | { level: 'category'; category: string }
-  | { level: 'sub'; category: string; sub: string | null };
-type MapItem = { key: string; label: string; spent: number; count?: number; next?: Zoom };
+  | { level: 'sub'; category: string; sub: string; grouped: boolean };
+type MapItem = { key: string; label: string; spent: number; count?: number; next?: Zoom; members?: string[] };
 
 /**
  * The year's spending as tiles sized by amount: the biggest blocks are where the money went. Tap to zoom in:
- * a category shows its subcategories, a subcategory the shops and notes behind it, and "Other" the smaller
- * categories inside it.
+ * a category shows its subcategories and notes, a block the expenses behind it, and "Other" the smaller
+ * categories inside it. In a category, press and hold blocks to put them together under one name.
  */
 function MoneyMap({ rows, months, year, money, p, onDetails }: { rows: CategoryYear[]; months: MonthRecord[]; year: number; money: (n: number) => string; p: Palette; onDetails: (category: string) => void }) {
   const [width, setWidth] = useState(0);
-  const [zoom, setZoom] = useState<Zoom>({ level: 'all' });
+  const [zoom, setZoomState] = useState<Zoom>({ level: 'all' });
+  const aliases = useBudgetStore((s) => s.settings.spendGroups);
+  const updateSettings = useBudgetStore((s) => s.updateSettings);
+  // Blocks picked to put together, and the group's name.
+  const [picked, setPicked] = useState<MapItem[] | null>(null);
+  const [groupName, setGroupName] = useState('');
+  const setZoom = (next: Zoom) => {
+    setPicked(null);
+    setZoomState(next);
+  };
   const height = 260;
   const top = rows.length > 9 ? rows.slice(0, 8) : rows;
   const rest = rows.length > 9 ? rows.slice(8) : [];
@@ -731,16 +740,53 @@ function MoneyMap({ rows, months, year, money, p, onDetails }: { rows: CategoryY
   } else if (zoom.level === 'other') {
     items = rest.map(toItem);
   } else if (zoom.level === 'category') {
-    items = yearSpendGroups(months, year, zoom.category).map((g) => ({
-      key: g.name || '__none',
-      label: g.name || tr('No subcategory'),
+    items = yearSpendGroups(months, year, zoom.category, undefined, aliases).map((g) => ({
+      key: g.name.toLowerCase() || '__none',
+      label: g.name || tr('No note'),
       spent: g.spent,
       count: g.count,
-      next: { level: 'sub', category: zoom.category, sub: g.name || null },
+      members: g.members,
+      next: g.inner > 1 || g.grouped ? { level: 'sub', category: zoom.category, sub: g.name, grouped: g.grouped } : undefined,
     }));
   } else {
-    items = yearSpendGroups(months, year, zoom.category, zoom.sub).map((g) => ({ key: g.name || '__none', label: g.name || tr('No note'), spent: g.spent, count: g.count }));
+    items = yearSpendGroups(months, year, zoom.category, zoom.sub, aliases).map((g) => ({ key: g.name.toLowerCase() || '__none', label: g.name || tr('No note'), spent: g.spent, count: g.count }));
   }
+  const picking = picked !== null && zoom.level === 'category';
+  const isPicked = (item: MapItem) => !!picked?.some((x) => x.key === item.key);
+  const pick = (item: MapItem) => {
+    if (!picked) return;
+    const next = isPicked(item) ? picked.filter((x) => x.key !== item.key) : [...picked, item];
+    setPicked(next.length ? next : null);
+  };
+  const startPicking = (item: MapItem) => {
+    if (zoom.level !== 'category' || item.key === '__none') return;
+    triggerHaptic('selection');
+    setPicked([item]);
+    setGroupName(item.label);
+  };
+  const makeGroup = () => {
+    if (!picked || zoom.level !== 'category' || !groupName.trim()) return;
+    const name = groupName.trim();
+    const next = { ...aliases };
+    const prefix = aliasKey(zoom.category, '');
+    for (const item of picked) {
+      for (const member of item.members ?? []) next[aliasKey(zoom.category, member)] = name;
+      // Regrouping a group moves everything that was in it.
+      for (const [k, v] of Object.entries(aliases)) if (k.startsWith(prefix) && v.toLowerCase() === item.label.toLowerCase()) next[k] = name;
+    }
+    // A name that is already a block joins the group too, so it isn't left on its own.
+    next[aliasKey(zoom.category, name)] = name;
+    updateSettings({ spendGroups: next });
+    triggerHaptic('success');
+    setPicked(null);
+  };
+  const ungroup = () => {
+    if (zoom.level !== 'sub') return;
+    const prefix = aliasKey(zoom.category, '');
+    const next = Object.fromEntries(Object.entries(aliases).filter(([k, v]) => !(k.startsWith(prefix) && v.toLowerCase() === zoom.sub.toLowerCase())));
+    updateSettings({ spendGroups: next });
+    setZoom({ level: 'category', category: zoom.category });
+  };
   const total = items.reduce((s, x) => s + x.spent, 0);
   const tiles = width > 0 ? treemap(items, (x) => x.spent, width, height) : [];
   // Deeper levels keep the colour of the category they came from, so it's clear what you've zoomed into.
@@ -752,7 +798,7 @@ function MoneyMap({ rows, months, year, money, p, onDetails }: { rows: CategoryY
     if (rest.some((r) => r.name === zoom.category)) crumbs.push({ label: tr('Other'), to: { level: 'other' } });
     crumbs.push({ label: zoom.category, to: { level: 'category', category: zoom.category } });
   }
-  if (zoom.level === 'sub') crumbs.push({ label: zoom.sub ?? tr('No subcategory'), to: zoom });
+  if (zoom.level === 'sub') crumbs.push({ label: zoom.sub || tr('No note'), to: zoom });
 
   return (
     <View style={{ gap: space.sm }}>
@@ -770,7 +816,11 @@ function MoneyMap({ rows, months, year, money, p, onDetails }: { rows: CategoryY
               </View>
             ))}
           </ScrollView>
-          {(zoom.level === 'category' || zoom.level === 'sub') && (
+          {zoom.level === 'sub' && zoom.grouped ? (
+            <Pressable onPress={ungroup} hitSlop={8}>
+              <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Ungroup')}</Text>
+            </Pressable>
+          ) : (zoom.level === 'category' || zoom.level === 'sub') && (
             <Pressable onPress={() => onDetails(zoom.category)} hitSlop={8}>
               <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Details')}</Text>
             </Pressable>
@@ -784,11 +834,14 @@ function MoneyMap({ rows, months, year, money, p, onDetails }: { rows: CategoryY
         {tiles.map((tile, i) => {
           const item = tile.item;
           const showName = tile.width > 56 && tile.height > 30;
+          const chosen = picking && isPicked(item);
           return (
             <Pressable
               key={item.key}
-              onPress={item.next ? () => setZoom(item.next!) : undefined}
-              accessibilityRole={item.next ? 'button' : undefined}
+              onPress={picking ? () => pick(item) : item.next ? () => setZoom(item.next!) : undefined}
+              onLongPress={zoom.level === 'category' && !picking ? () => startPicking(item) : undefined}
+              accessibilityRole={item.next || picking ? 'button' : undefined}
+              accessibilityState={picking ? { selected: chosen } : undefined}
               accessibilityLabel={`${item.label}: ${money(item.spent)}`}
               style={({ pressed }) => [
                 styles.tile,
@@ -798,10 +851,12 @@ function MoneyMap({ rows, months, year, money, p, onDetails }: { rows: CategoryY
                   width: tile.width,
                   height: tile.height,
                   backgroundColor: item.key === '__other' ? OTHER : SERIES[(baseIndex + i) % SERIES.length],
-                  opacity: pressed ? 0.8 : 1,
+                  opacity: pressed ? 0.8 : picking && !chosen ? 0.45 : 1,
                 },
+                chosen && { borderWidth: 3, borderColor: '#FFFFFF' },
               ]}
             >
+              {chosen && tile.width > 28 && tile.height > 28 && <Feather name="check-circle" size={16} color="#FFFFFF" style={styles.tileCheck} />}
               {showName && (
                 <>
                   <Text style={[t.caption, styles.tileText, { fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
@@ -823,9 +878,38 @@ function MoneyMap({ rows, months, year, money, p, onDetails }: { rows: CategoryY
           );
         })}
       </View>
-      <Text style={[t.caption, { color: p.textTertiary, paddingHorizontal: space.xl }]}>
-        {zoom.level === 'sub' ? tr('Grouped by note: name the shop or app when you add an expense to see it here.') : tr('Tap a block to zoom in.')}
-      </Text>
+      {picking ? (
+        <View style={[styles.groupBar, { backgroundColor: p.fill }]}>
+          <Text style={[t.caption, { color: p.textSecondary }]}>
+            {trn(picked!.length, '{n} block picked: tap others to add them.', '{n} blocks picked: tap others to add them.')}
+          </Text>
+          <TextInput
+            value={groupName}
+            onChangeText={setGroupName}
+            placeholder={tr('Group name')}
+            placeholderTextColor={p.textTertiary}
+            returnKeyType="done"
+            onSubmitEditing={makeGroup}
+            style={[t.body, styles.groupInput, { color: p.text, backgroundColor: p.elevated }]}
+          />
+          <View style={styles.groupActions}>
+            <Pressable onPress={() => setPicked(null)} hitSlop={8}>
+              <Text style={[t.bodyStrong, { color: p.textSecondary }]}>{tr('Cancel')}</Text>
+            </Pressable>
+            <Pressable onPress={makeGroup} disabled={!groupName.trim()} hitSlop={8}>
+              <Text style={[t.bodyStrong, { color: groupName.trim() ? p.accent : p.textTertiary }]}>{picked!.length > 1 ? tr('Group') : tr('Rename')}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : (
+        <Text style={[t.caption, { color: p.textTertiary, paddingHorizontal: space.xl }]}>
+          {zoom.level === 'sub'
+            ? tr('Grouped by note: name the shop or app when you add an expense to see it here.')
+            : zoom.level === 'category'
+              ? tr('Tap a block to zoom in. Press and hold to put blocks together, like every massage of the year.')
+              : tr('Tap a block to zoom in.')}
+        </Text>
+      )}
     </View>
   );
 }
@@ -1031,6 +1115,10 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', gap: space.lg, paddingHorizontal: space.xl, paddingTop: space.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendDot: { width: 10, height: 10, borderRadius: 3 },
+  groupBar: { marginHorizontal: space.lg, borderRadius: 14, padding: space.md, gap: space.sm },
+  groupInput: { borderRadius: 10, paddingHorizontal: space.md, paddingVertical: space.sm },
+  groupActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.xl },
+  tileCheck: { position: 'absolute', right: 6, bottom: 6 },
   crumbs: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.xl },
   crumbRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   flowBar: { height: 22, borderRadius: 11, overflow: 'hidden', flexDirection: 'row' },
