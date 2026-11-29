@@ -21,6 +21,7 @@ import { Sheet } from '../ui/Sheet';
 import { type ImportedFile } from '../logic/csvImport';
 import { pickImportFiles } from '../logic/importFile';
 import { ImportSheet } from './CsvImportSheet';
+import { PlanWithAiSheet } from './PlanWithAiSheet';
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
 
@@ -58,6 +59,7 @@ export function MenuScreen({
   const updateSettings = useBudgetStore((s) => s.updateSettings);
   const [lockLabel, setLockLabel] = useState('Face ID');
   const [languageOpen, setLanguageOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
@@ -219,6 +221,8 @@ export function MenuScreen({
         <Row icon="file-text" label={tr('Export transactions')} detail={tr('CSV for Excel, Numbers or Sheets')} onPress={exportCsv} />
         <Divider inset={space.xl + 32} />
         <Row icon="download" label={tr('Import from file')} onPress={chooseCsv} />
+        <Divider inset={space.xl + 32} />
+        <Row icon="message-circle" label={tr('Plan with AI')} detail={tr('Make a budget with ChatGPT or Claude, then import it')} onPress={() => setPlanOpen(true)} />
         {notice && (
           <View style={[styles.notice, { backgroundColor: p.fill }]}>
             <Feather
@@ -401,6 +405,7 @@ export function MenuScreen({
           })}
         </View>
       </Sheet>
+      <PlanWithAiSheet visible={planOpen} monthId={monthId} onClose={() => setPlanOpen(false)} />
     </Screen>
   );
 }
