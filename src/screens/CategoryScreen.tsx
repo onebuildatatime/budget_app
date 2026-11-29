@@ -45,6 +45,7 @@ export function CategoryScreen({
   const [open, setOpen] = useState<string | null>(null);
   const [linking, setLinking] = useState<Scope | null>(null);
   const [newGoal, setNewGoal] = useState<{ scope: Scope; defaults: { name: string; target: number } } | null>(null);
+  const [editGoal, setEditGoal] = useState<Goal | null>(null);
 
   if (!month || !category) {
     return (
@@ -154,6 +155,17 @@ export function CategoryScreen({
         </Pressable>
         {isOpen && (
           <View style={[styles.chips, { backgroundColor: p.elevated, borderRadius: 14, padding: space.sm }]}>
+            {goal && (
+              <Chip
+                label={tr('Edit goal')}
+                variant="subtle"
+                selected={false}
+                onPress={() => {
+                  setLinking(null);
+                  setEditGoal(goal);
+                }}
+              />
+            )}
             {current && <Chip label={tr('Unlink')} variant="subtle" selected={false} onPress={() => linkGoal(scope, undefined)} />}
             {goals.map((g) => (
               <Chip key={g.id} label={`${g.name} · ${money(g.saved)}`} variant="subtle" selected={current === g.id} onPress={() => linkGoal(scope, g.id)} />
@@ -362,6 +374,20 @@ export function CategoryScreen({
         }}
         onDelete={() => setNewGoal(null)}
         onClose={() => setNewGoal(null)}
+      />
+      <GoalFormSheet
+        goal={editGoal}
+        index={goals.length}
+        onSave={(goal) => {
+          updateState({ goals: goals.map((g) => (g.id === goal.id ? goal : g)) });
+          triggerHaptic('success');
+          setEditGoal(null);
+        }}
+        onDelete={(id) => {
+          updateState({ goals: goals.filter((g) => g.id !== id) });
+          setEditGoal(null);
+        }}
+        onClose={() => setEditGoal(null)}
       />
     </Screen>
   );
