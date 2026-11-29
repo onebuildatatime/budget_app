@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Category, MonthRecord, Transaction } from '../budgetModel';
-import { planYear, yearMonths, yearPatterns } from '../src/logic/yearInsights';
+import { monthRange, planAhead, yearMonths, yearPatterns } from '../src/logic/yearInsights';
 import { rollForward } from '../src/logic/rollover';
 
 const cat = (id: string, name: string, planned: number, extra: Partial<Category> = {}): Category => ({ id, name, planned, subcategories: [], bucket: 'needs', themeId: 'citrus', recurring: false, ...extra });
@@ -45,12 +45,14 @@ test('patterns find the average, the biggest month, over-budget months and risin
 });
 
 test('planning the year copies a month to the empty months after it, and repeats arrive when a month begins', () => {
-  const { months, created } = planYear(year, '2027-06', []);
+  const { months, created } = planAhead(year, '2027-06', 6, []);
   assert.deepEqual(created, ['2027-07', '2027-08', '2027-09', '2027-10', '2027-11', '2027-12']);
   const july = months.find((m) => m.id === '2027-07')!;
   assert.equal(july.transactions.length, 0, 'nothing is paid in advance');
   assert.deepEqual(july.categories.map((c) => c.name), ['Food', 'Savings', 'Rent']);
-  assert.equal(planYear(months, '2027-06', []).created.length, 0, 'months in use are left alone');
+  assert.equal(planAhead(months, '2027-06', 6, []).created.length, 0, 'months in use are left alone');
+  assert.deepEqual(planAhead(months, '2027-06', 8, []).created, ['2028-01', '2028-02'], 'planning ahead crosses into the next year');
+  assert.deepEqual(monthRange('2027-11', '2028-02'), ['2027-11', '2027-12', '2028-01', '2028-02']);
   const withRepeat = months.map((m) => (m.id === '2027-07' ? m : m.id === '2027-06' ? { ...m, transactions: [...m.transactions, { ...m.transactions[0], id: 'r', recurring: true, amount: 500, categoryId: m.categories[2].id }] } : m));
   const begun = rollForward(withRepeat, '2027-07')!;
   const julyNow = begun.months.find((m) => m.id === '2027-07')!;

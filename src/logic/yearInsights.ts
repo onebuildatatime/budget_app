@@ -16,10 +16,19 @@ export type YearMonth = {
   toGoals: number;
 };
 
+/** Month ids from `from` to `to`, both included. */
+export const monthRange = (from: string, to: string): string[] => {
+  const ids: string[] = [];
+  for (let id = from; compareMonthIds(id, to) <= 0 && ids.length < 600; id = addMonths(id, 1)) ids.push(id);
+  return ids;
+};
+
 /** The twelve months of a year, January first. */
-export function yearMonths(months: MonthRecord[], year: number): YearMonth[] {
-  return Array.from({ length: 12 }, (_, i) => {
-    const monthId = `${year}-${String(i + 1).padStart(2, '0')}`;
+export const yearMonths = (months: MonthRecord[], year: number): YearMonth[] => rangeMonths(months, monthRange(`${year}-01`, `${year}-12`));
+
+/** Totals for each of the given months, in order; months without a plan or spending are gaps. */
+export function rangeMonths(months: MonthRecord[], ids: string[]): YearMonth[] {
+  return ids.map((monthId) => {
     const month = months.find((m) => m.id === monthId);
     if (!month) return { monthId, exists: false, planned: 0, spent: 0, saved: 0, toGoals: 0 };
     const savings = new Set(month.categories.filter((c) => c.bucket === 'savings').map((c) => c.id));
@@ -55,8 +64,12 @@ export type YearPatterns = {
 };
 
 /** Things worth noticing about a year: averages, peaks, the busiest weekday and categories on the rise. */
-export function yearPatterns(months: MonthRecord[], year: number): YearPatterns {
-  const inYear = months.filter((m) => m.id.startsWith(`${year}-`)).sort((a, b) => compareMonthIds(a.id, b.id));
+export const yearPatterns = (months: MonthRecord[], year: number): YearPatterns => patternsFor(months, monthRange(`${year}-01`, `${year}-12`));
+
+/** The same patterns over any run of months, such as the last twelve. */
+export function patternsFor(months: MonthRecord[], ids: string[]): YearPatterns {
+  const wanted = new Set(ids);
+  const inYear = months.filter((m) => wanted.has(m.id)).sort((a, b) => compareMonthIds(a.id, b.id));
   const withSpending = inYear.filter((m) => getTotalSpent(m) > 0);
   const totals = withSpending.map((m) => ({ monthId: m.id, spent: round2(getTotalSpent(m)) }));
   const weekdays = Array(7).fill(0) as number[];
@@ -102,17 +115,16 @@ export function yearPatterns(months: MonthRecord[], year: number): YearPatterns 
 }
 
 /**
- * Plans the rest of the year from one month: every later month of that year that doesn't exist yet, or is
- * still empty, gets a copy of its plan (categories, subcategories, budgets, goal links). Months already in use
- * are left alone. Repeating payments are added when each month begins, not now.
+ * Plans ahead from one month: each of the next `count` months that doesn't exist yet, or is still empty, gets
+ * a copy of its plan (categories, subcategories, budgets, goal links). Months already in use are left alone.
+ * Repeating payments are added when each month begins, not now.
  */
-export function planYear(months: MonthRecord[], sourceId: string, goals: Goal[]): { months: MonthRecord[]; created: string[] } {
+export function planAhead(months: MonthRecord[], sourceId: string, count: number, goals: Goal[]): { months: MonthRecord[]; created: string[] } {
   const source = months.find((m) => m.id === sourceId);
   if (!source || source.categories.length === 0) return { months, created: [] };
-  const year = sourceId.slice(0, 4);
   const created: string[] = [];
   let next = months;
-  for (let id = addMonths(sourceId, 1); id.startsWith(year); id = addMonths(id, 1)) {
+  for (const id of monthRange(addMonths(sourceId, 1), addMonths(sourceId, count))) {
     const existing = next.find((m) => m.id === id);
     if (existing && (existing.categories.length > 0 || existing.transactions.length > 0)) continue;
     const copy = { ...copyMonth(source, id, false, goals), recurringPending: true };

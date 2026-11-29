@@ -2,10 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
-import { addMonths, currency, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
+import { addMonths, currency, getMonthId, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
 import { formatTripRange, monthPeriod, tripPeriod } from '../logic/period';
 import { categoryChanges, categoryShares, dailyTotals } from '../logic/trends';
-import { planYear, yearMonths, yearPatterns } from '../logic/yearInsights';
+import { monthRange, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
 import { monthlyNeeded, withoutTransaction } from '../logic/goals';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
@@ -19,7 +19,7 @@ import { BudgetPill } from '../ui/BudgetPill';
 import { useToast } from '../ui/Toast';
 import { tr, trn } from '../i18n';
 
-type View_ = 'month' | 'year';
+type View_ = 'overview' | 'month' | 'year';
 const CHART = 120;
 
 /**
@@ -44,9 +44,9 @@ export function InsightsScreen({
   const p = usePalette();
   const book = useActiveBook();
   const trip = book?.kind === 'trip' ? book.trip : undefined;
-  const [view, setView] = useState<View_>('month');
+  const [view, setView] = useState<View_>('overview');
   const [year, setYear] = useState(() => Number(monthId.slice(0, 4)));
-  const showYear = view === 'year' && !trip;
+  const current = trip ? 'month' : view;
 
   return (
     <Screen>
@@ -60,13 +60,23 @@ export function InsightsScreen({
               setView(v);
             }}
             options={[
+              { value: 'overview', label: tr('Overview') },
               { value: 'month', label: tr('Month') },
               { value: 'year', label: tr('Year') },
             ]}
           />
         </View>
       )}
-      {showYear ? (
+      {current === 'overview' ? (
+        <OverviewView
+          monthId={monthId}
+          p={p}
+          onOpenMonth={(id) => {
+            onMonthChange(id);
+            setView('month');
+          }}
+        />
+      ) : current === 'year' ? (
         <YearView
           year={year}
           monthId={monthId}
@@ -278,11 +288,9 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
   const allMonths = useBudgetStore((s) => s.months);
   const goals = useBudgetStore((s) => s.goals);
   const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
-  const updateState = useBudgetStore((s) => s.updateState);
   const months = useMemo(() => yearMonths(allMonths, year), [allMonths, year]);
   const patterns = useMemo(() => yearPatterns(allMonths, year), [allMonths, year]);
   const money = (n: number) => currency(n, currencyCode);
-  const label = (id: string) => getMonthLabel(id, appLocale());
   const short = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'narrow' });
   const max = Math.max(1, ...months.map((m) => Math.max(m.planned, m.spent)));
   const savedMax = Math.max(1, ...months.map((m) => m.saved));
@@ -292,8 +300,6 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
   // Plan the year from the month being viewed (or the latest planned month of this year).
   const source = allMonths.find((m) => m.id === monthId && m.id.startsWith(`${year}-`) && m.categories.length > 0) ??
     [...allMonths].filter((m) => m.id.startsWith(`${year}-`) && m.categories.length > 0).sort((a, b) => b.id.localeCompare(a.id))[0];
-  const toPlan = source ? planYear(allMonths, source.id, goals).created.length : 0;
-  const weekday = (day: number) => new Date(2023, 0, 1 + day).toLocaleDateString(appLocale(), { weekday: 'long' });
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
@@ -385,6 +391,156 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
       )}
 
       <SectionLabel>{tr('Patterns')}</SectionLabel>
+      <PatternList patterns={patterns} money={money} p={p} />
+
+      {source && <PlanAheadCard sourceId={source.id} p={p} />}
+    </ScrollView>
+  );
+}
+
+/** Overview: a bird's-eye view of what's ongoing, from six months back to the furthest planned month. */
+function OverviewView({ monthId, p, onOpenMonth }: { monthId: string; p: Palette; onOpenMonth: (id: string) => void }) {
+  const allMonths = useBudgetStore((s) => s.months);
+  const goals = useBudgetStore((s) => s.goals);
+  const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
+  const money = (n: number) => currency(n, currencyCode);
+  const thisMonth = getMonthId(new Date());
+  const lastPlanned = [...allMonths].filter((m) => m.categories.length > 0).map((m) => m.id).sort().at(-1) ?? thisMonth;
+  const end = lastPlanned > thisMonth ? (lastPlanned > addMonths(thisMonth, 18) ? addMonths(thisMonth, 18) : lastPlanned) : thisMonth;
+  const timeline = useMemo(() => rangeMonths(allMonths, monthRange(addMonths(thisMonth, -5), end)), [allMonths, thisMonth, end]);
+  // Patterns cover the twelve months up to the latest spending (an import can be ahead of today).
+  const lastSpent = [...allMonths].filter((m) => getTotalSpent(m) > 0).map((m) => m.id).sort().at(-1) ?? thisMonth;
+  const patternEnd = lastSpent > thisMonth ? lastSpent : thisMonth;
+  const patterns = useMemo(() => patternsFor(allMonths, monthRange(addMonths(patternEnd, -11), patternEnd)), [allMonths, patternEnd]);
+  const now = allMonths.find((m) => m.id === thisMonth);
+  const ongoing = goals
+    .filter((g) => g.saved < g.target)
+    .sort((a, b) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999'));
+  const reached = goals.length - ongoing.length;
+  const label = (id: string) => getMonthLabel(id, appLocale());
+  const planned = now ? getTotalPlanned(now) : 0;
+  const spent = now ? getTotalSpent(now) : 0;
+
+  return (
+    <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+      <View style={[styles.card, { backgroundColor: p.hero, borderColor: p.heroBorder }]}>
+        <Text style={[t.caption, { color: p.onHeroMuted }]}>{label(thisMonth)}</Text>
+        {now ? (
+          <>
+            <Text style={[t.number, styles.big, { color: planned - spent < 0 ? p.heroNegative : p.heroAmount }]} numberOfLines={1} adjustsFontSizeToFit>
+              {money(Math.abs(planned - spent))}
+            </Text>
+            <Text style={[t.caption, { color: p.onHeroMuted }]}>
+              {planned - spent < 0 ? tr('Over budget') : tr('Left to spend')} · {tr('{spent} of {planned}', { spent: money(spent), planned: money(planned) })}
+            </Text>
+          </>
+        ) : (
+          <Text style={[t.body, { color: p.onHero }]}>{tr("This month isn't set up yet.")}</Text>
+        )}
+        <View style={styles.insightLine}>
+          <Feather name="calendar" size={15} color={p.onHeroMuted} />
+          <Text style={[t.caption, { color: p.onHero, flex: 1 }]}>
+            {lastPlanned > thisMonth ? tr('Planned through {month}', { month: label(lastPlanned) }) : tr('No months planned ahead yet')}
+          </Text>
+        </View>
+      </View>
+
+      <SectionLabel>{tr('Timeline')}</SectionLabel>
+      <Timeline months={timeline} current={thisMonth} selected={monthId} p={p} onOpen={onOpenMonth} />
+
+      <SectionLabel right={reached > 0 ? <Text style={[t.caption, { color: p.textSecondary }]}>{trn(reached, '{n} reached', '{n} reached')}</Text> : undefined}>
+        {tr('Ongoing goals')}
+      </SectionLabel>
+      {ongoing.length === 0 ? (
+        <Text style={[t.body, styles.hint, { color: p.textSecondary }]}>{tr('No goals in progress.')}</Text>
+      ) : (
+        ongoing.map((g) => {
+          const perMonth = monthlyNeeded(g);
+          const late = !!g.targetDate && perMonth === null;
+          return (
+            <View key={g.id} style={styles.shareRow}>
+              <View style={styles.line}>
+                <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>
+                  {g.name}
+                </Text>
+                <Text style={[t.amount, { color: p.text }]}>
+                  {money(g.saved)}
+                  <Text style={{ color: p.textTertiary }}> / {money(g.target)}</Text>
+                </Text>
+              </View>
+              <ProgressBar ratio={g.target > 0 ? g.saved / g.target : 0} color={p.accent} />
+              {g.targetDate && (
+                <Text style={[t.caption, { color: late ? p.warning : p.textSecondary }]}>
+                  {late
+                    ? tr('Target date passed')
+                    : `${tr('By {date}', { date: getMonthLabel(g.targetDate.slice(0, 7), appLocale()) })} · ${tr('{amount} a month', { amount: money(perMonth!) })}`}
+                </Text>
+              )}
+            </View>
+          );
+        })
+      )}
+
+      <SectionLabel>{tr('Last 12 months')}</SectionLabel>
+      <PatternList patterns={patterns} money={money} p={p} />
+
+      {(now?.categories.length ?? 0) > 0 ? <PlanAheadCard sourceId={thisMonth} p={p} /> : lastPlanned !== thisMonth && allMonths.some((m) => m.id === lastPlanned) && <PlanAheadCard sourceId={lastPlanned} p={p} />}
+    </ScrollView>
+  );
+}
+
+/** Months side by side: spent where they've happened, planned for the months ahead. */
+function Timeline({ months, current, selected, p, onOpen }: { months: YearMonth[]; current: string; selected: string; p: Palette; onOpen: (id: string) => void }) {
+  const max = Math.max(1, ...months.map((m) => Math.max(m.planned, m.spent)));
+  const short = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'narrow' });
+  return (
+    <>
+      <View style={styles.chart}>
+        {months.map((m) => {
+          // Ahead of today, a month shows its plan as a dashed outline until money is spent in it.
+          const future = m.monthId > current && m.spent === 0;
+          const over = m.planned > 0 && m.spent > m.planned + 0.005;
+          return (
+            <Pressable key={m.monthId} style={styles.column} onPress={m.exists ? () => onOpen(m.monthId) : undefined}>
+              <View style={[styles.barArea, { height: CHART }]}>
+                <View
+                  style={[
+                    styles.bar,
+                    { height: (m.planned / max) * CHART, backgroundColor: future ? 'transparent' : p.fill, borderWidth: future && m.planned > 0 ? 1.5 : 0, borderStyle: 'dashed', borderColor: p.textTertiary },
+                  ]}
+                />
+                {!future && (
+                  <View
+                    style={[
+                      styles.bar,
+                      styles.front,
+                      { height: Math.max(m.spent > 0 ? 2 : 0, (m.spent / max) * CHART), backgroundColor: over ? p.negative : m.monthId === current ? p.accent : p.textTertiary },
+                    ]}
+                  />
+                )}
+              </View>
+              <Text style={[t.caption, { fontSize: 11, color: m.monthId === current ? p.text : p.textSecondary, fontWeight: m.monthId === current || m.monthId === selected ? '700' : '400' }]}>
+                {short(m.monthId)}
+              </Text>
+              <Text style={[t.caption, { fontSize: 9, color: p.textTertiary, height: 12 }]}>{m.monthId.endsWith('-01') ? `’${m.monthId.slice(2, 4)}` : ''}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={styles.legend}>
+        <Legend color={p.accent} label={tr('Spent')} p={p} />
+        <Legend color={p.fill} label={tr('Planned')} p={p} />
+        <Legend color={p.textTertiary} label={tr('Planned ahead')} p={p} dashed />
+      </View>
+    </>
+  );
+}
+
+function PatternList({ patterns, money, p }: { patterns: YearPatterns; money: (n: number) => string; p: Palette }) {
+  const label = (id: string) => getMonthLabel(id, appLocale());
+  const weekday = (day: number) => new Date(2023, 0, 1 + day).toLocaleDateString(appLocale(), { weekday: 'long' });
+  return (
+    <>
       {patterns.topCategories.length > 0 ? (
         <View style={{ gap: space.sm, paddingHorizontal: space.lg }}>
           {patterns.average !== undefined && <Pattern icon="activity" text={tr('You spend about {amount} a month.', { amount: money(patterns.average) })} p={p} />}
@@ -415,32 +571,53 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
           )}
         </View>
       ) : (
-        <Text style={[t.body, styles.hint, { color: p.textSecondary }]}>{tr('Patterns appear once you have spending this year.')}</Text>
+        <Text style={[t.body, styles.hint, { color: p.textSecondary }]}>{tr('Patterns appear once you have some spending.')}</Text>
       )}
+    </>
+  );
+}
 
-      {source && toPlan > 0 && (
-        <View style={[styles.planCard, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
-          <Text style={[t.bodyStrong, { color: p.text }]}>{tr('Plan the rest of {year}', { year })}</Text>
-          <Text style={[t.caption, { color: p.textSecondary }]}>
-            {trn(toPlan, "Copies {month}'s plan to the next {n} month. Change any month afterwards.", "Copies {month}'s plan to the next {n} months. Change any month afterwards.", { month: label(source.id) })}
-          </Text>
-          <Pressable
-            onPress={() => {
-              const state = useBudgetStore.getState();
-              const result = planYear(state.months, source.id, state.goals);
-              updateState({ months: result.months });
-              triggerHaptic('success');
-              useToast.getState().show(trn(result.created.length, '{n} month planned', '{n} months planned'), 'success');
-            }}
-            style={({ pressed }) => [styles.planButton, { backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]}
-            accessibilityRole="button"
-          >
-            <Feather name="copy" size={16} color={p.onAccent} />
-            <Text style={[t.bodyStrong, { color: p.onAccent }]}>{tr('Plan the year')}</Text>
-          </Pressable>
-        </View>
-      )}
-    </ScrollView>
+/** Copies a month's plan to the next months; pick how many (up to two years). */
+function PlanAheadCard({ sourceId, p }: { sourceId: string; p: Palette }) {
+  const allMonths = useBudgetStore((s) => s.months);
+  const goals = useBudgetStore((s) => s.goals);
+  const updateState = useBudgetStore((s) => s.updateState);
+  const [count, setCount] = useState(12);
+  const toPlan = planAhead(allMonths, sourceId, count, goals).created.length;
+  const label = (id: string) => getMonthLabel(id, appLocale());
+  return (
+    <View style={[styles.planCard, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
+      <Text style={[t.bodyStrong, { color: p.text }]}>{tr('Plan ahead')}</Text>
+      <Text style={[t.caption, { color: p.textSecondary }]}>
+        {tr("Copies {month}'s plan to the empty months up to {end}. Change any month afterwards.", { month: label(sourceId), end: label(addMonths(sourceId, count)) })}
+      </Text>
+      <View style={styles.stepper}>
+        <Pressable onPress={() => setCount(Math.max(1, count - 1))} hitSlop={8} style={[styles.stepButton, { backgroundColor: p.fill }]} accessibilityLabel="−">
+          <Feather name="minus" size={18} color={p.text} />
+        </Pressable>
+        <Text style={[t.bodyStrong, { color: p.text, minWidth: 110, textAlign: 'center' }]}>{trn(count, '{n} month', '{n} months')}</Text>
+        <Pressable onPress={() => setCount(Math.min(24, count + 1))} hitSlop={8} style={[styles.stepButton, { backgroundColor: p.fill }]} accessibilityLabel="+">
+          <Feather name="plus" size={18} color={p.text} />
+        </Pressable>
+      </View>
+      <Pressable
+        disabled={toPlan === 0}
+        onPress={() => {
+          const state = useBudgetStore.getState();
+          const result = planAhead(state.months, sourceId, count, state.goals);
+          updateState({ months: result.months });
+          triggerHaptic('success');
+          useToast.getState().show(trn(result.created.length, '{n} month planned', '{n} months planned'), 'success');
+        }}
+        style={({ pressed }) => [styles.planButton, { backgroundColor: toPlan === 0 ? p.fill : p.accent, opacity: pressed ? 0.85 : 1 }]}
+        accessibilityRole="button"
+      >
+        <Feather name="copy" size={16} color={toPlan === 0 ? p.textTertiary : p.onAccent} />
+        <Text style={[t.bodyStrong, { color: toPlan === 0 ? p.textTertiary : p.onAccent }]}>
+          {toPlan === 0 ? tr('Already planned') : trn(toPlan, 'Plan {n} month', 'Plan {n} months')}
+        </Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -457,10 +634,10 @@ function Stat({ label, value, p }: { label: string; value: string; p: Palette })
   );
 }
 
-function Legend({ color, label, p }: { color: string; label: string; p: Palette }) {
+function Legend({ color, label, p, dashed = false }: { color: string; label: string; p: Palette; dashed?: boolean }) {
   return (
     <View style={styles.legendItem}>
-      <View style={[styles.legendDot, { backgroundColor: color }]} />
+      <View style={[styles.legendDot, dashed ? { borderWidth: 1.5, borderStyle: 'dashed', borderColor: color } : { backgroundColor: color }]} />
       <Text style={[t.caption, { color: p.textSecondary }]}>{label}</Text>
     </View>
   );
@@ -499,5 +676,7 @@ const styles = StyleSheet.create({
   legendDot: { width: 10, height: 10, borderRadius: 3 },
   pattern: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
   planCard: { marginHorizontal: space.lg, marginTop: space.xl, padding: space.lg, borderRadius: 18, borderWidth: 1, gap: space.sm },
+  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.lg, marginTop: space.sm },
+  stepButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   planButton: { marginTop: space.sm, height: 46, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
 });
