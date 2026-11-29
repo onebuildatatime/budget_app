@@ -383,6 +383,7 @@ function ImportDetails({ raw }: { raw: NonNullable<Transaction['raw']> }) {
   const status = raw.review_status === 'needs_review' ? tr('Needs review') : raw.review_status === 'unresolved' ? tr('Unresolved') : raw.review_status === 'verified' ? tr('Verified') : '';
   const lines: [string, string][] = [
     [tr('Original category'), raw.original_category ?? ''],
+    [tr('Original item'), raw.original_subcategory ?? ''],
     [tr('Original description'), raw.original_description ?? raw.source_text ?? ''],
     [tr('Tags'), tags.map(tagLabel).join(', ')],
     [tr('Source'), [raw.source_id, raw.source_location].filter(Boolean).join(' · ')],

@@ -265,6 +265,7 @@ export const es: Dictionary = {
   "Categories": "Categorías",
   "Subcategories": "Subcategorías",
   "Subcategory": "Subcategoría",
+  "Original item": "Concepto original",
   "Budget not recorded": "Presupuesto no registrado",
   "{amount} in months without a recorded budget": "{amount} en meses sin presupuesto registrado",
   "Spending by category": "Gastos por categoría",
