@@ -7,6 +7,7 @@ import { applyGoalContribution } from '../logic/goals';
 import { budgetAlert } from '../logic/alerts';
 import { useToast } from '../ui/Toast';
 import { clampToPeriod, addDays, isoForDay, monthPeriod, sameDay, tripPeriod } from '../logic/period';
+import { tagLabel, transactionTags } from '../logic/yearInsights';
 import { createId, currency, INCOME_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID, type Transaction } from '../../budgetModel';
 import { triggerHaptic } from '../utils/haptics';
 import type { ExpenseDraft } from '../logic/links';
@@ -147,6 +148,9 @@ export function AddTransactionSheet({
       note: note.trim(),
       happenedAt: isoForDay(date),
       recurring: !trip && recurring,
+      // An edited import is still that record: re-importing its file mustn't add it again.
+      ...(transaction?.importId ? { importId: transaction.importId } : {}),
+      ...(transaction?.raw ? { raw: transaction.raw } : {}),
     };
     writeTransactions(
       (list) => (editing ? list.map((x) => (x.id === next.id ? next : x)) : [...list, next]),
@@ -356,6 +360,7 @@ export function AddTransactionSheet({
           ))}
         </View>
 
+        {transaction?.raw && <ImportDetails raw={transaction.raw} />}
       </ScrollView>
       <View style={styles.footer}>
         <Button label={saveLabel} onPress={save} disabled={!canSave} />
@@ -371,7 +376,35 @@ export function AddTransactionSheet({
   );
 }
 
+/** Where an imported transaction came from and how it was recorded then, for checking it against the original. */
+function ImportDetails({ raw }: { raw: NonNullable<Transaction['raw']> }) {
+  const p = usePalette();
+  const tags = transactionTags({ raw } as Transaction);
+  const status = raw.review_status === 'needs_review' ? tr('Needs review') : raw.review_status === 'unresolved' ? tr('Unresolved') : raw.review_status === 'verified' ? tr('Verified') : '';
+  const lines: [string, string][] = [
+    [tr('Original category'), raw.original_category ?? ''],
+    [tr('Original description'), raw.original_description ?? raw.source_text ?? ''],
+    [tr('Tags'), tags.map(tagLabel).join(', ')],
+    [tr('Source'), [raw.source_id, raw.source_location].filter(Boolean).join(' · ')],
+    [tr('Review'), status],
+  ];
+  const shown = lines.filter(([, value]) => value);
+  if (!shown.length) return null;
+  return (
+    <View style={[styles.importBox, { backgroundColor: p.fill }]}>
+      <Text style={[t.overline, { color: p.textSecondary }]}>{tr('From import')}</Text>
+      {shown.map(([label, value]) => (
+        <View key={label} style={{ flexDirection: 'row', gap: space.sm }}>
+          <Text style={[t.caption, { color: p.textSecondary, width: 120 }]}>{label}</Text>
+          <Text style={[t.caption, { color: label === tr('Review') && raw.review_status !== 'verified' ? p.warning : p.text, flex: 1 }]}>{value}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  importBox: { borderRadius: 12, padding: space.md, gap: 6, marginTop: space.md },
   content: {
     paddingHorizontal: space.xl,
     paddingBottom: space.sm,

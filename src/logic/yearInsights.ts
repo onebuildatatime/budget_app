@@ -1,4 +1,4 @@
-import { addMonths, compareMonthIds, getTotalPlanned, getTotalSpent, type Category, type Goal, type MonthRecord } from '../../budgetModel';
+import { addMonths, compareMonthIds, getTotalPlanned, getTotalSpent, type Category, type Goal, type MonthRecord, type Transaction } from '../../budgetModel';
 import { goalIdFor } from './goals';
 import { copyMonth } from './rollover';
 
@@ -347,3 +347,66 @@ export function yearSpendGroups(months: MonthRecord[], year: number, category: s
     .map(({ names, inside, ...g }) => ({ ...g, spent: round2(g.spent), inner: inside.size, expenses: g.expenses.sort((a, b) => a.date.localeCompare(b.date)) }))
     .sort((a, b) => b.spent - a.spent);
 }
+
+/** The labels an imported transaction carries (yearly file `tags_json`), such as "self-care" or "trip:ypres-2025". */
+export function transactionTags(tx: Transaction): string[] {
+  const text = tx.raw?.tags_json;
+  if (!text) return [];
+  try {
+    const tags = JSON.parse(text);
+    return Array.isArray(tags) ? [...new Set(tags.filter((x): x is string => typeof x === 'string' && !!x.trim()).map((x) => x.trim()))] : [];
+  } catch {
+    return [];
+  }
+}
+
+export type YearTag = {
+  tag: string;
+  /** A trip tag ("trip:…"), which joins a journey's spending across categories. */
+  trip: boolean;
+  spent: number;
+  count: number;
+  categories: { name: string; spent: number }[];
+  expenses: { id: string; date: string; note: string; category: string; amount: number }[];
+};
+
+/**
+ * Spending by tag in a year. A transaction counts once in each of its tags, so tags can overlap; within a tag,
+ * each transaction is in exactly one category.
+ */
+export function yearTags(months: MonthRecord[], year: number): YearTag[] {
+  const tags = new Map<string, YearTag>();
+  for (const month of months) {
+    if (!month.id.startsWith(`${year}-`)) continue;
+    const names = new Map(month.categories.map((c) => [c.id, c.name]));
+    for (const tx of month.transactions) {
+      if (tx.kind === 'income') continue;
+      for (const tag of transactionTags(tx)) {
+        const k = tag.toLowerCase();
+        let row = tags.get(k);
+        if (!row) tags.set(k, (row = { tag, trip: k.startsWith('trip:'), spent: 0, count: 0, categories: [], expenses: [] }));
+        const category = names.get(tx.categoryId) ?? '';
+        row.spent += tx.amount;
+        row.count += 1;
+        const c = row.categories.find((x) => x.name === category);
+        if (c) c.spent += tx.amount;
+        else row.categories.push({ name: category, spent: tx.amount });
+        row.expenses.push({ id: tx.id, date: tx.happenedAt, note: tx.note, category, amount: tx.amount });
+      }
+    }
+  }
+  return [...tags.values()]
+    .map((r) => ({
+      ...r,
+      spent: round2(r.spent),
+      categories: r.categories.map((c) => ({ ...c, spent: round2(c.spent) })).sort((a, b) => b.spent - a.spent),
+      expenses: r.expenses.sort((a, b) => a.date.localeCompare(b.date)),
+    }))
+    .sort((a, b) => Number(b.trip) - Number(a.trip) || b.spent - a.spent);
+}
+
+/** "trip:cote-divoire-2026" → "Cote divoire 2026"; other tags as they are. */
+export const tagLabel = (tag: string) => {
+  const text = tag.replace(/^trip:/i, '').replace(/[-_]+/g, ' ').trim();
+  return tag.toLowerCase().startsWith('trip:') ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+};

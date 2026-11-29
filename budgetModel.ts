@@ -1693,12 +1693,20 @@ export const createEmptyMonth = (
   updatedAt: Date.now(),
 });
 
+/**
+ * A category copied into another month: same stable key (so its history lines up), but without the imported row,
+ * which belongs to the month it came from.
+ */
+export const copiedCategory = <C extends Category>({ raw: _raw, subRaw: _subRaw, ...category }: C): Omit<C, 'raw' | 'subRaw'> => category;
+/** A transaction repeated into another month is a new record, not the imported one. */
+export const copiedTransaction = <T extends Transaction>({ importId: _id, raw: _raw, ...transaction }: T): Omit<T, 'importId' | 'raw'> => transaction;
+
 export const copyMonthBudget = (sourceMonth: MonthRecord, targetMonthId: string): MonthRecord => ({
   id: targetMonthId,
   currencyCode: sourceMonth.currencyCode,
   monthlyLimit: sourceMonth.monthlyLimit,
   categories: sourceMonth.categories.map((category) => ({
-    ...category,
+    ...copiedCategory(category),
     id: createId('cat'),
   })),
   transactions: [],
@@ -1741,7 +1749,7 @@ const copyRecurringTransaction = (
   const originalDate = new Date(transaction.happenedAt);
 
   return {
-    ...transaction,
+    ...copiedTransaction(transaction),
     id: createId('txn'),
     categoryId: nextCategoryId,
     happenedAt: buildIsoDateForMonth(targetMonthId, originalDate.getDate()),
@@ -1754,7 +1762,7 @@ export const rollMonthForward = (sourceMonth: MonthRecord, targetMonthId: string
 
   const categories = recurringCategories.map((category) => {
     const nextCategory = {
-      ...category,
+      ...copiedCategory(category),
       id: createId('cat'),
     };
 

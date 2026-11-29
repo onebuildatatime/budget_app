@@ -130,3 +130,32 @@ test('a yearly file with mistakes is refused with the rows to fix', () => {
   assert.deepEqual(rows('tags_json must be valid JSON'), [6]);
   assert.ok(parsed.errors.some((e) => e.message.includes('more than one currency')));
 });
+
+test('trips and tags join spending across categories, and copied months are new records', async () => {
+  const { yearTags, tagLabel, categoryYears } = await import('../src/logic/yearInsights');
+  const { copyMonth } = await import('../src/logic/rollover');
+  const trip = [
+    H.join(',') + ',original_category',
+    line({ record_type: 'category_budget', record_id: 'c1', budget_month: '2026-03', category_id: 'travel', name: 'Travel', amount: '600' }) + ',',
+    line({ record_type: 'category_budget', record_id: 'c2', budget_month: '2026-03', category_id: 'food', name: 'Food', amount: '400' }) + ',',
+    line({ record_type: 'transaction', record_id: 'h', budget_month: '2026-03', date: '2026-03-02', amount: '300', category_id: 'travel', note: 'Hotel', tags_json: '["trip:cote-divoire-2026"]' }) + ',Abidjan trip',
+    line({ record_type: 'transaction', record_id: 'r', budget_month: '2026-03', date: '2026-03-03', amount: '45', category_id: 'food', note: 'Maquis', tags_json: '["trip:cote-divoire-2026","eating-out"]' }) + ',Abidjan trip',
+    line({ record_type: 'transaction', record_id: 'g', budget_month: '2026-03', date: '2026-03-10', amount: '60', category_id: 'food', note: 'Groceries' }) + ',Groceries',
+  ].join('\n');
+  const parsed = parse(trip);
+  assert.deepEqual(parsed.errors, []);
+  const { months } = buildYearImport(parsed.records, empty, 'EUR');
+  const tags = yearTags(months, 2026);
+  assert.deepEqual(tags.map((x) => [x.tag, x.trip, x.spent, x.count]), [['trip:cote-divoire-2026', true, 345, 2], ['eating-out', false, 45, 1]]);
+  assert.deepEqual(tags[0].categories.map((c) => [c.name, c.spent]), [['Travel', 300], ['Food', 45]]);
+  assert.equal(tagLabel('trip:cote-divoire-2026'), 'Cote divoire 2026');
+  assert.equal(categoryYears(months, 2026, '2026-03').find((c) => c.name === 'Food')!.spent, 105, 'a tagged payment still counts once in its category');
+  assert.equal(months[0].transactions.find((x) => x.importId === 'h')!.raw!.original_category, 'Abidjan trip', 'extra columns are kept');
+
+  const next = copyMonth({ ...months[0], transactions: months[0].transactions.map((x) => ({ ...x, recurring: true })) }, '2026-04');
+  assert.ok(next.categories.every((c) => c.key && !c.raw && !c.subRaw), 'copies keep the stable key but not the imported row');
+  assert.ok(next.transactions.every((x) => !x.importId && !x.raw), 'repeated payments are new records');
+  const exported = exportYearFile([months[0], next], [], [], 'EUR');
+  const ids = parse(exported).records.map((r) => r.raw.record_id);
+  assert.equal(new Set(ids).size, ids.length, 'no record ID appears twice after copying a month');
+});

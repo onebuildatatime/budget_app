@@ -2,6 +2,8 @@ import {
   addMonths,
   buildIsoDateForMonth,
   compareMonthIds,
+  copiedCategory,
+  copiedTransaction,
   createId,
   type Goal,
   type MonthRecord,
@@ -17,13 +19,13 @@ export function copyMonth(source: MonthRecord, targetId: string, withRecurring =
   const categories = source.categories.map((c) => {
     const id = createId('cat');
     idMap.set(c.id, id);
-    return { ...(goals ? keepOpenGoalLinks(c, goals) : c), id };
+    return { ...copiedCategory(goals ? keepOpenGoalLinks(c, goals) : c), id };
   });
   const transactions = withRecurring
     ? source.transactions
         .filter((t) => t.recurring)
         .map((t) => ({
-          ...t,
+          ...copiedTransaction(t),
           id: createId('txn'),
           categoryId: idMap.get(t.categoryId) ?? t.categoryId,
           happenedAt: buildIsoDateForMonth(targetId, new Date(t.happenedAt).getDate()),
@@ -56,7 +58,7 @@ export function rollForward(
     const repeats = (previous?.transactions ?? [])
       .filter((t) => t.recurring && (t.kind === 'income' || byName.has(names.get(t.categoryId) ?? '')))
       .map((t) => ({
-        ...t,
+        ...copiedTransaction(t),
         id: createId('txn'),
         categoryId: t.kind === 'income' ? t.categoryId : byName.get(names.get(t.categoryId)!)!,
         happenedAt: buildIsoDateForMonth(currentMonthId, new Date(t.happenedAt).getDate()),

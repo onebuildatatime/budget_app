@@ -5,7 +5,7 @@ import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
 import { addMonths, currency, getMonthId, type MonthRecord, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
 import { formatTripRange, monthPeriod, tripPeriod } from '../logic/period';
 import { categoryChanges, categoryShares, dailyTotals } from '../logic/trends';
-import { categoryYears, monthRange, monthsByCategory, yearFlow, yearSpendGroups, aliasKey, type SpendGroup, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
+import { categoryYears, monthRange, monthsByCategory, yearFlow, yearSpendGroups, aliasKey, type SpendGroup, yearTags, tagLabel, type YearTag, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
 import { monthlyNeeded, withoutTransaction } from '../logic/goals';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
@@ -309,6 +309,8 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
   const flow = useMemo(() => yearFlow(allMonths, year), [allMonths, year]);
   const split = useMemo(() => monthsByCategory(allMonths, year, 7), [allMonths, year]);
   const spending = categories.filter((c) => c.spent > 0);
+  const tags = useMemo(() => yearTags(allMonths, year), [allMonths, year]);
+  const [openTag, setOpenTag] = useState<YearTag | null>(null);
 
   // Plan the year from the month being viewed (or the latest planned month of this year).
   const source = allMonths.find((m) => m.id === monthId && m.id.startsWith(`${year}-`) && m.categories.length > 0) ??
@@ -338,6 +340,26 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
         <>
           <SectionLabel>{tr('Where the income went')}</SectionLabel>
           <MoneyFlow flow={flow} money={money} p={p} />
+        </>
+      )}
+
+      {tags.length > 0 && (
+        <>
+          <SectionLabel>{tr('Trips and tags')}</SectionLabel>
+          <View style={{ paddingHorizontal: space.xl }}>
+            {tags.slice(0, 12).map((tag) => (
+              <Pressable key={tag.tag} onPress={() => setOpenTag(tag)} style={({ pressed }) => [styles.tagRow, { borderBottomColor: p.hairline, opacity: pressed ? 0.6 : 1 }]} accessibilityRole="button">
+                <Feather name={tag.trip ? 'map-pin' : 'tag'} size={16} color={tag.trip ? p.accent : p.textSecondary} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[t.body, { color: p.text }]} numberOfLines={1}>{tagLabel(tag.tag)}</Text>
+                  <Text style={[t.caption, { color: p.textSecondary }]} numberOfLines={1}>
+                    {trn(tag.count, '{n} time', '{n} times')} · {tag.categories.map((c) => c.name).join(', ')}
+                  </Text>
+                </View>
+                <Text style={[t.amount, { color: p.text }]}>{money(tag.spent)}</Text>
+              </Pressable>
+            ))}
+          </View>
         </>
       )}
 
@@ -437,6 +459,7 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
 
       {source && <PlanAheadCard sourceId={source.id} p={p} />}
       <CategoryYearSheet row={selected} year={year} money={money} p={p} onClose={() => setOpenCategory(null)} />
+      <TagSheet tag={openTag} year={year} money={money} p={p} onClose={() => setOpenTag(null)} />
     </ScrollView>
   );
 }
@@ -1001,6 +1024,53 @@ function CategoryYearRow({ row, money, p, onPress }: { row: CategoryYear; money:
   );
 }
 
+/** A trip or tag across the year: by category, then every payment. */
+function TagSheet({ tag, year, money, p, onClose }: { tag: YearTag | null; year: number; money: (n: number) => string; p: Palette; onClose: () => void }) {
+  const max = tag ? Math.max(1, ...tag.categories.map((c) => c.spent)) : 1;
+  const date = (iso: string) => new Date(iso).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' });
+  return (
+    <Sheet visible={!!tag} onClose={onClose}>
+      {tag && (
+        <ScrollView contentContainerStyle={styles.sheet}>
+          <View style={styles.line}>
+            <Feather name={tag.trip ? 'map-pin' : 'tag'} size={18} color={p.accent} />
+            <Text style={[t.title, { color: p.text, flex: 1 }]} numberOfLines={1}>
+              {tagLabel(tag.tag)}{tag.tag.includes(String(year)) ? '' : ` · ${year}`}
+            </Text>
+            <Pressable onPress={onClose} hitSlop={12} accessibilityLabel={tr('Close')}>
+              <Feather name="x" size={22} color={p.textSecondary} />
+            </Pressable>
+          </View>
+          <Text style={[t.body, { color: p.textSecondary }]}>
+            {money(tag.spent)} · {trn(tag.count, '{n} time', '{n} times')}
+          </Text>
+          <Text style={[t.overline, { color: p.textSecondary, marginTop: space.md }]}>{tr('By category')}</Text>
+          {tag.categories.map((c) => (
+            <View key={c.name} style={{ gap: 6, paddingVertical: space.xs }}>
+              <View style={styles.line}>
+                <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>{c.name || tr('Uncategorized')}</Text>
+                <Text style={[t.amount, { color: p.text }]}>{money(c.spent)}</Text>
+              </View>
+              <ProgressBar ratio={c.spent / max} color={p.accent} height={4} />
+            </View>
+          ))}
+          <Text style={[t.overline, { color: p.textSecondary, marginTop: space.md }]}>{tr('Payments')}</Text>
+          {tag.expenses.map((e) => (
+            <View key={e.id} style={[styles.line, { paddingVertical: 6 }]}>
+              <Text style={[t.caption, { color: p.textSecondary, width: 56 }]}>{date(e.date)}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={[t.caption, { color: p.text }]} numberOfLines={1}>{e.note || e.category}</Text>
+                <Text style={[t.caption, { color: p.textTertiary }]} numberOfLines={1}>{e.category}</Text>
+              </View>
+              <Text style={[t.caption, { color: p.text, fontWeight: '600' }]}>{money(e.amount)}</Text>
+            </View>
+          ))}
+        </ScrollView>
+      )}
+    </Sheet>
+  );
+}
+
 /** A category across the year: month by month, against last year, and by subcategory. */
 function CategoryYearSheet({ row, year, money, p, onClose }: { row: CategoryYear | null; year: number; money: (n: number) => string; p: Palette; onClose: () => void }) {
   const max = row ? Math.max(1, ...row.months.map((m) => Math.max(m.planned, m.spent))) : 1;
@@ -1123,6 +1193,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'baseline', gap: space.md },
   shareRow: { paddingHorizontal: space.xl, paddingVertical: space.sm, gap: 6 },
   dayChart: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, paddingHorizontal: space.xl },
+  tagRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.lg, paddingHorizontal: space.md, borderRadius: 12 },
   filters: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md },
   hint: { paddingHorizontal: space.xl, paddingVertical: space.md },
