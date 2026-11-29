@@ -33,7 +33,8 @@ import {
   type DraftCategory,
 } from './CategorySheet';
 import { TemplateSheet } from './TemplateSheet';
-import { tr } from '../i18n';
+import { tr, trn } from '../i18n';
+import { usualSpending } from '../logic/smart';
 
 const bucketLabel = (bucket: CategoryBucket) =>
   bucket === 'needs' ? tr('Needs') : bucket === 'wants' ? tr('Wants') : tr('Savings');
@@ -175,6 +176,25 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
                         <Text style={[t.caption, { color: p.textTertiary, marginTop: 2 }]} numberOfLines={1}>
                           {c.subs.length ? c.subs.map((s) => s.name).join(', ') : tr('No subcategories')}
                         </Text>
+                        {(() => {
+                          const usual = usualSpending(months, month.categories.find((x) => x.id === c.id) ?? { name: c.name }, month.id);
+                          if (!usual || usual.typical <= 0) return null;
+                          const same = Math.abs(toAmount(c.planned) - usual.typical) < 1;
+                          return (
+                            <View style={styles.usualRow}>
+                              <Text style={[t.caption, { color: usual.over >= Math.ceil(usual.months / 2) ? p.warning : p.textSecondary }]} numberOfLines={1}>
+                                {tr('Usually {amount}', { amount: currency(usual.typical, currencyCode) })}
+                                {usual.over >= Math.ceil(usual.months / 2) ? ` · ${trn(usual.over, 'over budget {n} of the last {total} months', 'over budget {n} of the last {total} months', { total: usual.months })}` : ''}
+                                {usual.over === 0 && usual.under >= Math.ceil(usual.months / 2) ? ` · ${tr('mostly left unused')}` : ''}
+                              </Text>
+                              {!same && (
+                                <Pressable onPress={() => setCats((current) => current.map((x) => (x.id === c.id ? { ...x, planned: String(usual.typical) } : x)))} hitSlop={8}>
+                                  <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Use')}</Text>
+                                </Pressable>
+                              )}
+                            </View>
+                          );
+                        })()}
                       </Pressable>
                       <TextInput
                         value={c.planned}
@@ -254,6 +274,7 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
 }
 
 const styles = StyleSheet.create({
+  usualRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 4 },
   incomeRow: {
     flexDirection: 'row',
     alignItems: 'center',

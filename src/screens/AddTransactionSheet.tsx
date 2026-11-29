@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView, TextInput, Switch, StyleSheet, Platform } from 'react-native';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Feather } from '@expo/vector-icons';
@@ -8,6 +8,7 @@ import { budgetAlert } from '../logic/alerts';
 import { useToast } from '../ui/Toast';
 import { clampToPeriod, addDays, isoForDay, monthPeriod, sameDay, tripPeriod } from '../logic/period';
 import { tagLabel, transactionTags } from '../logic/yearInsights';
+import { learnCategories, suggestCategory } from '../logic/smart';
 import { createId, currency, INCOME_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID, type Transaction } from '../../budgetModel';
 import { triggerHaptic } from '../utils/haptics';
 import type { ExpenseDraft } from '../logic/links';
@@ -67,6 +68,9 @@ export function AddTransactionSheet({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
+  // The category was picked by hand: a suggestion never overrides it.
+  const [picked, setPicked] = useState(false);
+  const learned = useMemo(() => learnCategories(months), [months]);
 
   const period = trip ? tripPeriod(trip) : monthPeriod(monthId);
 
@@ -75,6 +79,7 @@ export function AddTransactionSheet({
     const range = trip ? tripPeriod(trip) : monthPeriod(monthId);
     setConfirmDelete(false);
     setShowDatePicker(false);
+    setPicked(!!transaction || !!draft?.categoryId);
     setShowDetails(!!transaction && (!!transaction.note || !!transaction.recurring || !!transaction.subcategory || (accounts.length > 1 && !!transaction.accountId)));
     if (transaction) {
       setKind(transaction.kind === 'income' ? 'income' : 'expense');
@@ -99,6 +104,21 @@ export function AddTransactionSheet({
   }, [visible, transaction, draft, accounts, periodKey]);
 
   const subcategories = month?.categories.find((c) => c.id === categoryId)?.subcategories ?? [];
+  const suggestion = useMemo(
+    () => (kind === 'expense' && !editing && month && note.trim() ? suggestCategory(note, month, learned) : null),
+    [kind, editing, month, note, learned],
+  );
+  const suggestedName = suggestion ? month?.categories.find((c) => c.id === suggestion.categoryId)?.name : undefined;
+  const applied = !!suggestion && suggestion.categoryId === categoryId && (suggestion.subcategory ?? undefined) === subcategory;
+  const applySuggestion = () => {
+    if (!suggestion) return;
+    setCategoryId(suggestion.categoryId);
+    setSubcategory(suggestion.subcategory);
+  };
+  // A sure match fills in the category while it's still untouched.
+  useEffect(() => {
+    if (suggestion?.sure && !picked && categoryId === UNCATEGORIZED_CATEGORY_ID) applySuggestion();
+  }, [suggestion?.categoryId, suggestion?.subcategory, suggestion?.sure]);
   const atStart = date <= period.start;
   const atEnd = date >= period.end;
   const dateLabel = sameDay(date, new Date())
@@ -269,13 +289,14 @@ export function AddTransactionSheet({
 
         {kind === 'expense' && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            <Chip label={tr('Uncategorised')} selected={categoryId === UNCATEGORIZED_CATEGORY_ID} onPress={() => { setCategoryId(UNCATEGORIZED_CATEGORY_ID); setSubcategory(undefined); }} />
+            <Chip label={tr('Uncategorised')} selected={categoryId === UNCATEGORIZED_CATEGORY_ID} onPress={() => { setPicked(true); setCategoryId(UNCATEGORIZED_CATEGORY_ID); setSubcategory(undefined); }} />
             {month?.categories.map((c) => (
               <Chip
                 key={c.id}
                 label={c.name}
                 selected={c.id === categoryId}
                 onPress={() => {
+                  setPicked(true);
                   setCategoryId(c.id);
                   setSubcategory(undefined);
                 }}
@@ -326,6 +347,15 @@ export function AddTransactionSheet({
           returnKeyType="done"
           style={[t.body, styles.note, { color: p.text, backgroundColor: p.fill }]}
         />}
+        {showDetails && suggestion && suggestedName && (
+          <Pressable onPress={applySuggestion} disabled={applied} style={[styles.suggestion, { backgroundColor: applied ? 'transparent' : p.fill }]} accessibilityRole="button">
+            <Feather name={applied ? 'check' : 'zap'} size={14} color={p.accent} />
+            <Text style={[t.caption, { color: p.textSecondary, flex: 1 }]} numberOfLines={1}>
+              {applied ? tr('From your history: {where}', { where: [suggestedName, suggestion.subcategory].filter(Boolean).join(' › ') })
+                : tr('Usually {where} ({n}×). Tap to use.', { where: [suggestedName, suggestion.subcategory].filter(Boolean).join(' › '), n: suggestion.count })}
+            </Text>
+          </Pressable>
+        )}
 
         {showDetails && !trip && (
           <View style={styles.repeatRow}>
@@ -405,6 +435,7 @@ function ImportDetails({ raw }: { raw: NonNullable<Transaction['raw']> }) {
 }
 
 const styles = StyleSheet.create({
+  suggestion: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: space.md, paddingVertical: space.sm },
   importBox: { borderRadius: 12, padding: space.md, gap: 6, marginTop: space.md },
   content: {
     paddingHorizontal: space.xl,
