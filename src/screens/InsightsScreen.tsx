@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
-import { addMonths, currency, getMonthId, type MonthRecord, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
+import { addMonths, currency, getMonthId, transactionLabel, type MonthRecord, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
 import { formatTripRange, monthPeriod, tripPeriod } from '../logic/period';
 import { categoryChanges, categoryShares, dailyTotals } from '../logic/trends';
 import { categoryYears, monthRange, monthsByCategory, yearFlow, yearSpendGroups, aliasKey, type SpendGroup, yearTags, tagLabel, tagKind, type YearTag, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
@@ -342,6 +342,8 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
           <MoneyFlow flow={flow} money={money} p={p} />
         </>
       )}
+
+      <YearSearch months={allMonths} year={year} money={money} p={p} />
 
       {tags.length > 0 && (
         <>
@@ -1032,6 +1034,98 @@ function YearStat({ label, value, color, p }: { label: string; value: string; co
     <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
       <Text style={[t.caption, { color: p.textSecondary }]} numberOfLines={1}>{label}</Text>
       <Text style={[t.bodyStrong, { color: color ?? p.text }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    </View>
+  );
+}
+
+/**
+ * Find anything in the year: "uber", "office", "swimming"… Matches the description, original details, subcategory,
+ * category and detail of every payment, and shows the total, where it was filed and each payment.
+ */
+function YearSearch({ months, year, money, p }: { months: MonthRecord[]; year: number; money: (n: number) => string; p: Palette }) {
+  const [query, setQuery] = useState('');
+  const [all, setAll] = useState(false);
+  const q = query.trim().toLowerCase();
+  const found = useMemo(() => {
+    if (q.length < 2) return null;
+    const hits: { id: string; date: string; note: string; where: string; amount: number }[] = [];
+    for (const month of months) {
+      if (!month.id.startsWith(`${year}-`)) continue;
+      const names = new Map(month.categories.map((c) => [c.id, c.name]));
+      for (const tx of month.transactions) {
+        if (tx.kind === 'income') continue;
+        const category = names.get(tx.categoryId) ?? '';
+        const text = [transactionLabel(tx), tx.note, tx.subcategory, category, tx.raw?.detail, tx.raw?.original_description, tx.raw?.original_subcategory, tx.raw?.original_category].filter(Boolean).join(' ').toLowerCase();
+        if (!text.includes(q)) continue;
+        const where = [category, tx.subcategory, tx.raw?.detail].filter(Boolean).join(' › ');
+        hits.push({ id: tx.id, date: tx.happenedAt, note: transactionLabel(tx) || category, where, amount: tx.amount });
+      }
+    }
+    hits.sort((a, b) => b.date.localeCompare(a.date));
+    const byWhere = new Map<string, { total: number; count: number }>();
+    for (const h of hits) {
+      const w = byWhere.get(h.where) ?? { total: 0, count: 0 };
+      w.total += h.amount;
+      w.count += 1;
+      byWhere.set(h.where, w);
+    }
+    return { hits, total: hits.reduce((sum, h) => sum + h.amount, 0), places: [...byWhere].sort((a, b) => b[1].total - a[1].total) };
+  }, [months, year, q]);
+  const date = (iso: string) => new Date(iso).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' });
+  return (
+    <View style={{ gap: space.sm, marginTop: space.md }}>
+      <View style={[styles.search, { backgroundColor: p.fill }]}>
+        <Feather name="search" size={15} color={p.textTertiary} />
+        <TextInput
+          value={query}
+          onChangeText={(v) => { setQuery(v); setAll(false); }}
+          placeholder={tr('Find in {year}, like uber or swimming', { year })}
+          placeholderTextColor={p.textTertiary}
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+          style={[t.body, { flex: 1, color: p.text, paddingVertical: 8 }]}
+        />
+        {!!query && (
+          <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel={tr('Clear')}>
+            <Feather name="x-circle" size={16} color={p.textTertiary} />
+          </Pressable>
+        )}
+      </View>
+      {found && (
+        <View style={[styles.yearCard, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
+          {found.hits.length === 0 ? (
+            <Text style={[t.body, { color: p.textSecondary }]}>{tr('Nothing matches.')}</Text>
+          ) : (
+            <>
+              <View style={styles.line}>
+                <Text style={[t.title, { color: p.text, flex: 1 }]}>{money(found.total)}</Text>
+                <Text style={[t.caption, { color: p.textSecondary }]}>{trn(found.hits.length, '{n} time', '{n} times')}</Text>
+              </View>
+              {found.places.map(([where, w]) => (
+                <View key={where} style={styles.line}>
+                  <Text style={[t.caption, { color: p.text, flex: 1 }]} numberOfLines={1}>{where || tr('Uncategorized')}</Text>
+                  <Text style={[t.caption, { color: p.textSecondary }]}>{money(w.total)} · {w.count}</Text>
+                </View>
+              ))}
+              <View style={[styles.expenses, { backgroundColor: p.fill }]}>
+                {(all ? found.hits : found.hits.slice(0, 12)).map((h) => (
+                  <View key={h.id} style={styles.line}>
+                    <Text style={[t.caption, { color: p.textSecondary, width: 56 }]}>{date(h.date)}</Text>
+                    <Text style={[t.caption, { color: p.text, flex: 1 }]} numberOfLines={1}>{h.note}</Text>
+                    <Text style={[t.caption, { color: p.text, fontWeight: '600' }]}>{money(h.amount)}</Text>
+                  </View>
+                ))}
+                {!all && found.hits.length > 12 && (
+                  <Pressable onPress={() => setAll(true)} hitSlop={8}>
+                    <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Show all {n}', { n: found.hits.length })}</Text>
+                  </Pressable>
+                )}
+              </View>
+            </>
+          )}
+        </View>
+      )}
     </View>
   );
 }

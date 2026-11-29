@@ -265,6 +265,8 @@ export const hi: Dictionary = {
   "Categories": "श्रेणियाँ",
   "Subcategories": "उप-श्रेणियाँ",
   "Subcategory": "उपश्रेणी",
+  "Find in {year}, like uber or swimming": "{year} में खोजें, जैसे uber या तैराकी",
+  "Clear": "साफ़ करें",
   "{percent} of the category": "श्रेणी का {percent}",
   "Budgeted": "बजट",
   "Remaining": "बाकी",
