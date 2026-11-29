@@ -10,8 +10,7 @@ export type CsvDecimal = 'dot' | 'comma';
 /** `subcategories` are the worksheet's line items, with each line's budget. */
 export type CsvWorksheet = {
   monthId: string;
-  /** The month's planned income; null when the worksheet records none. */
-  incomeGoal: number | null;
+  incomeGoal: number;
   categories: { name: string; planned: number; reportedSpent: number; subcategories: string[]; subcategoryBudgets?: Record<string, number> }[];
   reportedIncome: number;
 };
@@ -134,9 +133,9 @@ function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTabl
     const actual = transactions.filter((row) => row[3] === category.name).reduce((sum, row) => sum + (row[2] === 'Income' ? -1 : 1) * Number(row[1]), 0);
     if (Math.abs(actual - category.reportedSpent) > 0.02) throw invalid();
   }
-  // The month's planned income is the expected income, else what came in; with neither it isn't recorded.
+  // The month's plan is the expected income, then what came in, then what the categories add up to.
   const expected = receivedFirst ? e : d, received = receivedFirst ? d : e;
-  const incomeGoal = expected > 0 ? expected : received > 0 ? received : null;
+  const incomeGoal = expected > 0 ? expected : received > 0 ? received : Math.round(categories.reduce((sum, c) => sum + c.planned, 0) * 100) / 100;
   return { headers: ['Date', 'Amount', 'Type', 'Category', 'Note', 'Subcategory'], rows: transactions, rowNumbers, worksheet: { monthId: `${year}-${String(monthIndex + 1).padStart(2, '0')}`, incomeGoal, reportedIncome: received, categories } };
 }
 
@@ -301,7 +300,7 @@ export function createCsvStarterBudget(rows: CsvImportRow[], currency: string): 
 
 export function createWorksheetBudget(rows: CsvImportRow[], currency: string, worksheet: CsvWorksheet, targetMonth = worksheet.monthId): MonthRecord[] {
   if (!isValidMonthId(targetMonth) || rows.some((row) => row.monthId !== targetMonth)) throw new Error(t('Enter a valid budget month in YYYY-MM format.'));
-  const month = createEmptyMonth(targetMonth, worksheet.incomeGoal === null ? '' : String(worksheet.incomeGoal), currency);
+  const month = createEmptyMonth(targetMonth, String(worksheet.incomeGoal), currency);
   month.categories = worksheet.categories.map((category) => ({
     id: createId('cat'),
     name: category.name,

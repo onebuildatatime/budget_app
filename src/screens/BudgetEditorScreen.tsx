@@ -61,8 +61,6 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
   const incomeValue = toAmount(income);
   const assigned = cats.reduce((sum, c) => sum + toAmount(c.planned), 0);
   const diff = Math.round((incomeValue - assigned) * 100) / 100;
-  // A month imported without income: show what's assigned rather than "over-assigned" against nothing.
-  const incomeUnknown = !isTrip && income.trim() === '';
   const dirty = snapshot(incomeValue, cats) !== original;
 
   const back = () => (dirty ? setDiscardOpen(true) : onBack());
@@ -71,7 +69,7 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
     updateState({
       months: months.map((m) =>
         m.id === month.id
-          ? { ...m, monthlyLimit: income.trim() === '' && !isTrip ? '' : String(incomeValue), categories: cats.map(fromDraft), updatedAt: Date.now() }
+          ? { ...m, monthlyLimit: String(incomeValue), categories: cats.map(fromDraft), updatedAt: Date.now() }
           : m,
       ),
     });
@@ -126,8 +124,6 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
               value={income}
               onChangeText={(v) => setIncome(cleanAmountInput(v))}
               keyboardType="decimal-pad"
-              placeholder={tr('Not recorded')}
-              placeholderTextColor={p.textTertiary}
               selectTextOnFocus
               style={[t.amount, styles.input, { color: p.text, backgroundColor: p.fill }]}
             />
@@ -135,20 +131,18 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
 
           <View style={styles.summary}>
             <Text style={[t.caption, { color: p.textSecondary }]}>
-              {incomeUnknown ? tr('Assigned to categories') : diff === 0 ? tr('Fully assigned') : diff > 0 ? tr('Left to assign') : tr('Over-assigned by')}
+              {diff === 0 ? tr('Fully assigned') : diff > 0 ? tr('Left to assign') : tr('Over-assigned by')}
             </Text>
             <Text
               style={[
                 t.display,
-                { color: incomeUnknown ? p.text : diff === 0 ? p.positive : diff > 0 ? p.text : p.negative, marginTop: space.xs },
+                { color: diff === 0 ? p.positive : diff > 0 ? p.text : p.negative, marginTop: space.xs },
               ]}
             >
-              {currency(incomeUnknown ? assigned : Math.abs(diff), currencyCode)}
+              {currency(Math.abs(diff), currencyCode)}
             </Text>
             <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>
-              {incomeUnknown
-                ? tr('Income not recorded for this month. Enter it to see what is left to assign.')
-                : tr('{spent} of {planned} assigned', { spent: currency(assigned, currencyCode), planned: currency(incomeValue, currencyCode) })}
+              {tr('{spent} of {planned} assigned', { spent: currency(assigned, currencyCode), planned: currency(incomeValue, currencyCode) })}
             </Text>
           </View>
 

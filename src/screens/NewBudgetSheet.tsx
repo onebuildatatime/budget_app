@@ -87,7 +87,7 @@ export function NewBudgetSheet({
       detail: source
         ? [
             trn(source.categories.length, '{n} category', '{n} categories'),
-            source.monthlyLimit.trim() ? tr('{amount} income', { amount: currency(parseFloat(source.monthlyLimit), currencyCode) }) : tr('income not recorded'),
+            tr('{amount} income', { amount: currency(parseFloat(source.monthlyLimit), currencyCode) }),
             ...(recurringCount ? [trn(recurringCount, '{n} repeating item', '{n} repeating items')] : []),
           ].join(', ') +
           '. ' +
