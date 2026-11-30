@@ -216,3 +216,20 @@ test('a worksheet\'s dated income lines become income, and its plan stays the ex
   assert.equal(month.transactions.filter((x) => x.kind === 'expense').length, 1);
   assert.deepEqual(month.transactions.find((x) => x.note === 'Store')!.raw, { source_id: 'Feb2025.csv', source_location: 'row 14' }, 'each line remembers where it came from');
 });
+
+test('a worksheet finds its budget month from its name and where most payments fall', async () => {
+  const { worksheetBudgetMonth } = await import('../src/logic/csvImport');
+  const { setMonthStartDay } = await import('../src/logic/period');
+  const sheet = (monthId: string, dates: string[]) => ({ headers: ['Date'], rows: dates.map((d) => [d]), worksheet: { monthId, incomeGoal: 0, reportedIncome: 0, categories: [] } });
+  const payday = ['2026-11-23', '2026-11-24', '2026-11-28', '2026-12-02', '2026-12-10'];
+  assert.equal(worksheetBudgetMonth(sheet('2026-12', payday), null)?.monthId, '2026-12');
+  setMonthStartDay(23);
+  try {
+    assert.deepEqual(worksheetBudgetMonth(sheet('2026-12', payday), null), { monthId: '2026-12', named: '2026-12', fromDates: '2026-12', agree: true });
+  } finally {
+    setMonthStartDay(1);
+  }
+  const misnamed = worksheetBudgetMonth(sheet('2025-12', payday.slice(0, 3)), null);
+  assert.deepEqual([misnamed?.monthId, misnamed?.agree], ['2026-11', false], 'the dates win over a wrong name');
+  assert.equal(worksheetBudgetMonth(sheet('2026-07', []), null)?.monthId, '2026-07', 'no dates: the name');
+});

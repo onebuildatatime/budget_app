@@ -3,6 +3,7 @@ import { applyGoalContribution } from './goals';
 import { applyBankPreset } from './bankPresets';
 import { t } from '../i18n';
 import { learnCategories, suggestCategory } from './smart';
+import { budgetMonthFor } from './period';
 
 export type CsvField = 'date' | 'amount' | 'debit' | 'credit' | 'type' | 'category' | 'subcategory' | 'note' | 'currency';
 export type CsvMapping = Record<CsvField, number | null>;
@@ -274,6 +275,35 @@ export function inferWorksheetMonth(table: CsvTable, order: CsvDateOrder): strin
   const best = ranked[0];
   if (!best || best[1] <= table.rows.length / 2 || best[0].slice(5) !== table.worksheet.monthId.slice(5)) return null;
   return best[0];
+}
+
+/**
+ * The budget month a worksheet belongs to, without asking: the month its name says, checked against where most of
+ * its payments fall (counted in budget months, so a payday start is respected). A month apart is a payday cycle and
+ * the name wins; further apart (a wrong year, say), the dates win.
+ */
+export function worksheetBudgetMonth(table: CsvTable, order: CsvDateOrder): { monthId: string; named: string; fromDates: string | null; agree: boolean } | null {
+  if (!table.worksheet) return null;
+  const named = table.worksheet.monthId;
+  const counts = new Map<string, number>();
+  for (const row of table.rows) {
+    try {
+      const day = csvDate(row[0], order);
+      const month = budgetMonthFor(new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)), 12));
+      counts.set(month, (counts.get(month) ?? 0) + 1);
+    } catch {
+      // A date that can't be read doesn't vote.
+    }
+  }
+  const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+  const fromDates = best && best[1] >= Math.max(2, Math.ceil([...counts.values()].reduce((x, y) => x + y, 0) * 0.4)) ? best[0] : null;
+  const validName = isValidMonthId(named);
+  if (!fromDates) return validName ? { monthId: named, named, fromDates: null, agree: true } : null;
+  if (!validName || fromDates === named) return { monthId: fromDates, named, fromDates, agree: validName };
+  // A month either side is a payday cycle (payments start before the month the sheet is named after): the name wins.
+  const gap = (Number(fromDates.slice(0, 4)) - Number(named.slice(0, 4))) * 12 + Number(fromDates.slice(5, 7)) - Number(named.slice(5, 7));
+  if (Math.abs(gap) === 1) return { monthId: named, named, fromDates, agree: true };
+  return { monthId: fromDates, named, fromDates, agree: false };
 }
 
 export function csvStarterMonths(table: CsvTable, map: CsvMapping, currency: string, order: CsvDateOrder = null, targetMonth?: string): MonthRecord[] {

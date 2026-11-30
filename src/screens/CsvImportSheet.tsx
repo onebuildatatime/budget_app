@@ -1,8 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { currencyOptions, getMonthId, isValidMonthId } from '../../budgetModel';
+import { currencyOptions, getMonthId, getMonthLabel, isValidMonthId } from '../../budgetModel';
 import { useBudgetStore } from '../store/useBudgetStore';
-import { addMissingCsvMonths, applyCsvImport, applyWorksheetMonths, type ImportedFile, createCsvStarterBudget, createWorksheetBudget, csvStarterMonths, inferCsvDateOrder, inferWorksheetMonth, prepareCsvImport, suggestCsvMapping, type CsvDateOrder, type CsvDecimal, type CsvField, type CsvTable } from '../logic/csvImport';
+import { addMissingCsvMonths, applyCsvImport, applyWorksheetMonths, type ImportedFile, createCsvStarterBudget, createWorksheetBudget, csvStarterMonths, inferCsvDateOrder, prepareCsvImport, worksheetBudgetMonth, suggestCsvMapping, type CsvDateOrder, type CsvDecimal, type CsvField, type CsvTable } from '../logic/csvImport';
 import { guessCurrency } from './BudgetWizard';
 import { appLocale } from '../logic/locale';
 import { useImportNavigation } from '../store/useImportNavigation';
@@ -28,11 +28,11 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
   const newBudget = createBudget || (isWorksheet && !intoCurrent);
   const [mapping, setMapping] = useState(() => suggestCsvMapping(table.headers, table.rows));
   const [planOnly, setPlanOnly] = useState(isWorksheet);
-  const [targetMonth, setTargetMonth] = useState(() => isWorksheet ? budgetMonthFor() : '');
+  const [targetMonth, setTargetMonth] = useState(() => isWorksheet ? worksheetBudgetMonth(table, inferCsvDateOrder(table, suggestCsvMapping(table.headers)))?.monthId ?? budgetMonthFor() : '');
   const [monthEdited, setMonthEdited] = useState(false);
+  const [editMonth, setEditMonth] = useState(false);
   // When the month already has a budget: replace it with the file's, or add only what's new.
   const [existingMode, setExistingMode] = useState<MergeMode>('add');
-  const monthTaken = isWorksheet && intoCurrent && months.some((month) => month.id === targetMonth && (month.categories.length > 0 || month.transactions.length > 0));
   const [starterCurrency, setStarterCurrency] = useState(() => {
     const column = suggestCsvMapping(table.headers).currency;
     const values = column === null ? [] : [...new Set(table.rows.map((row) => row[column].trim().toUpperCase()).filter(Boolean))];
@@ -43,6 +43,12 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
   const [positiveIsIncome, setPositiveIsIncome] = useState(true);
   const [dateOrder, setDateOrder] = useState<CsvDateOrder>(() => inferCsvDateOrder(table, suggestCsvMapping(table.headers)));
   const [decimal, setDecimal] = useState<CsvDecimal>('dot');
+  const detectedMonth = useMemo(() => worksheetBudgetMonth(table, dateOrder), [table, dateOrder]);
+  // The month follows the dates (and the date order) until it's chosen by hand.
+  useEffect(() => {
+    if (isWorksheet && !monthEdited && detectedMonth) setTargetMonth(detectedMonth.monthId);
+  }, [detectedMonth, monthEdited, isWorksheet]);
+  const monthTaken = isWorksheet && intoCurrent && months.some((month) => month.id === targetMonth && (month.categories.length > 0 || month.transactions.length > 0));
   const [error, setError] = useState('');
   const [selecting, setSelecting] = useState<CsvField | null>(null);
   const [showMapping, setShowMapping] = useState(() => {
@@ -127,11 +133,25 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
             {table.worksheet && <View>
               <Text style={[t.caption, { color: p.textSecondary, marginBottom: space.sm }]}>{tr('What would you like to import?')}</Text>
               <View style={{ gap: space.sm, marginBottom: space.md }}>
-                {([true, false] as const).map((only) => <Pressable key={String(only)} accessibilityRole="radio" accessibilityState={{ checked: planOnly === only }} onPress={() => { setPlanOnly(only); if (!monthEdited) setTargetMonth(only ? budgetMonthFor() : inferWorksheetMonth(table, dateOrder) ?? table.worksheet!.monthId); setError(''); }} style={{ backgroundColor: planOnly === only ? p.accent : p.fill, padding: space.md, borderRadius: 10 }}><Text style={[t.body, { color: planOnly === only ? p.onAccent : p.text }]}>{only ? tr('Category plan only') : tr('Plan and past transactions')}</Text></Pressable>)}
+                {([true, false] as const).map((only) => <Pressable key={String(only)} accessibilityRole="radio" accessibilityState={{ checked: planOnly === only }} onPress={() => { setPlanOnly(only); setError(''); }} style={{ backgroundColor: planOnly === only ? p.accent : p.fill, padding: space.md, borderRadius: 10 }}><Text style={[t.body, { color: planOnly === only ? p.onAccent : p.text }]}>{only ? tr('Category plan only') : tr('Plan and past transactions')}</Text></Pressable>)}
               </View>
-              <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Budget month')}</Text>
-              <TextInput value={targetMonth} onChangeText={(value) => { setTargetMonth(value); setMonthEdited(true); setError(''); }} autoCapitalize="none" autoCorrect={false} maxLength={7} placeholder="YYYY-MM" placeholderTextColor={p.textTertiary} accessibilityLabel={tr('Budget month')} style={[t.body, { color: p.text, backgroundColor: p.fill, padding: space.md, marginTop: space.xs, borderRadius: 10 }]} />
-              <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>{planOnly ? tr('Category amounts and the income goal will be copied. No transactions will be imported.') : tr('The file is labelled {month}. You can choose another budget month; transaction dates stay unchanged.', { month: table.worksheet.monthId })}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={[t.bodyStrong, { color: p.text }]}>{tr('Budget month')}: {isValidMonthId(targetMonth) ? getMonthLabel(targetMonth, appLocale()) : targetMonth}</Text>
+                <Pressable onPress={() => setEditMonth((x) => !x)} hitSlop={8} accessibilityRole="button">
+                  <Text style={[t.body, { color: p.accent }]}>{editMonth ? tr('Done') : tr('Change')}</Text>
+                </Pressable>
+              </View>
+              <Text style={[t.caption, { color: p.textSecondary, marginTop: space.xs }]}>
+                {monthEdited
+                  ? tr('Chosen by you.')
+                  : detectedMonth?.fromDates && detectedMonth.agree
+                    ? tr('From the sheet name and its dates.')
+                    : detectedMonth?.fromDates
+                      ? tr('Most payments fall in {month}, though the sheet is named {named}.', { month: getMonthLabel(detectedMonth.fromDates, appLocale()), named: isValidMonthId(detectedMonth.named) ? getMonthLabel(detectedMonth.named, appLocale()) : detectedMonth.named })
+                      : tr('From the sheet name.')}
+              </Text>
+              {editMonth && <TextInput value={targetMonth} onChangeText={(value) => { setTargetMonth(value); setMonthEdited(true); setError(''); }} autoCapitalize="none" autoCorrect={false} maxLength={7} placeholder="YYYY-MM" placeholderTextColor={p.textTertiary} accessibilityLabel={tr('Budget month')} style={[t.body, { color: p.text, backgroundColor: p.fill, padding: space.md, marginTop: space.xs, borderRadius: 10 }]} />}
+              {planOnly && <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>{tr('Category amounts and the income goal will be copied. No transactions will be imported.')}</Text>}
               {monthTaken && !planOnly && (
                 <View style={{ gap: space.sm, marginTop: space.md }}>
                   <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{month} already has a budget.', { month: targetMonth })}</Text>
@@ -146,7 +166,6 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
                   ))}
                 </View>
               )}
-              {!planOnly && inferWorksheetMonth(table, dateOrder) && inferWorksheetMonth(table, dateOrder) !== table.worksheet.monthId && <Text style={[t.caption, { color: p.warning, marginTop: space.sm }]}>{tr('Most transaction dates suggest {month}. Check the month before importing.', { month: inferWorksheetMonth(table, dateOrder)! })}</Text>}
             </View>}
             {!isWorksheet && <Pressable accessibilityRole="button" accessibilityState={{ expanded: showMapping }} onPress={() => setShowMapping(!showMapping)} style={{ paddingVertical: space.sm }}><Text style={[t.body, { color: p.accent }]}>{showMapping ? tr('Hide column matches') : tr('Review column matches')}  ›</Text></Pressable>}
             {!isWorksheet && showMapping && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Tap each field to choose its CSV column. Date and amount are required.')}</Text>}
@@ -168,7 +187,7 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
               <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Date order for slash or dash dates:')}</Text>
               {dateOrder !== null && inferCsvDateOrder(table, mapping) === dateOrder && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Date order detected; check the preview before importing.')}</Text>}
               <View style={{ flexDirection: 'row', gap: space.sm }}>
-                {(['mdy', 'dmy'] as const).map((option) => <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: dateOrder === option }} onPress={() => { setDateOrder(option); if (table.worksheet && !monthEdited) setTargetMonth(inferWorksheetMonth(table, option) ?? table.worksheet.monthId); setError(''); }} style={{ backgroundColor: dateOrder === option ? p.accent : p.fill, padding: space.md, borderRadius: 10 }}><Text style={[t.caption, { color: dateOrder === option ? p.onAccent : p.text }]}>{option === 'mdy' ? 'MM/DD/YYYY' : 'DD/MM/YYYY'}</Text></Pressable>)}
+                {(['mdy', 'dmy'] as const).map((option) => <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: dateOrder === option }} onPress={() => { setDateOrder(option); setError(''); }} style={{ backgroundColor: dateOrder === option ? p.accent : p.fill, padding: space.md, borderRadius: 10 }}><Text style={[t.caption, { color: dateOrder === option ? p.onAccent : p.text }]}>{option === 'mdy' ? 'MM/DD/YYYY' : 'DD/MM/YYYY'}</Text></Pressable>)}
               </View>
             </>}
             {!isWorksheet && showMapping && <Pressable accessibilityRole="button" onPress={() => { setDecimal(decimal === 'dot' ? 'comma' : 'dot'); setError(''); }}><Text style={[t.body, { color: p.accent }]}>{tr('Decimal separator')}: {decimal === 'dot' ? '1.25' : '1,25'}  ›</Text></Pressable>}
