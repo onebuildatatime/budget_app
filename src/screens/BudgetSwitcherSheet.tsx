@@ -174,18 +174,27 @@ function ConfirmDeleteBudget({ book, onCancel, onDeleted }: { book: BudgetBook; 
   );
 }
 
-/** Moves another budget's months and payments into the open budget, then deletes it. */
+/** Moves a budget's months and payments into another budget, then deletes it. */
 function ConfirmMerge({ book, onCancel, onMerged }: { book: BudgetBook; onCancel: () => void; onMerged: () => void }) {
   const p = usePalette();
   const state = useBudgetStore();
-  const target = state.budgets.find((b) => b.id === state.activeBudgetId);
+  const targets = state.budgets.filter((b) => b.id !== book.id && b.kind !== 'trip');
+  const [targetId, setTargetId] = useState(() => (targets.some((b) => b.id === state.activeBudgetId) ? state.activeBudgetId : targets[0]?.id));
+  const target = targets.find((b) => b.id === targetId);
   const source = getBudgetMonths(state, book);
-  const both = source.filter((m) => state.months.some((x) => x.id === m.id && (x.categories.length || x.transactions.length)));
-  const [mode, setMode] = useState<MergeMode>('replace');
+  const targetMonths = target ? getBudgetMonths(state, target) : [];
+  const both = source.filter((m) => targetMonths.some((x) => x.id === m.id && (x.categories.length || x.transactions.length)));
+  const [mode, setMode] = useState<MergeMode>('add');
   const label = (id: string) => getMonthLabel(id, appLocale());
   const merge = () => {
+    if (!target) return;
+    const store = useBudgetStore.getState();
+    // Merged in the open budget, so the target is opened first.
+    if (store.activeBudgetId !== target.id) store.switchBudget(target.id);
     const now = useBudgetStore.getState();
-    const result = mergeBookMonths(now.months, getBudgetMonths(now, book), mode);
+    const from = now.budgets.find((b) => b.id === book.id);
+    if (!from) return;
+    const result = mergeBookMonths(now.months, getBudgetMonths(now, from), mode);
     now.updateState({ months: result.months });
     now.deleteBudget(book.id);
     triggerHaptic('success');
@@ -198,17 +207,22 @@ function ConfirmMerge({ book, onCancel, onMerged }: { book: BudgetBook; onCancel
     onMerged();
   };
   return (
-    <View style={[styles.content, { gap: space.md }]}>
-      <Text style={[t.title, { color: p.text }]}>{tr('Merge {name} into {target}?', { name: book.name, target: target?.name ?? '' })}</Text>
-      <Text style={[t.body, { color: p.textSecondary }]}>
-        {tr('Its months and payments move into {target}, then {name} is deleted.', { name: book.name, target: target?.name ?? '' })}
-      </Text>
+    <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={[styles.content, { gap: space.md }]}>
+      <Text style={[t.title, { color: p.text }]}>{tr('Merge {name}', { name: book.name })}</Text>
+      <Text style={[t.body, { color: p.textSecondary }]}>{tr('Its months and payments move into the budget you pick, then {name} is deleted.', { name: book.name })}</Text>
+      <Text style={[t.overline, { color: p.textSecondary }]}>{tr('Merge into')}</Text>
+      {targets.map((b) => (
+        <Pressable key={b.id} onPress={() => setTargetId(b.id)} style={[styles.option, { borderColor: targetId === b.id ? p.accent : p.hairline }]} accessibilityRole="radio" accessibilityState={{ checked: targetId === b.id }}>
+          <Feather name={targetId === b.id ? 'check-circle' : 'circle'} size={18} color={targetId === b.id ? p.accent : p.textTertiary} />
+          <Text style={[t.bodyStrong, { color: p.text, flex: 1 }]} numberOfLines={1}>{b.name}</Text>
+        </Pressable>
+      ))}
       {both.length > 0 && (
         <>
           <Text style={[t.overline, { color: p.textSecondary }]}>{tr('In both: {months}', { months: both.map((m) => label(m.id)).join(', ') })}</Text>
           {([
-            ['replace', tr('Use the version from {name}', { name: book.name }), tr('Replaces the whole month: budgets and payments.')],
             ['add', tr('Keep both, add what is new'), tr('Adds payments that aren’t there yet; the budgets stay.')],
+            ['replace', tr('Use the version from {name}', { name: book.name }), tr('Replaces the whole month: budgets and payments.')],
           ] as const).map(([value, title, detail]) => (
             <Pressable key={value} onPress={() => setMode(value)} style={[styles.option, { borderColor: mode === value ? p.accent : p.hairline }]} accessibilityRole="radio" accessibilityState={{ checked: mode === value }}>
               <Feather name={mode === value ? 'check-circle' : 'circle'} size={18} color={mode === value ? p.accent : p.textTertiary} />
@@ -220,9 +234,9 @@ function ConfirmMerge({ book, onCancel, onMerged }: { book: BudgetBook; onCancel
           ))}
         </>
       )}
-      <Button label={tr('Merge')} onPress={merge} />
+      <Button label={tr('Merge')} onPress={merge} disabled={!target} />
       <Button label={tr('Cancel')} variant="secondary" onPress={onCancel} />
-    </View>
+    </ScrollView>
   );
 }
 
@@ -233,8 +247,6 @@ function EditBudget({ book, onDone, onDelete, onMerge }: { book: BudgetBook; onD
   const preferences = useBudgetStore((s) => s.preferences);
   const updateBudget = useBudgetStore((s) => s.updateBudget);
   const isActive = book.id === activeBudgetId;
-  const activeKind = budgets.find((b) => b.id === activeBudgetId)?.kind;
-  const activeName = budgets.find((b) => b.id === activeBudgetId)?.name ?? '';
 
   const [name, setName] = useState(book.name);
   const [currencyCode, setCurrencyCode] = useState(isActive ? preferences.currencyCode : book.currencyCode);
@@ -325,9 +337,9 @@ function EditBudget({ book, onDone, onDelete, onMerge }: { book: BudgetBook; onD
           }}
         />
       </View>
-        {!isActive && !isTrip && activeKind !== 'trip' && (
+        {!isTrip && budgets.some((b) => b.id !== book.id && b.kind !== 'trip') && (
           <Pressable onPress={onMerge} style={styles.delete} accessibilityRole="button">
-            <Text style={[t.bodyStrong, { color: p.accent }]}>{tr('Merge into {target}', { target: activeName })}</Text>
+            <Text style={[t.bodyStrong, { color: p.accent }]}>{tr('Merge into another budget')}</Text>
           </Pressable>
         )}
         <Pressable

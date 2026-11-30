@@ -13,6 +13,7 @@ import { YearFileSheet } from './YearFileSheet';
 import { Button } from '../ui/primitives';
 import { usePalette, type as t, space } from '../ui/theme';
 import { budgetMonthFor } from '../logic/period';
+import { mergeBookMonths, type MergeMode } from '../logic/books';
 
 export function CsvImportSheet({ table, onClose, onImported, createBudget = false }: { table: CsvTable; onClose: () => void; onImported: (count: number, planOnly: boolean) => void; createBudget?: boolean }) {
   const p = usePalette();
@@ -29,6 +30,9 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
   const [planOnly, setPlanOnly] = useState(isWorksheet);
   const [targetMonth, setTargetMonth] = useState(() => isWorksheet ? budgetMonthFor() : '');
   const [monthEdited, setMonthEdited] = useState(false);
+  // When the month already has a budget: replace it with the file's, or add only what's new.
+  const [existingMode, setExistingMode] = useState<MergeMode>('add');
+  const monthTaken = isWorksheet && intoCurrent && months.some((month) => month.id === targetMonth && (month.categories.length > 0 || month.transactions.length > 0));
   const [starterCurrency, setStarterCurrency] = useState(() => {
     const column = suggestCsvMapping(table.headers).currency;
     const values = column === null ? [] : [...new Set(table.rows.map((row) => row[column].trim().toUpperCase()).filter(Boolean))];
@@ -90,8 +94,13 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
         const newMonths = table.worksheet ? createWorksheetBudget(currentRows, currentCurrency, table.worksheet, targetMonth) : createCsvStarterBudget(currentRows, currentCurrency);
         state.startWith({ name: tr('Personal'), currencyCode: currentCurrency, months: newMonths, kind: 'monthly' }, []);
       } else if (table.worksheet && intoCurrent) {
-        if (state.months.some((month) => month.id === targetMonth && (month.categories.length > 0 || month.transactions.length > 0))) throw new Error(tr('{month} already has a budget.', { month: targetMonth }));
-        state.updateState({ months: applyWorksheetMonths(state.months, [{ name: '', monthId: targetMonth, rows: currentRows, worksheet: table.worksheet }], currentCurrency) });
+        if (state.months.some((month) => month.id === targetMonth && (month.categories.length > 0 || month.transactions.length > 0))) {
+          if (planOnly) throw new Error(tr('{month} already has a budget.', { month: targetMonth }));
+          const fromFile = createWorksheetBudget(currentRows, currentCurrency, table.worksheet, targetMonth).filter((month) => month.id === targetMonth);
+          state.updateState({ months: mergeBookMonths(state.months, fromFile, existingMode).months });
+        } else {
+          state.updateState({ months: applyWorksheetMonths(state.months, [{ name: '', monthId: targetMonth, rows: currentRows, worksheet: table.worksheet }], currentCurrency) });
+        }
       } else if (table.worksheet) {
         state.createBudget({ name: `${tr('Imported budget')} · ${targetMonth}`, currencyCode: currentCurrency, months: createWorksheetBudget(currentRows, currentCurrency, table.worksheet, targetMonth), kind: 'monthly' });
       }
@@ -123,6 +132,20 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
               <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Budget month')}</Text>
               <TextInput value={targetMonth} onChangeText={(value) => { setTargetMonth(value); setMonthEdited(true); setError(''); }} autoCapitalize="none" autoCorrect={false} maxLength={7} placeholder="YYYY-MM" placeholderTextColor={p.textTertiary} accessibilityLabel={tr('Budget month')} style={[t.body, { color: p.text, backgroundColor: p.fill, padding: space.md, marginTop: space.xs, borderRadius: 10 }]} />
               <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>{planOnly ? tr('Category amounts and the income goal will be copied. No transactions will be imported.') : tr('The file is labelled {month}. You can choose another budget month; transaction dates stay unchanged.', { month: table.worksheet.monthId })}</Text>
+              {monthTaken && !planOnly && (
+                <View style={{ gap: space.sm, marginTop: space.md }}>
+                  <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{month} already has a budget.', { month: targetMonth })}</Text>
+                  {([
+                    ['add', tr('Keep it, add what is new'), tr('Adds payments that aren’t there yet; the budgets stay.')],
+                    ['replace', tr('Replace it with this file'), tr('Replaces the whole month: budgets and payments.')],
+                  ] as const).map(([value, title, detail]) => (
+                    <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: existingMode === value }} onPress={() => setExistingMode(value)} style={{ backgroundColor: existingMode === value ? p.accent : p.fill, padding: space.md, borderRadius: 10 }}>
+                      <Text style={[t.body, { color: existingMode === value ? p.onAccent : p.text }]}>{title}</Text>
+                      <Text style={[t.caption, { color: existingMode === value ? p.onAccent : p.textSecondary }]}>{detail}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
               {!planOnly && inferWorksheetMonth(table, dateOrder) && inferWorksheetMonth(table, dateOrder) !== table.worksheet.monthId && <Text style={[t.caption, { color: p.warning, marginTop: space.sm }]}>{tr('Most transaction dates suggest {month}. Check the month before importing.', { month: inferWorksheetMonth(table, dateOrder)! })}</Text>}
             </View>}
             {!isWorksheet && <Pressable accessibilityRole="button" accessibilityState={{ expanded: showMapping }} onPress={() => setShowMapping(!showMapping)} style={{ paddingVertical: space.sm }}><Text style={[t.body, { color: p.accent }]}>{showMapping ? tr('Hide column matches') : tr('Review column matches')}  ›</Text></Pressable>}
