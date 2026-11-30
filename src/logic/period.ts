@@ -24,13 +24,55 @@ export const daysBetween = (a: Date, b: Date) =>
 /** The date span a budget period covers: a calendar month, or a trip's dates. */
 export type Period = { start: Date; end: Date };
 
+let startDay = 1;
+
+/**
+ * The day a budget month starts (payday). With 23, "December" runs from 23 November to 22 December. Set from the
+ * settings when they load or change.
+ */
+export const setMonthStartDay = (day: number) => {
+  startDay = Number.isInteger(day) && day >= 1 && day <= 28 ? day : 1;
+};
+export const getMonthStartDay = () => startDay;
+
+/** The budget month a date belongs to: the next calendar month once the start day has passed. */
+export function budgetMonthFor(date = new Date()): string {
+  const shifted = startDay > 1 && date.getDate() >= startDay ? new Date(date.getFullYear(), date.getMonth() + 1, 1, 12) : date;
+  return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, '0')}`;
+}
+
 export function monthPeriod(monthId: string): Period {
   const first = parseMonthId(monthId);
+  if (startDay > 1) {
+    return {
+      start: new Date(first.getFullYear(), first.getMonth() - 1, startDay, 12),
+      end: new Date(first.getFullYear(), first.getMonth(), startDay - 1, 12),
+    };
+  }
   return {
     start: new Date(first.getFullYear(), first.getMonth(), 1, 12),
     end: new Date(first.getFullYear(), first.getMonth(), getDaysInMonth(monthId), 12),
   };
 }
+
+/**
+ * The start day the history suggests: for recent months whose payments begin in the month before, the usual day
+ * they begin. Null when months start on the 1st.
+ */
+export function suggestedStartDay(months: { id: string; transactions: { happenedAt: string }[] }[]): number | null {
+  const days = [...months]
+    .sort((a, b) => b.id.localeCompare(a.id))
+    .slice(0, 6)
+    .map((m) => {
+      const first = m.transactions.map((t) => new Date(t.happenedAt)).filter((d) => budgetMonthKey(d) < m.id).map((d) => d.getDate());
+      return first.length >= 2 ? Math.min(...first) : null;
+    })
+    .filter((d): d is number => d !== null && d >= 15 && d <= 28)
+    .sort((a, b) => a - b);
+  if (days.length < 2) return null;
+  return days[Math.floor(days.length / 2)];
+}
+const budgetMonthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
 export const tripPeriod = (trip: TripDates): Period => ({ start: fromDateKey(trip.start), end: fromDateKey(trip.end) });
 

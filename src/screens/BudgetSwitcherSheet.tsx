@@ -6,7 +6,7 @@ import { featuredCurrencyCodes, getMonthId, getMonthLabel } from '../../budgetMo
 import { mergeBookMonths, type MergeMode } from '../logic/books';
 import { appLocale } from '../logic/locale';
 import { useToast } from '../ui/Toast';
-import { formatTripRange } from '../logic/period';
+import { formatTripRange, budgetMonthFor } from '../logic/period';
 import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Sheet } from '../ui/Sheet';
@@ -59,7 +59,7 @@ export function BudgetSwitcherSheet({
       )}
       {mode.kind === 'new' && (
         <BudgetWizard
-          monthId={getMonthId(new Date())}
+          monthId={budgetMonthFor()}
           defaultCurrency={currencyCode}
           copySource={copySource}
           onCancel={() => (startInNew ? onClose() : setMode({ kind: 'list' }))}

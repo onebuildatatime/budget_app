@@ -10,7 +10,7 @@ import { isNative, scheduleDailyReminder, scheduleWeeklySummary } from './src/lo
 import { weeklySummaryText } from './src/logic/smart';
 import { buildBackup } from './src/logic/backup';
 import { writeAutoBackup } from './src/logic/files';
-import { toDateKey } from './src/logic/period';
+import { toDateKey, budgetMonthFor } from './src/logic/period';
 import { parseAddLink, type ExpenseDraft } from './src/logic/links';
 import { TrendsScreen } from './src/screens/TrendsScreen';
 import { addMonths, currency, getMonthId, type Transaction } from './budgetModel';
@@ -135,7 +135,7 @@ export function AppNavigator() {
   useEffect(() => {
     if (!hydrated || !onboarded || isTrip) return;
     const state = useBudgetStore.getState();
-    const result = rollForward(state.months, getMonthId(new Date()), state.goals);
+    const result = rollForward(state.months, budgetMonthFor(), state.goals);
     if (!result) return;
     let nextGoals = state.goals;
     for (const month of result.created) {
@@ -191,7 +191,7 @@ export function AppNavigator() {
   if (locked) return <LockScreen onUnlocked={() => setLocked(false)} />;
 
   const monthIds = new Set(months.map((m) => m.id));
-  const currentMonthId = getMonthId(new Date());
+  const currentMonthId = budgetMonthFor();
   const defaultMonthId = isTrip
     ? (months[0]?.id ?? currentMonthId)
     : monthIds.has(currentMonthId)
@@ -348,7 +348,7 @@ export function AppNavigator() {
 export function refreshWeeklySummary() {
   const state = useBudgetStore.getState();
   if (!isNative || !state.settings.weeklySummary) return;
-  const month = state.months.find((m) => m.id === getMonthId(new Date()));
+  const month = state.months.find((m) => m.id === budgetMonthFor());
   const body = weeklySummaryText(month, new Date(), (n) => currency(n, state.preferences.currencyCode), tr);
   if (body) void scheduleWeeklySummary(body).catch(() => undefined);
 }

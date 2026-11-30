@@ -1,5 +1,6 @@
 import { compareMonthIds, transactionLabel, type Category, type MonthRecord } from '../../budgetModel';
 import { categoryIdentity } from './yearInsights';
+import { daysLeftInPeriod, monthPeriod } from './period';
 
 /**
  * Smart help learned from the budget's own history: which category a note usually goes to, what a category usually
@@ -382,8 +383,8 @@ export function weeklySummaryText(month: MonthRecord | undefined, today: Date, m
   const spentIn = (id: string) => month.transactions.filter((x) => x.kind !== 'income' && x.categoryId === id).reduce((s, x) => s + x.amount, 0);
   const planned = sum(month.categories.map((c) => c.planned));
   const spent = sum(month.transactions.filter((x) => x.kind !== 'income').map((x) => x.amount));
-  const end = new Date(Number(month.id.slice(0, 4)), Number(month.id.slice(5, 7)), 0);
-  const days = Math.max(0, Math.round((end.getTime() - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86400000));
+  // Including today, like Home's "days left".
+  const days = daysLeftInPeriod(monthPeriod(month.id), today) ?? 0;
   const tight = month.categories
     .filter((c) => c.planned > 0 && c.bucket === 'wants')
     .map((c) => ({ name: c.name, left: c.planned - spentIn(c.id), ratio: (c.planned - spentIn(c.id)) / c.planned }))

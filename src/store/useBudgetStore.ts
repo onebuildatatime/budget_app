@@ -22,6 +22,7 @@ import {
 import type { BackupData } from '../logic/backup';
 import type { LanguageChoice } from '../i18n';
 import type { LookId } from '../ui/looks';
+import { setMonthStartDay } from '../logic/period';
 
 export type { BudgetBook, BudgetKind, Conversion, TripDates };
 export const getBudgetMonths = getBookMonths;
@@ -47,6 +48,8 @@ export type AppSettings = {
   pinnedCategories: string[];
   /** A Sunday evening notification with what's left this month. */
   weeklySummary: boolean;
+  /** The day a budget month starts (payday); 1 for calendar months. */
+  monthStartDay: number;
   /** The look and feel picked in Appearance. Per device. */
   look: LookId;
   /** iCloud sync between this user's devices. Per device: never included in backups. */
@@ -67,6 +70,7 @@ const defaultSettings: AppSettings = {
   spendGroups: {},
   pinnedCategories: [],
   weeklySummary: false,
+  monthStartDay: 1,
   look: 'circle',
   icloud: { enabled: false },
 };
@@ -192,3 +196,7 @@ export const useBudgetStore = create<BudgetState>()(
 
 export const useActiveBook = () =>
   useBudgetStore((s) => s.budgets.find((b) => b.id === s.activeBudgetId) ?? s.budgets[0]);
+
+// Budget periods follow the start day in the settings.
+setMonthStartDay(useBudgetStore.getState().settings.monthStartDay);
+useBudgetStore.subscribe((state) => setMonthStartDay(state.settings.monthStartDay));

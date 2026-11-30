@@ -12,6 +12,7 @@ import { WorksheetBatchSheet } from './WorksheetBatchSheet';
 import { YearFileSheet } from './YearFileSheet';
 import { Button } from '../ui/primitives';
 import { usePalette, type as t, space } from '../ui/theme';
+import { budgetMonthFor } from '../logic/period';
 
 export function CsvImportSheet({ table, onClose, onImported, createBudget = false }: { table: CsvTable; onClose: () => void; onImported: (count: number, planOnly: boolean) => void; createBudget?: boolean }) {
   const p = usePalette();
@@ -26,7 +27,7 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
   const newBudget = createBudget || (isWorksheet && !intoCurrent);
   const [mapping, setMapping] = useState(() => suggestCsvMapping(table.headers, table.rows));
   const [planOnly, setPlanOnly] = useState(isWorksheet);
-  const [targetMonth, setTargetMonth] = useState(() => isWorksheet ? getMonthId(new Date()) : '');
+  const [targetMonth, setTargetMonth] = useState(() => isWorksheet ? budgetMonthFor() : '');
   const [monthEdited, setMonthEdited] = useState(false);
   const [starterCurrency, setStarterCurrency] = useState(() => {
     const column = suggestCsvMapping(table.headers).currency;
@@ -117,7 +118,7 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
             {table.worksheet && <View>
               <Text style={[t.caption, { color: p.textSecondary, marginBottom: space.sm }]}>{tr('What would you like to import?')}</Text>
               <View style={{ gap: space.sm, marginBottom: space.md }}>
-                {([true, false] as const).map((only) => <Pressable key={String(only)} accessibilityRole="radio" accessibilityState={{ checked: planOnly === only }} onPress={() => { setPlanOnly(only); if (!monthEdited) setTargetMonth(only ? getMonthId(new Date()) : inferWorksheetMonth(table, dateOrder) ?? table.worksheet!.monthId); setError(''); }} style={{ backgroundColor: planOnly === only ? p.accent : p.fill, padding: space.md, borderRadius: 10 }}><Text style={[t.body, { color: planOnly === only ? p.onAccent : p.text }]}>{only ? tr('Category plan only') : tr('Plan and past transactions')}</Text></Pressable>)}
+                {([true, false] as const).map((only) => <Pressable key={String(only)} accessibilityRole="radio" accessibilityState={{ checked: planOnly === only }} onPress={() => { setPlanOnly(only); if (!monthEdited) setTargetMonth(only ? budgetMonthFor() : inferWorksheetMonth(table, dateOrder) ?? table.worksheet!.monthId); setError(''); }} style={{ backgroundColor: planOnly === only ? p.accent : p.fill, padding: space.md, borderRadius: 10 }}><Text style={[t.body, { color: planOnly === only ? p.onAccent : p.text }]}>{only ? tr('Category plan only') : tr('Plan and past transactions')}</Text></Pressable>)}
               </View>
               <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Budget month')}</Text>
               <TextInput value={targetMonth} onChangeText={(value) => { setTargetMonth(value); setMonthEdited(true); setError(''); }} autoCapitalize="none" autoCorrect={false} maxLength={7} placeholder="YYYY-MM" placeholderTextColor={p.textTertiary} accessibilityLabel={tr('Budget month')} style={[t.body, { color: p.text, backgroundColor: p.fill, padding: space.md, marginTop: space.xs, borderRadius: 10 }]} />

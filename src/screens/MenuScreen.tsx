@@ -7,7 +7,7 @@ import { buildBackup, parseBackup, transactionsCsv, type BackupData } from '../l
 import { materializeBooks } from '../logic/books';
 import { exportYearFile } from '../logic/yearFile';
 import { pickTextFile, shareTextFile } from '../logic/files';
-import { formatTripRange, toDateKey } from '../logic/period';
+import { formatTripRange, toDateKey, budgetMonthFor, monthPeriod, suggestedStartDay } from '../logic/period';
 import { triggerHaptic } from '../utils/haptics';
 import { biometricLabel, canUseLock, cancelDailyReminder, cancelWeeklySummary, isNative, scheduleDailyReminder, scheduleWeeklySummary, unlock } from '../logic/device';
 import { weeklySummaryText } from '../logic/smart';
@@ -260,6 +260,8 @@ export function MenuScreen({
           onPress={() => setLanguageOpen(true)}
         />
         <Divider inset={space.xl + 32} />
+        <MonthStartRow />
+        <Divider inset={space.xl + 32} />
         {!isNative && (
           <Text style={[t.caption, styles.footnote, { color: p.textTertiary, paddingTop: 0, paddingBottom: space.sm }]}>
             {tr('Reminders, app lock and automatic backups work in the iPhone and Android app.')}
@@ -279,7 +281,7 @@ export function MenuScreen({
                 return;
               }
               const state = useBudgetStore.getState();
-              const body = weeklySummaryText(state.months.find((m) => m.id === getMonthId(new Date())), new Date(), (n) => currency(n, state.preferences.currencyCode), tr) ?? tr('See how your month is going.');
+              const body = weeklySummaryText(state.months.find((m) => m.id === budgetMonthFor()), new Date(), (n) => currency(n, state.preferences.currencyCode), tr) ?? tr('See how your month is going.');
               const ok = await scheduleWeeklySummary(body, true);
               if (!ok) throw new Error(tr('Allow notifications for Budget Buddy in your phone settings to get reminders.'));
               updateSettings({ weeklySummary: true });
@@ -485,6 +487,50 @@ function SwitchRow({
         trackColor={{ true: p.accent, false: p.hairline }}
         accessibilityLabel={label}
       />
+    </View>
+  );
+}
+
+/** The day budget months start: the 1st, or payday. Suggests the day the history shows. */
+function MonthStartRow() {
+  const p = usePalette();
+  const day = useBudgetStore((s) => s.settings.monthStartDay);
+  const months = useBudgetStore((s) => s.months);
+  const updateSettings = useBudgetStore((s) => s.updateSettings);
+  const suggested = suggestedStartDay(months);
+  const set = (next: number) => {
+    triggerHaptic('selection');
+    updateSettings({ monthStartDay: Math.min(28, Math.max(1, next)) });
+  };
+  const label = (d: number) => (d === 1 ? tr('The 1st') : tr('Day {n}', { n: d }));
+  const range = day === 1 ? null : monthPeriod(budgetMonthFor());
+  return (
+    <View style={[styles.row, { flexWrap: 'wrap' }]}>
+      <Feather name="sunrise" size={18} color={p.textSecondary} style={{ width: 20 }} />
+      <View style={{ flex: 1 }}>
+        <Text style={[t.body, { color: p.text }]}>{tr('Budget month starts')}</Text>
+        <Text style={[t.caption, { color: p.textSecondary, marginTop: 1 }]}>
+          {range
+            ? tr('{month} runs {start} to {end}', {
+                month: getMonthLabel(budgetMonthFor(), appLocale()),
+                start: range.start.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' }),
+                end: range.end.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' }),
+              })
+            : tr('Calendar months, or from payday')}
+        </Text>
+        {suggested && suggested !== day && (
+          <Pressable onPress={() => set(suggested)} hitSlop={6}>
+            <Text style={[t.caption, { color: p.accent, fontWeight: '600', marginTop: 4 }]}>{tr('Your months usually start on day {n}. Use it', { n: suggested })}</Text>
+          </Pressable>
+        )}
+      </View>
+      <Pressable onPress={() => set(day - 1)} hitSlop={8} style={[styles.timeButton, { backgroundColor: p.fill }]} accessibilityLabel={tr('Earlier')}>
+        <Feather name="minus" size={16} color={p.text} />
+      </Pressable>
+      <Text style={[t.bodyStrong, { color: p.text, minWidth: 64, textAlign: 'center' }]}>{label(day)}</Text>
+      <Pressable onPress={() => set(day + 1)} hitSlop={8} style={[styles.timeButton, { backgroundColor: p.fill }]} accessibilityLabel={tr('Later')}>
+        <Feather name="plus" size={16} color={p.text} />
+      </Pressable>
     </View>
   );
 }

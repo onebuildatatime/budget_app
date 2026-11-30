@@ -62,7 +62,7 @@ test('year over year, goals, favourites, a year plan and the weekly text', () =>
   assert.equal(plan.length, 12);
   assert.equal(plan[0].categories.find((c) => c.name === 'Lifestyle and Flex')?.planned, 200, 'January: the median of the Januaries');
   const text = weeklySummaryText(now[1], new Date(2026, 1, 20), (n) => `€${n}`, (k, v) => k.replace(/\{(\w+)\}/g, (_, x) => String(v?.[x])));
-  assert.equal(text, '€1000 left with 8 days to go. Lifestyle and Flex: €100 left.');
+  assert.equal(text, '€1000 left with 9 days to go. Lifestyle and Flex: €100 left.');
 });
 
 test('a bank line without a category goes where its note usually went', () => {
@@ -71,4 +71,27 @@ test('a bank line without a category goes where its note usually went', () => {
   const added = next[2].transactions.at(-1)!;
   assert.equal(added.categoryId, 'fun-2026-03');
   assert.equal(added.subcategory, 'Eating out');
+});
+
+import { budgetMonthFor, monthPeriod, setMonthStartDay, suggestedStartDay } from '../src/logic/period';
+
+test('a budget month can start on payday', () => {
+  setMonthStartDay(23);
+  try {
+    assert.equal(budgetMonthFor(new Date(2026, 10, 30)), '2026-12');
+    assert.equal(budgetMonthFor(new Date(2026, 10, 22)), '2026-11');
+    assert.equal(budgetMonthFor(new Date(2026, 11, 23)), '2027-01', 'December 23 is already January');
+    const p = monthPeriod('2026-12');
+    assert.deepEqual([p.start.getMonth(), p.start.getDate(), p.end.getMonth(), p.end.getDate()], [10, 23, 11, 22]);
+  } finally {
+    setMonthStartDay(1);
+  }
+  assert.equal(budgetMonthFor(new Date(2026, 10, 30)), '2026-11');
+  const at = (d: string) => ({ happenedAt: `${d}T12:00:00` });
+  const history = [
+    { id: '2026-11', transactions: [at('2026-10-23'), at('2026-10-24'), at('2026-11-02')] },
+    { id: '2026-12', transactions: [at('2026-11-23'), at('2026-11-25')] },
+    { id: '2026-10', transactions: [at('2026-10-01')] },
+  ];
+  assert.equal(suggestedStartDay(history), 23);
 });

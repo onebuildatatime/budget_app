@@ -13,6 +13,7 @@ import { Button } from '../ui/primitives';
 import { Sheet } from '../ui/Sheet';
 import { useToast } from '../ui/Toast';
 import { tr, trn } from '../i18n';
+import { budgetMonthFor } from '../logic/period';
 
 /**
  * Plan a budget with ChatGPT or Claude: share a prompt that explains the plan format (with the current budget to
@@ -46,7 +47,7 @@ export function PlanWithAiSheet({ visible, monthId, onClose }: { visible: boolea
     }
   }, [text]);
   const plan = parsed.plan;
-  const planMonth = plan?.monthId ?? getMonthId(new Date());
+  const planMonth = plan?.monthId ?? budgetMonthFor();
   const planCurrency = plan?.currency ?? currencyCode;
   // A plan can become a month of this budget only where that month is still empty, in the same currency.
   const existing = months.find((m) => m.id === planMonth);

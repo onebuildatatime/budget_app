@@ -3,7 +3,7 @@ import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
 import { addMonths, currency, getMonthId, transactionLabel, type MonthRecord, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
-import { formatTripRange, monthPeriod, tripPeriod } from '../logic/period';
+import { formatTripRange, monthPeriod, tripPeriod, budgetMonthFor } from '../logic/period';
 import { categoryChanges, categoryShares, dailyTotals } from '../logic/trends';
 import { categoryYears, monthRange, monthsByCategory, yearFlow, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
 import { monthlyNeeded, withoutTransaction } from '../logic/goals';
@@ -305,7 +305,7 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
   const savedMax = Math.max(1, ...months.map((m) => m.saved));
   const totals = months.reduce((acc, m) => ({ spent: acc.spent + m.spent, saved: acc.saved + m.saved, goals: acc.goals + m.toGoals }), { spent: 0, saved: 0, goals: 0 });
   const years = [...new Set(allMonths.map((m) => Number(m.id.slice(0, 4))))];
-  const today = getMonthId(new Date());
+  const today = budgetMonthFor();
   const categories = useMemo(() => categoryYears(allMonths, year, today), [allMonths, year, today]);
   const [openCategory, setOpenCategory] = useState<string | null>(null);
   const selected = categories.find((c) => c.id === openCategory) ?? null;
@@ -442,7 +442,7 @@ function OverviewView({ monthId, p, onOpenMonth }: { monthId: string; p: Palette
   const goals = useBudgetStore((s) => s.goals);
   const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
   const money = (n: number) => currency(n, currencyCode);
-  const thisMonth = getMonthId(new Date());
+  const thisMonth = budgetMonthFor();
   const lastPlanned = [...allMonths].filter((m) => m.categories.length > 0).map((m) => m.id).sort().at(-1) ?? thisMonth;
   const end = lastPlanned > thisMonth ? (lastPlanned > addMonths(thisMonth, 18) ? addMonths(thisMonth, 18) : lastPlanned) : thisMonth;
   const timeline = useMemo(() => rangeMonths(allMonths, monthRange(addMonths(thisMonth, -5), end)), [allMonths, thisMonth, end]);

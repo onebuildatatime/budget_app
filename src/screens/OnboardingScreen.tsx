@@ -17,6 +17,7 @@ import { type ImportedFile } from '../logic/csvImport';
 import { pickImportFiles } from '../logic/importFile';
 import { ImportSheet } from './CsvImportSheet';
 import { useToast } from '../ui/Toast';
+import { budgetMonthFor } from '../logic/period';
 
 export function OnboardingScreen() {
   const p = usePalette();
@@ -72,7 +73,7 @@ export function OnboardingScreen() {
     return (
       <Screen style={{ paddingBottom: Math.max(insets.bottom, space.lg) }}>
         <BudgetWizard
-          monthId={getMonthId(new Date())}
+          monthId={budgetMonthFor()}
           defaultCurrency={guessCurrency()}
           defaultName={tr('Personal')}
           onCancel={() => setCreating(false)}

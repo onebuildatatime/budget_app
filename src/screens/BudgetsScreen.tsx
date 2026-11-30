@@ -14,6 +14,7 @@ import { usePalette, type as t, space, toneColor } from '../ui/theme';
 import { Screen, Header, Divider, ProgressBar, Button } from '../ui/primitives';
 import { appLocale } from '../logic/locale';
 import { tr, trn } from '../i18n';
+import { budgetMonthFor } from '../logic/period';
 
 export function BudgetsScreen({
   viewingMonthId,
@@ -30,7 +31,7 @@ export function BudgetsScreen({
   const months = useBudgetStore((s) => s.months);
   const budgetName = useBudgetStore((s) => s.budgets.find((b) => b.id === s.activeBudgetId)?.name);
   const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
-  const currentMonthId = getMonthId(new Date());
+  const currentMonthId = budgetMonthFor();
   const sorted = [...months].sort((a, b) => compareMonthIds(b.id, a.id));
 
   return (
