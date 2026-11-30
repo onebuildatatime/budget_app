@@ -2,7 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, getBudgetMonths, type BudgetBook } from '../store/useBudgetStore';
-import { featuredCurrencyCodes, getMonthId } from '../../budgetModel';
+import { featuredCurrencyCodes, getMonthId, getMonthLabel } from '../../budgetModel';
+import { mergeBookMonths, type MergeMode } from '../logic/books';
+import { appLocale } from '../logic/locale';
+import { useToast } from '../ui/Toast';
 import { formatTripRange } from '../logic/period';
 import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space } from '../ui/theme';
@@ -13,7 +16,7 @@ import { BudgetWizard } from './BudgetWizard';
 import { ConversionField, parseRate } from '../ui/ConversionField';
 import { tr, trn } from '../i18n';
 
-type Mode = { kind: 'list' } | { kind: 'new' } | { kind: 'edit'; book: BudgetBook } | { kind: 'delete'; book: BudgetBook };
+type Mode = { kind: 'list' } | { kind: 'new' } | { kind: 'edit'; book: BudgetBook } | { kind: 'delete'; book: BudgetBook } | { kind: 'merge'; book: BudgetBook };
 
 export function BudgetSwitcherSheet({
   visible,
@@ -69,8 +72,9 @@ export function BudgetSwitcherSheet({
         />
       )}
       {mode.kind === 'edit' && (
-        <EditBudget book={mode.book} onDone={() => setMode({ kind: 'list' })} onDelete={() => setMode({ kind: 'delete', book: mode.book })} />
+        <EditBudget book={mode.book} onDone={() => setMode({ kind: 'list' })} onDelete={() => setMode({ kind: 'delete', book: mode.book })} onMerge={() => setMode({ kind: 'merge', book: mode.book })} />
       )}
+      {mode.kind === 'merge' && <ConfirmMerge book={mode.book} onCancel={() => setMode({ kind: 'edit', book: mode.book })} onMerged={onClose} />}
       {mode.kind === 'delete' && <ConfirmDeleteBudget book={mode.book} onCancel={() => setMode({ kind: 'list' })} onDeleted={onClose} />}
     </Sheet>
   );
@@ -170,13 +174,67 @@ function ConfirmDeleteBudget({ book, onCancel, onDeleted }: { book: BudgetBook; 
   );
 }
 
-function EditBudget({ book, onDone, onDelete }: { book: BudgetBook; onDone: () => void; onDelete: () => void }) {
+/** Moves another budget's months and payments into the open budget, then deletes it. */
+function ConfirmMerge({ book, onCancel, onMerged }: { book: BudgetBook; onCancel: () => void; onMerged: () => void }) {
+  const p = usePalette();
+  const state = useBudgetStore();
+  const target = state.budgets.find((b) => b.id === state.activeBudgetId);
+  const source = getBudgetMonths(state, book);
+  const both = source.filter((m) => state.months.some((x) => x.id === m.id && (x.categories.length || x.transactions.length)));
+  const [mode, setMode] = useState<MergeMode>('replace');
+  const label = (id: string) => getMonthLabel(id, appLocale());
+  const merge = () => {
+    const now = useBudgetStore.getState();
+    const result = mergeBookMonths(now.months, getBudgetMonths(now, book), mode);
+    now.updateState({ months: result.months });
+    now.deleteBudget(book.id);
+    triggerHaptic('success');
+    useToast.getState().show(
+      mode === 'replace' && result.replaced
+        ? trn(result.replaced, '{n} month replaced', '{n} months replaced')
+        : trn(result.added, '{n} payment merged', '{n} payments merged'),
+      'success',
+    );
+    onMerged();
+  };
+  return (
+    <View style={[styles.content, { gap: space.md }]}>
+      <Text style={[t.title, { color: p.text }]}>{tr('Merge {name} into {target}?', { name: book.name, target: target?.name ?? '' })}</Text>
+      <Text style={[t.body, { color: p.textSecondary }]}>
+        {tr('Its months and payments move into {target}, then {name} is deleted.', { name: book.name, target: target?.name ?? '' })}
+      </Text>
+      {both.length > 0 && (
+        <>
+          <Text style={[t.overline, { color: p.textSecondary }]}>{tr('In both: {months}', { months: both.map((m) => label(m.id)).join(', ') })}</Text>
+          {([
+            ['replace', tr('Use the version from {name}', { name: book.name }), tr('Replaces the whole month: budgets and payments.')],
+            ['add', tr('Keep both, add what is new'), tr('Adds payments that aren’t there yet; the budgets stay.')],
+          ] as const).map(([value, title, detail]) => (
+            <Pressable key={value} onPress={() => setMode(value)} style={[styles.option, { borderColor: mode === value ? p.accent : p.hairline }]} accessibilityRole="radio" accessibilityState={{ checked: mode === value }}>
+              <Feather name={mode === value ? 'check-circle' : 'circle'} size={18} color={mode === value ? p.accent : p.textTertiary} />
+              <View style={{ flex: 1 }}>
+                <Text style={[t.bodyStrong, { color: p.text }]}>{title}</Text>
+                <Text style={[t.caption, { color: p.textSecondary }]}>{detail}</Text>
+              </View>
+            </Pressable>
+          ))}
+        </>
+      )}
+      <Button label={tr('Merge')} onPress={merge} />
+      <Button label={tr('Cancel')} variant="secondary" onPress={onCancel} />
+    </View>
+  );
+}
+
+function EditBudget({ book, onDone, onDelete, onMerge }: { book: BudgetBook; onDone: () => void; onDelete: () => void; onMerge: () => void }) {
   const p = usePalette();
   const budgets = useBudgetStore((s) => s.budgets);
   const activeBudgetId = useBudgetStore((s) => s.activeBudgetId);
   const preferences = useBudgetStore((s) => s.preferences);
   const updateBudget = useBudgetStore((s) => s.updateBudget);
   const isActive = book.id === activeBudgetId;
+  const activeKind = budgets.find((b) => b.id === activeBudgetId)?.kind;
+  const activeName = budgets.find((b) => b.id === activeBudgetId)?.name ?? '';
 
   const [name, setName] = useState(book.name);
   const [currencyCode, setCurrencyCode] = useState(isActive ? preferences.currencyCode : book.currencyCode);
@@ -267,6 +325,11 @@ function EditBudget({ book, onDone, onDelete }: { book: BudgetBook; onDone: () =
           }}
         />
       </View>
+        {!isActive && !isTrip && activeKind !== 'trip' && (
+          <Pressable onPress={onMerge} style={styles.delete} accessibilityRole="button">
+            <Text style={[t.bodyStrong, { color: p.accent }]}>{tr('Merge into {target}', { target: activeName })}</Text>
+          </Pressable>
+        )}
         <Pressable
           onPress={onDelete}
           style={styles.delete}
@@ -296,4 +359,5 @@ const styles = StyleSheet.create({
   field: { borderRadius: 10, paddingHorizontal: space.md, paddingVertical: space.md },
   chips: { gap: space.sm },
   delete: { alignItems: 'center', paddingVertical: space.md },
+  option: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderWidth: 1, borderRadius: 12, padding: space.md },
 });

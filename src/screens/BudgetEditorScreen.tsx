@@ -16,6 +16,7 @@ import {
   categoryBucketOrder,
   createId,
   currency,
+  getMonthLabel,
   inferThemeId,
   type CategoryBucket,
 } from '../../budgetModel';
@@ -35,6 +36,7 @@ import {
 import { TemplateSheet } from './TemplateSheet';
 import { tr, trn } from '../i18n';
 import { usualSpending } from '../logic/smart';
+import { appLocale } from '../logic/locale';
 
 const bucketLabel = (bucket: CategoryBucket) =>
   bucket === 'needs' ? tr('Needs') : bucket === 'wants' ? tr('Wants') : tr('Savings');
@@ -56,6 +58,7 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
   const [editing, setEditing] = useState<DraftCategory | null>(null);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   if (!month) return null;
 
@@ -223,6 +226,11 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
               </View>
             );
           })}
+          {!isTrip && (
+            <Pressable onPress={() => setDeleteOpen(true)} style={styles.deleteMonth} accessibilityRole="button">
+              <Text style={[t.bodyStrong, { color: p.negative }]}>{tr('Delete {month}', { month: getMonthLabel(month.id, appLocale()) })}</Text>
+            </Pressable>
+          )}
         </ScrollView>
 
         <View style={[styles.footer, { borderTopColor: p.hairline, paddingBottom: Math.max(insets.bottom, space.lg) }]}>
@@ -269,11 +277,36 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
           </View>
         </View>
       </Sheet>
+      <Sheet visible={deleteOpen} onClose={() => setDeleteOpen(false)}>
+        <View style={styles.discard}>
+          <Text style={[t.title, { color: p.text }]}>{tr('Delete {month}?', { month: getMonthLabel(month.id, appLocale()) })}</Text>
+          <Text style={[t.caption, { color: p.textSecondary, marginTop: space.xs, marginBottom: space.xl }]}>
+            {trn(month.transactions.length, 'Removes its budget and {n} payment from this budget. Goal balances stay unchanged.', 'Removes its budget and {n} payments from this budget. Goal balances stay unchanged.')}
+          </Text>
+          <View style={{ gap: space.sm }}>
+            <Pressable
+              onPress={() => {
+                const state = useBudgetStore.getState();
+                state.updateState({ months: state.months.filter((m) => m.id !== month.id) });
+                triggerHaptic('success');
+                setDeleteOpen(false);
+                onBack();
+              }}
+              style={styles.deleteMonth}
+              accessibilityRole="button"
+            >
+              <Text style={[t.bodyStrong, { color: p.negative }]}>{tr('Delete month')}</Text>
+            </Pressable>
+            <Button label={tr('Cancel')} variant="secondary" onPress={() => setDeleteOpen(false)} />
+          </View>
+        </View>
+      </Sheet>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  deleteMonth: { alignItems: 'center', paddingVertical: space.lg },
   usualRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 4 },
   incomeRow: {
     flexDirection: 'row',
