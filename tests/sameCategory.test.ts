@@ -67,3 +67,21 @@ test('a mixed sheet category spreads by subcategory, and a payment logged twice 
   const doubled = { ...yearly, transactions: [...yearly.transactions, tx('dup', 'e', 200, 'India trip fund'), tx('other', 'e', 200, 'Christmas and New Year')] };
   assert.deepEqual(duplicatePayments(doubled).map((t) => t.id), ['dup']);
 });
+
+test('a combine reaches every month', async () => {
+  const { combineInAllMonths } = await import('../src/logic/sameCategory');
+  const health = cat('h', 'Health & Wellness', 230, ['Supplements'], 'supplements');
+  const life = cat('l', 'Lifestyle and Flex', 400, ['Haircuts'], 'lifestyle-flex');
+  const m = (id: string, cats: Category[], txs: MonthRecord['transactions'] = []) => ({ ...month(cats, txs), id });
+  const months = [
+    m('2026-10', [health, life], [tx('a', 'h', 12.99, 'Supplements')]),
+    m('2026-11', [{ ...health, id: 'h2' }]),
+    m('2026-12', [life]),
+  ];
+  const { months: out, changed } = combineInAllMonths(months, life, health, '2026-12');
+  assert.equal(changed, 2);
+  assert.deepEqual(out[0].categories.map((c) => c.id), ['l']);
+  assert.equal(out[0].transactions[0].categoryId, 'l');
+  assert.deepEqual([out[1].categories[0].name, out[1].categories[0].key], ['Lifestyle and Flex', 'lifestyle-flex'], 'alone, it takes the kept name');
+  assert.equal(out[2], months[2]);
+});

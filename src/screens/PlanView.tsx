@@ -39,12 +39,18 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
   const data = useMemo(() => {
     const lastMonth = addMonths(monthId, -1);
     return {
-      yoy: yearOverYear(months, year, monthId).slice(0, 5),
+      // Only real changes: 15% and €50 or more.
+      yoy: yearOverYear(months, year, monthId).filter((y) => Math.abs(y.change) >= 15 && Math.abs(y.now - y.before) >= 50).slice(0, 5),
       recurring: recurringPayments(months, monthId),
       unusual: unusualPayments(months, addMonths(monthId, -2)).slice(0, 5),
       trips: tripPlanning(months),
-      season: seasonalMonths(months),
-      places: topPlaces(months, monthId, 8),
+      // Expensive months only when one is coming up (this month or the next two).
+      season: (() => {
+        const s = seasonalMonths(months);
+        const soon = [0, 1, 2].map((i) => addMonths(monthId, i).slice(5));
+        return { ...s, expensive: s.expensive.filter((m) => soon.includes(m.month)) };
+      })(),
+      places: topPlaces(months, monthId, 5),
       shared: sharedCosts(months, year),
       income: usualIncome(months, monthId),
       review: monthReview(months, lastMonth),
@@ -62,7 +68,8 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
   const monthIncome = current ? current.transactions.filter((x) => x.kind === 'income').reduce((s, x) => s + x.amount, 0) || Number(current.monthlyLimit) || 0 : 0;
   const income = monthIncome || data.income || 0;
   const changed = data.recurring.filter((r) => r.change !== 0);
-  const recurringShown = showAll ? data.recurring : data.recurring.slice(0, 8);
+  // Price changes first; the full list when asked for.
+  const recurringShown = showAll ? data.recurring : changed.length ? changed : data.recurring.slice(0, 3);
   const nextYear = year + 1;
 
   return (
@@ -83,7 +90,7 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
         </Card>
       )}
 
-      {income > 0 && planned > 0 && (
+      {income > 0 && planned > 0 && Math.abs(income - planned) >= 1 && (
         <Card p={p} icon="dollar-sign" title={tr('Income check')}>
           <Text style={[t.body, { color: planned > income ? p.warning : p.text }]}>
             {planned > income
@@ -123,11 +130,11 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
           {recurringShown.map((r) => (
             <Row key={r.name} p={p} left={r.name} sub={tr('{amount} a month · {n} months', { amount: money(r.typical), n: r.months })} right={money(r.yearly)} />
           ))}
-          {data.recurring.length > 8 && (
+          {data.recurring.length > recurringShown.length || showAll ? (
             <Pressable onPress={() => setShowAll((x) => !x)} hitSlop={8}>
               <Text style={[t.caption, { color: p.accent, fontWeight: '600', marginTop: space.xs }]}>{showAll ? tr('Show less') : tr('Show all {n}', { n: data.recurring.length })}</Text>
             </Pressable>
-          )}
+          ) : null}
         </Card>
       )}
 
@@ -238,7 +245,7 @@ function YearPlanCard({ year, p }: { year: number; p: Palette }) {
     const existing = months.find((x) => x.id === m.monthId);
     return !existing || (existing.categories.length === 0 && existing.transactions.length === 0);
   });
-  if (!plan.length) return null;
+  if (!plan.length || !empty.length) return null; // nothing left to plan
   const total = plan.reduce((s, m) => s + m.categories.reduce((a, c) => a + c.planned, 0), 0);
   const apply = () => {
     const state = useBudgetStore.getState();
@@ -263,15 +270,12 @@ function YearPlanCard({ year, p }: { year: number; p: Palette }) {
         {tr('Each category gets what it usually took in that month: lighter in quiet months, more when you usually spend more. About {amount} for the year.', { amount: currency(total, code) })}
       </Text>
       <Pressable
-        disabled={!empty.length}
         onPress={apply}
-        style={({ pressed }) => [styles.planButton, { backgroundColor: empty.length ? p.accent : p.fill, opacity: pressed ? 0.85 : 1 }]}
+        style={({ pressed }) => [styles.planButton, { backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]}
         accessibilityRole="button"
       >
-        <Feather name="zap" size={16} color={empty.length ? p.onAccent : p.textTertiary} />
-        <Text style={[t.bodyStrong, { color: empty.length ? p.onAccent : p.textTertiary }]}>
-          {empty.length ? trn(empty.length, 'Plan {n} month', 'Plan {n} months') : tr('Already planned')}
-        </Text>
+        <Feather name="zap" size={16} color={p.onAccent} />
+        <Text style={[t.bodyStrong, { color: p.onAccent }]}>{trn(empty.length, 'Plan {n} month', 'Plan {n} months')}</Text>
       </Pressable>
     </Card>
   );

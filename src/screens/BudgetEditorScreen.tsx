@@ -37,7 +37,8 @@ import { TemplateSheet } from './TemplateSheet';
 import { tr, trn } from '../i18n';
 import { usualSpending } from '../logic/smart';
 import { appLocale } from '../logic/locale';
-import { combineCategories, duplicateCategories, duplicatePayments } from '../logic/sameCategory';
+import { combineCategories, combineInAllMonths, duplicateCategories, duplicatePayments } from '../logic/sameCategory';
+import { useToast } from '../ui/Toast';
 
 const bucketLabel = (bucket: CategoryBucket) =>
   bucket === 'needs' ? tr('Needs') : bucket === 'wants' ? tr('Wants') : tr('Savings');
@@ -120,13 +121,29 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
   };
 
   const save = () => {
-    updateState({
-      months: months.map((m) =>
-        m.id === month.id
-          ? { ...m, monthlyLimit: String(incomeValue), categories: cats.map(toCategory), transactions, updatedAt: Date.now() }
-          : m,
-      ),
-    });
+    let next = months.map((m) =>
+      m.id === month.id
+        ? { ...m, monthlyLimit: String(incomeValue), categories: cats.map(toCategory), transactions, updatedAt: Date.now() }
+        : m,
+    );
+    // A combine counts for every month, so the history keeps one category.
+    let others = 0;
+    for (const [dropId, keepId] of Object.entries(moves)) {
+      const drop = month.categories.find((c) => c.id === dropId);
+      const kept = cats.find((c) => c.id === movedTo(keepId));
+      if (!drop || !kept) continue;
+      const r = combineInAllMonths(next, toCategory(kept), drop, month.id);
+      next = r.months;
+      others += r.changed;
+    }
+    const before = months;
+    updateState({ months: next });
+    if (others > 0) {
+      useToast.getState().show(trn(others, 'Also combined in {n} other month', 'Also combined in {n} other months'), 'info', {
+        label: tr('Undo'),
+        run: () => useBudgetStore.getState().updateState({ months: before }),
+      });
+    }
     triggerHaptic('success');
     onBack();
   };

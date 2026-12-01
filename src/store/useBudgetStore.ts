@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
+import { splitStorage } from './splitStorage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   type BudgetAppState,
@@ -182,7 +183,8 @@ export const useBudgetStore = create<BudgetState>()(
     },
     {
       name: 'budget-buddy-storage',
-      storage: createJSONStorage(() => AsyncStorage),
+      // Each month under its own key: a new payment rewrites one month, not years of history.
+      storage: splitStorage<BudgetState>(AsyncStorage),
       // Settings added in later versions get their defaults instead of being dropped by the shallow merge.
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<BudgetState>;
