@@ -136,6 +136,8 @@ export function mergeBookMonths(target: MonthRecord[], source: MonthRecord[], mo
       return { home, sub };
     };
 
+    // Subcategories whose payments moved elsewhere; dropped below if that left them empty and unplanned.
+    const emptied = new Set<string>();
     for (const tx of from.transactions) {
       const sourceCategory = from.categories.find((c) => c.id === tx.categoryId);
       let next = tx;
@@ -148,6 +150,7 @@ export function mergeBookMonths(target: MonthRecord[], source: MonthRecord[], mo
         skipped += 1;
         // Already here, filed elsewhere: it moves to where the newer source files it.
         if (sourceCategory && (twin.categoryId !== next.categoryId || twin.subcategory !== next.subcategory)) {
+          if (twin.subcategory) emptied.add(`${twin.categoryId}|${twin.subcategory}`);
           transactions = transactions.map((x) => (x.id === twin.id ? { ...x, categoryId: next.categoryId, ...(next.subcategory ? { subcategory: next.subcategory } : {}) } : x));
         }
         continue;
@@ -180,6 +183,11 @@ export function mergeBookMonths(target: MonthRecord[], source: MonthRecord[], mo
       if (!c) continue;
       put({ ...c, planned: Math.round(planned * 100) / 100, subcategoryBudgets: { ...(c.subcategoryBudgets ?? {}), ...(linesHere.get(id) ?? {}) } });
     }
+    const inUse = new Set(transactions.map((x) => `${x.categoryId}|${x.subcategory ?? ''}`));
+    categories = categories.map((c) => {
+      const kept = c.subcategories.filter((sub) => !emptied.has(`${c.id}|${sub}`) || inUse.has(`${c.id}|${sub}`) || (c.subcategoryBudgets?.[sub] ?? 0) > 0);
+      return kept.length === c.subcategories.length ? c : { ...c, subcategories: kept };
+    });
     months = months.map((m) => (m.id === from.id ? { ...m, categories, transactions, updatedAt: Date.now() } : m));
   }
   return { months: months.sort((a, b) => a.id.localeCompare(b.id)), added, skipped, newMonths, replaced };
