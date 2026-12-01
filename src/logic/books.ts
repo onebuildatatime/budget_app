@@ -137,6 +137,23 @@ export function mergeBookMonths(target: MonthRecord[], source: MonthRecord[], mo
       transactions.push({ ...tx, id: transactions.some((x) => x.id === tx.id) ? createId('txn') : tx.id, categoryId });
       added += 1;
     }
+    // What the other budget planned per subcategory, where this one has no amount yet (a yearly file plans only
+    // whole categories; a month's own sheet plans each line).
+    for (const sourceCategory of from.categories) {
+      for (const [sub, amount] of Object.entries(sourceCategory.subcategoryBudgets ?? {})) {
+        if (!(amount > 0)) continue;
+        const home = categoryWithSubcategory(categories, sub) ?? byIdentity(sourceCategory);
+        if (!home) continue;
+        const name = home.subcategories.find((s) => sameLabel(s, sub)) ?? sub;
+        if ((home.subcategoryBudgets?.[name] ?? 0) > 0) continue;
+        const updated = {
+          ...home,
+          subcategories: home.subcategories.includes(name) ? home.subcategories : [...home.subcategories, name],
+          subcategoryBudgets: { ...(home.subcategoryBudgets ?? {}), [name]: amount },
+        };
+        categories = categories.map((c) => (c.id === home.id ? updated : c));
+      }
+    }
     months = months.map((m) => (m.id === from.id ? { ...m, categories, transactions, updatedAt: Date.now() } : m));
   }
   return { months: months.sort((a, b) => a.id.localeCompare(b.id)), added, skipped, newMonths, replaced };

@@ -85,3 +85,20 @@ test('a combine reaches every month', async () => {
   assert.deepEqual([out[1].categories[0].name, out[1].categories[0].key], ['Lifestyle and Flex', 'lifestyle-flex'], 'alone, it takes the kept name');
   assert.equal(out[2], months[2]);
 });
+
+test('a sheet merged into a month brings its planned amount per line, and plain names still match', () => {
+  const yearly = month([cat('h', 'Shared household and living', 500, ['Groceries', 'Miscellaneous'], 'shared-household'), cat('t', 'Travel', 370, ['Day trips'], 'travel')],
+    [{ ...tx('m', 'h', 46, 'Miscellaneous'), importId: 'y1' }]);
+  const sheetCats: Category[] = [
+    { ...cat('x', 'Household', 500, ['Groceries', 'miscellaneous']), subcategoryBudgets: { Groceries: 180, miscellaneous: 50 } },
+    { ...cat('p', 'Planned Expenses & Goals', 960, ['Montly Day trips']), subcategoryBudgets: { 'Montly Day trips': 120 } },
+  ];
+  const sheet = month(sheetCats, [tx('m2', 'x', 46, 'miscellaneous')]);
+  const { months, skipped } = mergeBookMonths([yearly], [sheet], 'add');
+  assert.equal(skipped, 1, 'the same miscellaneous payment');
+  const [house, travel] = months[0].categories;
+  assert.deepEqual(house.subcategories, ['Groceries', 'Miscellaneous']);
+  assert.deepEqual(house.subcategoryBudgets, { Groceries: 180, Miscellaneous: 50 });
+  assert.equal(months[0].categories.length, 2);
+  assert.equal(travel.subcategoryBudgets?.['Day trips'], 120, 'the plan follows the line to where it lives');
+});

@@ -19,7 +19,7 @@ test('a month cleans itself up: twins, copies in the wrong category, repeated su
       cat('e', 'Events', 270, ['Anniversary', 'Father’s insurance', 'India trip fund'], 'events'),
       cat('t', 'Travel', 370, ['India trip fund'], 'travel'),
       cat('s', 'Savings', 192.93, ['VWCE & investments', 'VWCE Investment'], 'savings'),
-      cat('h', 'House', 500, ['Groceries'], 'house'),
+      cat('h', 'House', 500, ['Groceries', 'groceries'], 'house'),
       cat('l', 'Lifestyle', 400, ['Groceries'], 'lifestyle'),
     ],
     [

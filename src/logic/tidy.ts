@@ -81,6 +81,13 @@ export function tidyMonth(input: MonthRecord, skip: ReadonlySet<string> = new Se
     ...month,
     categories: month.categories.map((c) => {
       const kept = c.subcategories.filter((s) => {
+        // The same name twice in other capitals ("Miscellaneous", "miscellaneous"): the first one stays.
+        if (c.subcategories.findIndex((x) => x.toLowerCase() === s.toLowerCase()) < c.subcategories.indexOf(s)) {
+          if (skip.has(`sub:${c.id}:${s}`)) return true;
+          pruned += 1;
+          keys.push(`sub:${c.id}:${s}`);
+          return false;
+        }
         if (used.has(`${c.id}|${s.toLowerCase()}`)) return true;
         const key = `sub:${c.id}:${s.toLowerCase()}`;
         if (skip.has(key)) return true;
@@ -97,6 +104,20 @@ export function tidyMonth(input: MonthRecord, skip: ReadonlySet<string> = new Se
       return { ...c, subcategories: kept, subcategoryBudgets: budgets };
     }),
   };
+
+  // Payments follow their subcategory's spelling, so none falls outside the list.
+  if (pruned) {
+    const cats = new Map(month.categories.map((c) => [c.id, c]));
+    month = {
+      ...month,
+      transactions: month.transactions.map((tx) => {
+        const c = cats.get(tx.categoryId);
+        if (!tx.subcategory || !c || c.subcategories.includes(tx.subcategory)) return tx;
+        const name = c.subcategories.find((x) => x.toLowerCase() === tx.subcategory!.toLowerCase());
+        return name ? { ...tx, subcategory: name } : tx;
+      }),
+    };
+  }
 
   return { month: combined || removed || pruned ? month : input, combined, removed, pruned, keys };
 }

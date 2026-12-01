@@ -130,6 +130,8 @@ export function combineCategories<M extends Pick<MonthRecord, 'categories' | 'tr
 /** "Future Getaways/Long trips" and "Future getaways" alike; "Haircut" and "Haircuts" the same. */
 export function sameLabel(a?: string, b?: string): boolean {
   if (!a || !b) return false;
+  // Plain words like "Miscellaneous" or "Other" are ignored when comparing names, so compare them as they are too.
+  if (a.trim().toLowerCase() === b.trim().toLowerCase()) return true;
   const x = words(a);
   const y = words(b);
   return sameWords(x, y) || within(x, y) || within(y, x);
