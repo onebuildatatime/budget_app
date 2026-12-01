@@ -34,6 +34,8 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
   const year = Number(monthId.slice(0, 4));
   const [extra, setExtra] = useState(0);
   const [showAll, setShowAll] = useState(false);
+  // The rest of the insights, out of the way until asked for.
+  const [more, setMore] = useState(false);
 
   const data = useMemo(() => {
     const lastMonth = addMonths(monthId, -1);
@@ -67,13 +69,27 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
   const monthIncome = current ? current.transactions.filter((x) => x.kind === 'income').reduce((s, x) => s + x.amount, 0) || Number(current.monthlyLimit) || 0 : 0;
   const income = monthIncome || data.income || 0;
   const changed = data.recurring.filter((r) => r.change !== 0);
+  const incomeOff = income > 0 && planned > 0 && Math.abs(income - planned) >= 1;
   // Price changes first; the full list when asked for.
   const recurringShown = showAll ? data.recurring : changed.length ? changed : data.recurring.slice(0, 3);
   const nextYear = year + 1;
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
-      <GoalsCard p={p} money={money} />
+      {(!!data.review || data.unusual.length > 0 || incomeOff || changed.length > 0) && <Group title={tr('Needs attention')} p={p} />}
+      {income > 0 && planned > 0 && Math.abs(income - planned) >= 1 && (
+        <Card p={p} icon="dollar-sign" title={tr('Income check')}>
+          <Text style={[t.body, { color: planned > income ? p.warning : p.text }]}>
+            {planned > income
+              ? tr('This month plans {planned}, {over} more than your income of {income}.', { planned: money(planned), over: money(planned - income), income: money(income) })
+              : income - planned < 1
+                ? tr('All of {income} has a job this month.', { income: money(income) })
+                : tr('This month plans {planned} of {income}: {left} not given a job yet.', { planned: money(planned), income: money(income), left: money(income - planned) })}
+          </Text>
+          {!monthIncome && data.income ? <Text style={[t.caption, { color: p.textTertiary }]}>{tr('Using your usual income ({amount}).', { amount: money(data.income) })}</Text> : null}
+        </Card>
+      )}
+
       {data.review && (
         <Card p={p} icon="check-square" title={tr('{month} in review', { month: getMonthLabel(data.lastMonth, appLocale()) })}>
           {data.review.over.map((c) => (
@@ -90,28 +106,6 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
         </Card>
       )}
 
-      {income > 0 && planned > 0 && Math.abs(income - planned) >= 1 && (
-        <Card p={p} icon="dollar-sign" title={tr('Income check')}>
-          <Text style={[t.body, { color: planned > income ? p.warning : p.text }]}>
-            {planned > income
-              ? tr('This month plans {planned}, {over} more than your income of {income}.', { planned: money(planned), over: money(planned - income), income: money(income) })
-              : income - planned < 1
-                ? tr('All of {income} has a job this month.', { income: money(income) })
-                : tr('This month plans {planned} of {income}: {left} not given a job yet.', { planned: money(planned), income: money(income), left: money(income - planned) })}
-          </Text>
-          {!monthIncome && data.income ? <Text style={[t.caption, { color: p.textTertiary }]}>{tr('Using your usual income ({amount}).', { amount: money(data.income) })}</Text> : null}
-        </Card>
-      )}
-
-      {data.yoy.length > 0 && (
-        <Card p={p} icon="trending-up" title={tr('This year vs last year')}>
-          {data.yoy.map((y) => (
-            <Row key={y.id} p={p} left={y.name} sub={`${money(y.before)} → ${money(y.now)}`} right={`${y.change > 0 ? '+' : ''}${y.change}%`} tone={(y.change > 0) !== /sav|invest|goal/i.test(`${y.id} ${y.name}`) ? 'warning' : 'positive'} />
-          ))}
-          <Text style={[t.caption, { color: p.textTertiary }]}>{tr('January to {month}, same months each year.', { month: getMonthLabel(monthId, appLocale()) })}</Text>
-        </Card>
-      )}
-
       {data.unusual.length > 0 && (
         <Card p={p} icon="alert-circle" title={tr('Unusual payments')}>
           {data.unusual.map((u) => (
@@ -120,7 +114,7 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
         </Card>
       )}
 
-      {data.recurring.length > 0 && (
+      {changed.length > 0 && (
         <Card p={p} icon="repeat" title={tr('Bills and subscriptions')} right={tr('{amount} a year', { amount: money(data.recurring.reduce((s, r) => s + r.yearly, 0)) })}>
           {changed.length > 0 && (
             <Text style={[t.caption, { color: p.warning, marginBottom: space.xs }]}>
@@ -138,17 +132,7 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
         </Card>
       )}
 
-      {data.trips.trips.length > 0 && (
-        <Card p={p} icon="map" title={tr('Trips')}>
-          <Text style={[t.body, { color: p.text }]}>
-            {tr('A trip costs you about {amount}, about {n} a year. Setting aside {monthly} a month covers them.', { amount: money(data.trips.average), n: data.trips.perYear, monthly: money(data.trips.monthly) })}
-          </Text>
-          {data.trips.trips.slice(0, 5).map((x) => (
-            <Row key={x.name} p={p} left={x.name} right={money(x.cost)} />
-          ))}
-        </Card>
-      )}
-
+      <Group title={tr('Coming up')} p={p} />
       {data.season.expensive.length > 0 && (
         <Card p={p} icon="calendar" title={tr('Expensive months')}>
           {data.season.expensive.map((m) => (
@@ -160,6 +144,18 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
         </Card>
       )}
 
+      {data.trips.trips.length > 0 && (
+        <Card p={p} icon="map" title={tr('Trips')}>
+          <Text style={[t.body, { color: p.text }]}>
+            {tr('A trip costs you about {amount}, about {n} a year. Setting aside {monthly} a month covers them.', { amount: money(data.trips.average), n: Math.round(data.trips.perYear), monthly: money(data.trips.monthly) })}
+          </Text>
+          {data.trips.trips.slice(0, 5).map((x) => (
+            <Row key={x.name} p={p} left={x.name} right={money(x.cost)} />
+          ))}
+        </Card>
+      )}
+
+      <GoalsCard p={p} money={money} />
       {goals.length > 0 && (
         <Card p={p} icon="target" title={tr('Goals: what if')}>
           <View style={styles.stepper}>
@@ -191,6 +187,41 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
         </Card>
       )}
 
+      <YearPlanCard year={nextYear} p={p} />
+
+      <Pressable onPress={() => setMore((v) => !v)} style={styles.more} accessibilityRole="button" accessibilityState={{ expanded: more }}>
+        <Text style={[t.bodyStrong, { color: p.accent }]}>{more ? tr('Show less') : tr('More insights')}</Text>
+        <Feather name={more ? 'chevron-up' : 'chevron-down'} size={18} color={p.accent} />
+      </Pressable>
+      {more && (
+        <>
+      {data.yoy.length > 0 && (
+        <Card p={p} icon="trending-up" title={tr('This year vs last year')}>
+          {data.yoy.map((y) => (
+            <Row key={y.id} p={p} left={y.name} sub={`${money(y.before)} → ${money(y.now)}`} right={`${y.change > 0 ? '+' : ''}${y.change}%`} tone={(y.change > 0) !== /sav|invest|goal/i.test(`${y.id} ${y.name}`) ? 'warning' : 'positive'} />
+          ))}
+          <Text style={[t.caption, { color: p.textTertiary }]}>{tr('January to {month}, same months each year.', { month: getMonthLabel(monthId, appLocale()) })}</Text>
+        </Card>
+      )}
+
+      {changed.length === 0 && data.recurring.length > 0 && (
+        <Card p={p} icon="repeat" title={tr('Bills and subscriptions')} right={tr('{amount} a year', { amount: money(data.recurring.reduce((s, r) => s + r.yearly, 0)) })}>
+          {changed.length > 0 && (
+            <Text style={[t.caption, { color: p.warning, marginBottom: space.xs }]}>
+              {changed.map((r) => (r.change > 0 ? tr('{name} up {amount}', { name: r.name, amount: money(r.change) }) : tr('{name} down {amount}', { name: r.name, amount: money(-r.change) }))).join(' · ')}
+            </Text>
+          )}
+          {recurringShown.map((r) => (
+            <Row key={r.name} p={p} left={r.name} sub={tr('{amount} a month · {n} months', { amount: money(r.typical), n: r.months })} right={money(r.yearly)} />
+          ))}
+          {data.recurring.length > recurringShown.length || showAll ? (
+            <Pressable onPress={() => setShowAll((x) => !x)} hitSlop={8}>
+              <Text style={[t.caption, { color: p.accent, fontWeight: '600', marginTop: space.xs }]}>{showAll ? tr('Show less') : tr('Show all {n}', { n: data.recurring.length })}</Text>
+            </Pressable>
+          ) : null}
+        </Card>
+      )}
+
       {data.places.length > 0 && (
         <Card p={p} icon="shopping-bag" title={tr('Where you spend most')}>
           {data.places.map((x) => (
@@ -206,7 +237,8 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
         </Card>
       )}
 
-      <YearPlanCard year={nextYear} p={p} />
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -282,6 +314,10 @@ function YearPlanCard({ year, p }: { year: number; p: Palette }) {
   );
 }
 
+function Group({ title, p }: { title: string; p: Palette }) {
+  return <Text style={[t.overline, styles.group, { color: p.textSecondary }]}>{title}</Text>;
+}
+
 /** Goals still in progress: how far each is, and what it needs a month to arrive on time. */
 function GoalsCard({ p, money }: { p: Palette; money: (n: number) => string }) {
   const goals = useBudgetStore((s) => s.goals);
@@ -341,6 +377,8 @@ function Row({ p, left, sub, right, tone }: { p: Palette; left: string; sub?: st
 }
 
 const styles = StyleSheet.create({
+  group: { paddingHorizontal: space.xl, marginTop: space.lg, marginBottom: space.xs },
+  more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, paddingVertical: space.lg },
   hint: { marginHorizontal: space.lg, marginTop: space.xl },
   card: { marginHorizontal: space.lg, marginTop: space.lg, padding: space.lg, borderRadius: 18, borderWidth: 1, gap: space.sm },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

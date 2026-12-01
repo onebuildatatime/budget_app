@@ -5,7 +5,7 @@ import { MonthSignature, YearSignature, categoryColors } from './LookCharts';
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
-import { addMonths, currency, currencyWhole, transactionLabel, type MonthRecord, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
+import { addMonths, compareMonthIds, currency, currencyWhole, transactionLabel, type MonthRecord, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
 import { formatTripRange, monthPeriod, tripPeriod, budgetMonthFor } from '../logic/period';
 import { categoryChanges, categoryShares, dailyTotals } from '../logic/trends';
 import { categoryYears, yearFlow, yearMonths, yearPatterns, type YearPatterns } from '../logic/yearInsights';
@@ -555,8 +555,14 @@ function YearSearch({ months, year, money, p }: { months: MonthRecord[]; year: n
 function CategoryYearSheet({ row, year, money, p, onClose }: { row: CategoryYear | null; year: number; money: (n: number) => string; p: Palette; onClose: () => void }) {
   const max = row ? Math.max(1, ...row.months.map((m) => Math.max(m.planned, m.spent))) : 1;
   const short = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'narrow' });
+  const [picked, setPicked] = useState<string | null>(null);
+  // How the months went: over in how many, and by how much usually (the median overshoot).
+  const planned = row ? row.months.filter((m) => m.planned > 0 && (m.spent > 0 || compareMonthIds(m.monthId, budgetMonthFor()) <= 0)) : [];
+  const overs = planned.filter((m) => isOver(m.spent, m.planned)).map((m) => m.spent - m.planned).sort((a, b) => a - b);
+  const usualOver = overs.length ? overs[Math.floor(overs.length / 2)] : 0;
+  const pickedMonth = row?.months.find((m) => m.monthId === picked);
   return (
-    <Sheet visible={!!row} onClose={onClose}>
+    <Sheet visible={!!row} onClose={() => { setPicked(null); onClose(); }}>
       {row && (
         <ScrollView contentContainerStyle={styles.sheet}>
           <View style={styles.line}>
@@ -587,11 +593,18 @@ function CategoryYearSheet({ row, year, money, p, onClose }: { row: CategoryYear
           </View>
 
           <Text style={[t.overline, { color: p.textSecondary, marginTop: space.lg }]}>{tr('By month')}</Text>
+          {planned.length > 1 && (
+            <Text style={[t.bodyStrong, { color: overs.length ? p.text : p.positive, marginTop: space.xs }]}>
+              {overs.length
+                ? tr('Over in {n} of {total} months, usually by {amount}', { n: overs.length, total: planned.length, amount: money(Math.round(usualOver)) })
+                : tr('Within budget every month')}
+            </Text>
+          )}
           <View style={[styles.chart, { paddingHorizontal: 0 }]}>
             {row.months.map((m) => {
               const over = isOver(m.spent, m.planned);
               return (
-                <View key={m.monthId} style={styles.column}>
+                <Pressable key={m.monthId} style={[styles.column, picked === m.monthId && { opacity: 1 }, picked && picked !== m.monthId && { opacity: 0.45 }]} onPress={() => setPicked(picked === m.monthId ? null : m.monthId)} accessibilityRole="button" accessibilityLabel={getMonthLabel(m.monthId, appLocale())}>
                   <Text style={[t.caption, { fontSize: 9, color: over ? p.negative : p.textTertiary }]} numberOfLines={1}>
                     {m.spent > 0 ? Math.round(m.spent) : ''}
                   </Text>
@@ -601,10 +614,21 @@ function CategoryYearSheet({ row, year, money, p, onClose }: { row: CategoryYear
                     <View style={[styles.bar, styles.front, { height: Math.max(m.spent > 0 ? 2 : 0, (m.spent / max) * 110), backgroundColor: over ? p.negative : p.accent }]} />
                   </View>
                   <Text style={[t.caption, { color: p.textSecondary, fontSize: 11 }]}>{short(m.monthId)}</Text>
-                </View>
+                </Pressable>
               );
             })}
           </View>
+          {pickedMonth && (
+            <View style={[styles.picked, { backgroundColor: p.fill }]}>
+              <Text style={[t.bodyStrong, { color: p.text }]}>{getMonthLabel(pickedMonth.monthId, appLocale())}</Text>
+              <Text style={[t.caption, { color: p.textSecondary }]}>
+                {pickedMonth.planned > 0
+                  ? tr('{spent} of {planned}', { spent: money(pickedMonth.spent), planned: money(pickedMonth.planned) })
+                  : tr('{amount} spent', { amount: money(pickedMonth.spent) })}
+                {pickedMonth.planned > 0 && pickedMonth.spent > pickedMonth.planned + 0.005 ? ` · ${tr('{amount} over', { amount: money(pickedMonth.spent - pickedMonth.planned) })}` : ''}
+              </Text>
+            </View>
+          )}
 
           {row.subcategories.length > 0 && (
             <>
@@ -772,6 +796,7 @@ const styles = StyleSheet.create({
   budgetMark: { position: 'absolute', top: 0, bottom: 0, width: 2 },
   monthBudget: { position: 'absolute', left: '8%', right: '8%', height: 2, borderRadius: 1, opacity: 0.7, zIndex: 2 },
   stackBar: { flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', gap: 2 },
+  picked: { marginTop: space.sm, padding: space.md, borderRadius: 12, gap: 2 },
   compactRow: { paddingHorizontal: space.xl, paddingVertical: space.sm + 2, gap: 6 },
   compactTrack: { height: 6, borderRadius: 3, overflow: 'hidden', marginLeft: 17 },
   story: { paddingHorizontal: space.xl, paddingBottom: space.md, flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
