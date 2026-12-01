@@ -112,10 +112,17 @@ export function usualSpending(months: MonthRecord[], category: Pick<Category, 'n
 /**
  * Where a category ends the month at its current pace, once enough of the month has passed to tell.
  * Null early in the month, or when nothing is spent.
+ *
+ * With the month's `payments`, only everyday spending is projected: a one-off (a quarter of the budget or more,
+ * like rent, a transfer home or a savings top-up) is paid once and won't happen again, so it counts as it is.
+ * A category paid only in one-offs has no pace.
  */
-export function paceForecast(spent: number, planned: number, progress: number | null): { projected: number; over: number } | null {
+export function paceForecast(spent: number, planned: number, progress: number | null, payments?: number[]): { projected: number; over: number } | null {
   if (progress === null || progress < 0.25 || progress >= 1 || spent <= 0 || planned <= 0) return null;
-  const projected = spent / progress;
+  const lumps = payments ? payments.filter((a) => a >= planned * 0.25).reduce((sum, a) => sum + a, 0) : 0;
+  const everyday = spent - lumps;
+  if (payments && everyday <= 0) return null;
+  const projected = lumps + everyday / progress;
   return { projected: round(projected), over: round(projected - planned) };
 }
 

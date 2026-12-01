@@ -37,6 +37,7 @@ import { TemplateSheet } from './TemplateSheet';
 import { tr, trn } from '../i18n';
 import { usualSpending } from '../logic/smart';
 import { appLocale } from '../logic/locale';
+import { combineCategories, duplicateCategories } from '../logic/sameCategory';
 
 const bucketLabel = (bucket: CategoryBucket) =>
   bucket === 'needs' ? tr('Needs') : bucket === 'wants' ? tr('Wants') : tr('Savings');
@@ -59,6 +60,8 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
   const [templateOpen, setTemplateOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // Categories folded into another while editing: dropped id -> kept id. Their payments move on save.
+  const [moves, setMoves] = useState<Record<string, string>>({});
 
   if (!month) return null;
 
@@ -69,11 +72,54 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
 
   const back = () => (dirty ? setDiscardOpen(true) : onBack());
 
+  // A draft back to a category, keeping what the editor doesn't show (a yearly file's key and rows), so the
+  // category stays linked to its history in other months.
+  const toCategory = (d: DraftCategory) => {
+    const before = month.categories.find((c) => c.id === d.id);
+    return {
+      ...fromDraft(d),
+      ...(before?.key ? { key: before.key } : {}),
+      ...(before?.raw ? { raw: before.raw } : {}),
+      ...(before?.subRaw ? { subRaw: before.subRaw } : {}),
+    };
+  };
+  const movedTo = (id: string) => {
+    let to = id;
+    for (let i = 0; moves[to] && i < 10; i += 1) to = moves[to];
+    return to;
+  };
+  const transactions = Object.keys(moves).length
+    ? month.transactions.map((tx) => (moves[tx.categoryId] ? { ...tx, categoryId: movedTo(tx.categoryId) } : tx))
+    : month.transactions;
+  const duplicates = isTrip ? [] : duplicateCategories({ categories: cats.map(toCategory), transactions });
+
+  const combine = (keepId: string, dropId: string) => {
+    const combined = combineCategories({ categories: cats.map(toCategory), transactions }, keepId, dropId);
+    const kept = combined.categories.find((c) => c.id === keepId);
+    if (!kept) return;
+    setCats((current) => current.filter((c) => c.id !== dropId).map((c) => (c.id === keepId ? toDraft(kept) : c)));
+    setMoves((current) => ({ ...current, [dropId]: keepId }));
+    setEditing(null);
+    triggerHaptic('success');
+  };
+
+  const combineAll = () => {
+    let draft = { categories: cats.map(toCategory), transactions };
+    const moved: Record<string, string> = {};
+    for (const d of duplicates) {
+      draft = combineCategories(draft, d.keep.id, d.drop.id);
+      moved[d.drop.id] = d.keep.id;
+    }
+    setCats(draft.categories.map(toDraft));
+    setMoves((current) => ({ ...current, ...moved }));
+    triggerHaptic('success');
+  };
+
   const save = () => {
     updateState({
       months: months.map((m) =>
         m.id === month.id
-          ? { ...m, monthlyLimit: String(incomeValue), categories: cats.map(fromDraft), updatedAt: Date.now() }
+          ? { ...m, monthlyLimit: String(incomeValue), categories: cats.map(toCategory), transactions, updatedAt: Date.now() }
           : m,
       ),
     });
@@ -149,6 +195,34 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
               {tr('{spent} of {planned} assigned', { spent: currency(assigned, currencyCode), planned: currency(incomeValue, currencyCode) })}
             </Text>
           </View>
+
+          {duplicates.length > 0 && (
+            <View style={[styles.duplicates, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
+              <Text style={[t.bodyStrong, { color: p.text }]}>
+                {trn(duplicates.length, 'This looks like a duplicate', 'These look like duplicates')}
+              </Text>
+              <Text style={[t.caption, { color: p.textSecondary, marginTop: 2, marginBottom: space.sm }]}>
+                {tr('Combining moves the payments over and keeps the larger budget.')}
+              </Text>
+              {duplicates.map((d) => (
+                <View key={d.drop.id} style={styles.duplicateRow}>
+                  <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={2}>
+                    {d.drop.name.trim().toLowerCase() === d.keep.name.trim().toLowerCase()
+                      ? tr('{name}, listed twice', { name: d.keep.name })
+                      : tr('{drop} into {keep}', { drop: d.drop.name, keep: d.keep.name })}
+                  </Text>
+                  <Pressable onPress={() => combine(d.keep.id, d.drop.id)} hitSlop={8} accessibilityRole="button">
+                    <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Combine')}</Text>
+                  </Pressable>
+                </View>
+              ))}
+              {duplicates.length > 1 && (
+                <Pressable onPress={combineAll} style={styles.combineAll} accessibilityRole="button">
+                  <Text style={[t.bodyStrong, { color: p.accent }]}>{tr('Combine all')}</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
 
           {(isTrip ? (['wants'] as const) : categoryBucketOrder).map((bucket) => {
             const inBucket = isTrip ? cats : cats.filter((c) => c.bucket === bucket);
@@ -242,6 +316,8 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
         category={editing}
         currencyCode={currencyCode}
         onSave={saveCategory}
+        others={cats.filter((c) => c.id !== editing?.id && !editing?.isNew).map((c) => ({ id: c.id, name: c.name }))}
+        onCombine={(intoId) => editing && combine(intoId, editing.id)}
         onDelete={(id) => {
           setCats((current) => current.filter((c) => c.id !== id));
           setEditing(null);
@@ -306,6 +382,9 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
 }
 
 const styles = StyleSheet.create({
+  duplicates: { marginHorizontal: space.xl, marginTop: space.lg, padding: space.lg, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
+  combineAll: { alignItems: 'center', paddingTop: space.md },
+  duplicateRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.xs },
   deleteMonth: { alignItems: 'center', paddingVertical: space.lg },
   usualRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 4 },
   incomeRow: {

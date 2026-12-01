@@ -1,3 +1,4 @@
+import { matchingCategory } from './sameCategory';
 import { createId, getMonthId, type AppPreferences, type Category, type MonthRecord } from '../../budgetModel';
 
 export type BudgetKind = 'monthly' | 'trip';
@@ -87,7 +88,7 @@ export type MergeMode = 'replace' | 'add';
 /**
  * Merges another budget's months into `target`. Months only in the source are added as they are. A month in both is
  * either replaced by the source's version, or gets the source's payments that it doesn't have yet: matched to its
- * categories by key or name (a missing category is added), skipping ones already there (same import id, or same
+ * categories by key, name or likeness (a missing category is added), skipping ones already there (same import id, or same
  * day, amount and category). Budgets of months in both are kept in "add" mode.
  */
 export function mergeBookMonths(target: MonthRecord[], source: MonthRecord[], mode: MergeMode) {
@@ -109,7 +110,8 @@ export function mergeBookMonths(target: MonthRecord[], source: MonthRecord[], mo
     }
     let categories = existing.categories;
     const transactions = [...existing.transactions];
-    const byIdentity = (c: Category) => categories.find((x) => identity(x) === identity(c));
+    // Same key or name first; else the category most like it ("Fixed and Recurring" is "Recurring").
+    const byIdentity = (c: Category) => categories.find((x) => identity(x) === identity(c)) ?? matchingCategory(categories, c);
     for (const tx of from.transactions) {
       const sourceCategory = from.categories.find((c) => c.id === tx.categoryId);
       let categoryId = tx.categoryId;

@@ -325,7 +325,7 @@ export function CategoryRows({
     const over = !noBudget && s.left < 0;
     const ahead = layout.paceMarker && progress !== null && !over && s.ratio > progress + 0.15;
     // Where this category ends the month at its current pace, when that's clearly over its budget.
-    const pace = !over ? paceForecast(s.spent, s.category.planned, progress) : null;
+    const pace = !over ? paceForecast(s.spent, s.category.planned, progress, s.transactions.filter((x) => x.kind !== 'income').map((x) => x.amount)) : null;
     const paceOver = pace && pace.over > Math.max(5, s.category.planned * 0.05) ? pace.over : 0;
     const leftLabel = noBudget ? tr('No budget set yet') : over ? tr('{amount} over', { amount: money(-s.left) }) : tr('{amount} left', { amount: money(s.left) });
     const tint = iconTints(p)[index % 3];

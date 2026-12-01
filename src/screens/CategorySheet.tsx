@@ -80,16 +80,22 @@ export function CategorySheet({
   onSave,
   onDelete,
   onClose,
+  others = [],
+  onCombine,
 }: {
   category: DraftCategory | null;
   currencyCode: string;
   onSave: (category: DraftCategory) => void;
   onDelete: (id: string) => void;
   onClose: () => void;
+  /** Other categories this one can be folded into. */
+  others?: { id: string; name: string }[];
+  onCombine?: (intoId: string) => void;
 }) {
   const p = usePalette();
   const [draft, setDraft] = useState<DraftCategory | null>(category);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [combining, setCombining] = useState(false);
   const [linkingSub, setLinkingSub] = useState<string | null>(null);
   const goals = useBudgetStore((s) => s.goals);
   const isTrip = useActiveBook()?.kind === 'trip';
@@ -98,6 +104,7 @@ export function CategorySheet({
   useEffect(() => {
     setDraft(category);
     setConfirmDelete(false);
+    setCombining(false);
   }, [category]);
 
   if (!draft) return <Sheet visible={false} onClose={onClose}>{null}</Sheet>;
@@ -236,6 +243,27 @@ export function CategorySheet({
           </>
         )}
 
+        {!draft.isNew && onCombine && others.length > 0 && (
+          <>
+            <Pressable onPress={() => setCombining((v) => !v)} style={styles.combine} accessibilityRole="button">
+              <Feather name="git-merge" size={16} color={p.accent} />
+              <Text style={[t.body, { color: p.accent }]}>{tr('Combine with another category')}</Text>
+            </Pressable>
+            {combining && (
+              <>
+                <Text style={[t.caption, { color: p.textTertiary, marginBottom: space.sm }]}>
+                  {tr('Its payments and subcategories move to the one you pick.')}
+                </Text>
+                <View style={styles.combineChips}>
+                  {others.map((o) => (
+                    <Chip key={o.id} label={o.name} selected={false} onPress={() => onCombine(o.id)} />
+                  ))}
+                </View>
+              </>
+            )}
+          </>
+        )}
+
         <View style={styles.actions}>
           <Button label={draft.isNew ? tr('Add category') : tr('Done')} onPress={() => onSave(draft)} disabled={!canSave} />
           {!draft.isNew && (
@@ -255,6 +283,8 @@ export function CategorySheet({
 }
 
 const styles = StyleSheet.create({
+  combine: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.md, marginTop: space.md },
+  combineChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   content: { paddingHorizontal: space.xl, paddingBottom: space.md },
   titleRow: {
     flexDirection: 'row',

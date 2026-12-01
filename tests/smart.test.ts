@@ -29,6 +29,8 @@ test('a category usually takes the median of its last months, and the pace tells
   assert.equal(usualSpending(history, { name: 'Lifestyle and Flex' }, '2026-02'), null, 'one month is not a habit');
   assert.deepEqual(paceForecast(150, 300, 0.4), { projected: 375, over: 75 });
   assert.equal(paceForecast(150, 300, 0.1), null, 'too early to tell');
+  assert.equal(paceForecast(334, 334, 0.3, [334]), null, 'a transfer paid once has no pace');
+  assert.deepEqual(paceForecast(240, 400, 0.4, [200, 20, 20]), { projected: 300, over: -100 }, 'only the everyday part is projected');
 });
 
 import { recurringPayments, unusualPayments, yearOverYear, goalReachedBy, favourites, yearPlanFromHistory, weeklySummaryText } from '../src/logic/smart';
