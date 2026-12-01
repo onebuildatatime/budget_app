@@ -49,9 +49,21 @@ export function dailyPlan(month: MonthRecord, period: Period, today = new Date()
   const envelopes = month.categories.filter((c) => !isFixed(c)).map(summary);
   const fixedIds = new Set(bills.map((b) => b.category.id));
 
-  // Spending that isn't a bill or saving: anything in an envelope or not in a category.
-  const flexible = expenses.filter((tx) => !fixedIds.has(tx.categoryId));
-  const flexibleBudget = envelopes.reduce((sum, e) => sum + e.category.planned, 0);
+  // A planned payment isn't day-to-day spending: a quarter or more of its envelope, or exactly its subcategory's
+  // plan (rent, a transfer home, the month's big shop). It comes off the envelope money like a bill, and stays out
+  // of the daily chart, so a month that starts with planned payments doesn't look like a spree.
+  const byId = new Map(month.categories.map((c) => [c.id, c]));
+  const planned = (tx: (typeof expenses)[number]) => {
+    const c = byId.get(tx.categoryId);
+    if (!c || c.planned <= 0) return false;
+    const line = tx.subcategory ? c.subcategoryBudgets?.[tx.subcategory] : undefined;
+    return tx.amount >= c.planned * 0.25 || (line !== undefined && line > 0 && Math.abs(tx.amount - line) < 0.005);
+  };
+  const inEnvelopes = expenses.filter((tx) => !fixedIds.has(tx.categoryId));
+  const plannedPaid = inEnvelopes.filter(planned).reduce((sum, tx) => sum + tx.amount, 0);
+  // Spending that isn't a bill, saving or planned payment: anything else in an envelope or not in a category.
+  const flexible = inEnvelopes.filter((tx) => !planned(tx));
+  const flexibleBudget = Math.max(0, envelopes.reduce((sum, e) => sum + e.category.planned, 0) - plannedPaid);
   const flexibleSpent = flexible.reduce((sum, tx) => sum + tx.amount, 0);
   const spentOn = (key: string) => flexible.filter((tx) => toDateKey(new Date(tx.happenedAt)) === key).reduce((sum, tx) => sum + tx.amount, 0);
 

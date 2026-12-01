@@ -263,6 +263,8 @@ export const hi: Dictionary = {
   "Categories": "श्रेणियाँ",
   "Subcategories": "उप-श्रेणियाँ",
   "Subcategory": "उपश्रेणी",
+  "{amount} extra saved": "{amount} ज़्यादा बचत",
+  "{amount} not saved": "{amount} की बचत नहीं हुई",
   "Backups": "बैकअप",
   "Automatic, daily": "अपने आप, रोज़",
   "Back up or restore everything": "सब कुछ बैकअप या रीस्टोर करें",

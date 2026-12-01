@@ -60,7 +60,8 @@ export function TodayHome({
   const over = plan.safeToday < 0;
   const short = totalDays <= SHORT_PERIOD;
   const barHeight = short ? SHORT_BAR_HEIGHT : BAR_HEIGHT;
-  const max = Math.max(plan.baseAllowance * 1.45, ...plan.days.map((d) => d ?? 0), 1);
+  // The daily share sits at a steady height; one big day caps at the top instead of flattening every other day.
+  const max = Math.max(plan.baseAllowance * 1.8, 1);
   const lineBottom = Math.min(barHeight, (plan.baseAllowance / max) * barHeight);
   const trip = tripName !== undefined;
   const bigText = money(Math.abs(plan.safeToday));
@@ -120,16 +121,15 @@ export function TodayHome({
                       flex: 1,
                       borderRadius: short ? 8 : 3,
                       height: future ? lineBottom : Math.max(short ? 6 : 4, (Math.min(value, max) / max) * barHeight),
+                      // Days to come: a soft preview of each day's share.
                       backgroundColor: future
-                        ? 'transparent'
+                        ? withAlpha(p.onHero.startsWith('#') ? p.onHero : '#FFFFFF', 0.1)
                         : isToday
                           ? p.heroAmount
                           : value > plan.baseAllowance
                             ? '#F2B45A'
                             : withAlpha(p.heroAmount.startsWith('#') ? p.heroAmount : '#FFFFFF', 0.45),
-                      borderWidth: future ? 1.5 : 0,
-                      borderStyle: 'dashed',
-                      borderColor: withAlpha(p.onHero.startsWith('#') ? p.onHero : '#FFFFFF', 0.25),
+
                     }}
                   />
                 );
@@ -158,14 +158,15 @@ export function TodayHome({
           </View>
 
           <Text style={[t.body, styles.heroNote, { color: p.onHero, marginTop: 18 }]}>
-            {plan.todayIndex > 0
+            {plan.todayIndex >= 3
               ? trn(plan.todayIndex, 'Under on {under} of {n} day.', 'Under on {under} of {n} days.', { under: String(plan.daysUnder) }) + ' '
               : ''}
             {tr('Spend less today and tomorrow’s share goes up.')}
           </Text>
         </View>
 
-        {plan.todayIndex > 0 && <View style={[styles.card, styles.forecast, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
+        {/* A forecast needs a few days of spending to mean anything. */}
+        {plan.todayIndex >= 5 && <View style={[styles.card, styles.forecast, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
           <View style={[styles.icon, { backgroundColor: plan.forecast >= 0 ? p.tint : p.warningTint }]}>
             <Feather name={plan.forecast >= 0 ? 'trending-up' : 'trending-down'} size={22} color={plan.forecast >= 0 ? p.positive : p.onWarningTint} />
           </View>
@@ -292,12 +293,14 @@ function EnvelopeTile({
 }) {
   const { category, left } = envelope;
   const share = category.planned > 0 ? Math.max(0, Math.min(1, left / category.planned)) : 0;
-  const low = left < 0 || share < 0.15;
-  const amountColor = left < 0 ? p.negative : low ? p.onWarningTint : p.text;
+  // Paid exactly as planned (a transfer, a gift fund): done, not running low.
+  const done = category.planned > 0 && Math.abs(left) < 0.005;
+  const low = !done && (left < 0 || share < 0.15);
+  const amountColor = left < 0 ? p.negative : low ? p.onWarningTint : done ? p.positive : p.text;
   const perDay = tr('{amount} a day', { amount: money(Math.max(left, 0) / Math.max(daysLeft, 1)) });
   const amount = (
     <Text style={[t.number, styles.tileAmount, wide && { fontSize: 24 }, { color: amountColor }]} adjustsFontSizeToFit numberOfLines={1}>
-      {left < 0 ? tr('{amount} over', { amount: money(-left) }) : money(left)}
+      {left < 0 ? tr('{amount} over', { amount: money(-left) }) : done ? tr('Done') : money(left)}
     </Text>
   );
   return (

@@ -27,6 +27,10 @@ export type Palette = {
   tint: string;
   warningTint: string;
   onWarningTint: string;
+  /** Chart colours for categories, in a fixed order, made from the look's own hues. */
+  series: string[];
+  /** Chart colour for everything past the named categories. */
+  seriesOther: string;
   dark: boolean;
 };
 
@@ -43,7 +47,7 @@ type Optional =
   | 'tint'
   | 'warningTint'
   | 'onWarningTint';
-type Colors = Omit<Palette, Optional | 'dark'> & Partial<Pick<Palette, Optional>>;
+type Colors = Omit<Palette, Optional | 'dark' | 'series' | 'seriesOther'> & Partial<Pick<Palette, Optional>>;
 
 /** How Home is laid out in a look: its summary card and how categories are listed. */
 export type HomeLayout = {
@@ -290,6 +294,20 @@ function withAlpha(hex: string, alpha: number) {
   return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
+/**
+ * Chart colours per look, led by the look's own accent. Red and green are left out: in this app they mean over
+ * budget and on track, so a category drawn in them would read as a verdict. Each set was checked for colour-blind
+ * separation and contrast against the look's card colour (dataviz validate_palette, adjacent pairs).
+ */
+const chartColors: Record<LookId, { light?: string[]; dark: string[] }> = {
+  circle: { light: ['#C86F35', '#6250d6', '#1baf7a', '#eda100', '#e87ba4', '#2a78d6'], dark: ['#D9782F', '#9085e9', '#199e70', '#c98500', '#d55181', '#3987e5'] },
+  refined: { light: ['#2a78d6', '#C86F35', '#6250d6', '#1baf7a', '#eda100', '#e87ba4'], dark: ['#3987e5', '#D9782F', '#9085e9', '#199e70', '#c98500', '#d55181'] },
+  copper: { dark: ['#C98042', '#3987e5', '#b38a00', '#199e70', '#9085e9', '#d55181'] },
+  midnight: { dark: ['#D86F48', '#2895B5', '#c98500', '#199e70', '#9085e9', '#d55181'] },
+  evergreen: { dark: ['#B58A10', '#9085e9', '#199e70', '#3987e5', '#D9782F', '#d55181'] },
+  forest: { light: ['#4F8A1E', '#2a78d6', '#eb6834', '#6250d6', '#e87ba4', '#1baf7a'], dark: ['#76A022', '#3987e5', '#d55181', '#D9782F', '#9085e9', '#199e70'] },
+};
+
 export function paletteFor(lookId: LookId, phoneDark: boolean): Palette {
   const look = looks[lookId] ?? looks.circle;
   const dark = phoneDark || !look.light;
@@ -308,6 +326,8 @@ export function paletteFor(lookId: LookId, phoneDark: boolean): Palette {
     tint: colors.tint ?? withAlpha(colors.positive, 0.18),
     warningTint: colors.warningTint ?? withAlpha(colors.warning, 0.18),
     onWarningTint: colors.onWarningTint ?? colors.warning,
+    series: (dark ? chartColors[lookId]?.dark : chartColors[lookId]?.light) ?? chartColors.circle.dark,
+    seriesOther: withAlpha(colors.textTertiary, 0.7),
     dark,
   };
 }

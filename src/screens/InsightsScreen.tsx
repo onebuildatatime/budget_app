@@ -25,8 +25,6 @@ import { PlanView } from './PlanView';
 type View_ = 'overview' | 'month' | 'year' | 'plan';
 const CHART = 120;
 /** Colours for categories in the year charts, the same category keeping its colour in each; the last is "other". */
-const SERIES = ['#4E79A7', '#E15759', '#59A14F', '#F28E2B', '#B07AA1', '#76B7B2', '#EDC948', '#FF9DA7', '#9C755F'];
-const OTHER = '#9AA0A6';
 
 /**
  * Insights: how a month went (compared with the one before, by category and by day) with all its transactions,
@@ -312,8 +310,20 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
   const flow = useMemo(() => yearFlow(allMonths, year), [allMonths, year]);
   const split = useMemo(() => monthsByCategory(allMonths, year, 7), [allMonths, year]);
   const spending = categories.filter((c) => c.spent > 0);
-  // One colour per category, by its place in the year's spending, used by every chart below.
-  const colors = useMemo(() => new Map(spending.map((c, i) => [c.name, SERIES[i % SERIES.length]])), [spending]);
+  // One colour per category for good: the look's chart colours go to the categories with the most spending over
+  // all your history, so a category keeps its colour from year to year. The rest share a neutral grey.
+  const colors = useMemo(() => {
+    const total = new Map<string, number>();
+    for (const m of allMonths) {
+      const names = new Map(m.categories.map((c) => [c.id, c.name]));
+      for (const tx of m.transactions) {
+        const name = tx.kind === 'income' ? undefined : names.get(tx.categoryId);
+        if (name) total.set(name, (total.get(name) ?? 0) + tx.amount);
+      }
+    }
+    const ranked = [...total.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+    return new Map(ranked.slice(0, p.series.length).map((name, i) => [name, p.series[i]]));
+  }, [allMonths, p.series]);
   const budgeted = categories.reduce((sum, c) => sum + c.planned, 0);
   const left = budgeted - totals.spent;
 
@@ -335,7 +345,7 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
         <View style={styles.stats}>
           <Stat label={tr('Spent')} value={money(totals.spent)} p={p} />
           <Stat label={tr('Budgeted')} value={budgeted > 0 ? money(budgeted) : '–'} p={p} />
-          <Stat label={budgeted > 0 && left < 0 ? tr('Over') : tr('Left')} value={budgeted > 0 ? money(Math.abs(left)) : '–'} p={p} />
+          <Stat label={budgeted > 0 && left < 0 ? tr('Over') : tr('Left')} value={budgeted > 0 ? money(Math.abs(left)) : '–'} color={budgeted > 0 && left < 0 ? p.heroNegative : undefined} p={p} />
         </View>
         <SpendSplit flow={flow} p={p} />
         <Text style={[t.caption, { color: p.onHeroMuted, marginTop: space.sm }]}>
@@ -347,7 +357,7 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
         <>
           <SectionLabel>{tr('Where the money went')}</SectionLabel>
           {categories.map((c) => (
-            <CategoryYearRow key={c.id} row={c} color={colors.get(c.name) ?? OTHER} money={money} p={p} onPress={() => setOpenCategory(c.id)} />
+            <CategoryYearRow key={c.id} row={c} color={colors.get(c.name) ?? p.seriesOther} money={money} p={p} onPress={() => setOpenCategory(c.id)} />
           ))}
         </>
       )}
@@ -673,9 +683,9 @@ function limitChildren(limit: number | undefined, fragment: React.ReactElement<{
 /** The year's spending split into needs, wants and savings, as one slim bar with a legend. */
 function SpendSplit({ flow, p }: { flow: YearFlow; p: Palette }) {
   const parts = [
-    { key: 'needs', label: tr('Needs'), value: flow.needs, color: '#4E79A7' },
-    { key: 'wants', label: tr('Wants'), value: flow.wants, color: '#F28E2B' },
-    { key: 'savings', label: tr('Savings'), value: flow.savings, color: '#59A14F' },
+    { key: 'needs', label: tr('Needs'), value: flow.needs, color: p.series[0] },
+    { key: 'wants', label: tr('Wants'), value: flow.wants, color: p.series[1] },
+    { key: 'savings', label: tr('Savings'), value: flow.savings, color: p.series[2] },
   ].filter((x) => x.value > 0);
   const total = parts.reduce((sum, x) => sum + x.value, 0);
   if (!total) return null;
@@ -708,8 +718,8 @@ function MonthsByCategory({ split, colors, money, p }: { split: ReturnType<typeo
             <View key={m.monthId} style={styles.column} accessible accessibilityLabel={`${getMonthLabel(m.monthId, appLocale())}: ${money(sum)}`}>
               <View style={[styles.barArea, { height: CHART }]}>
                 <View style={{ width: '80%', borderRadius: 4, overflow: 'hidden', height: (sum / max) * CHART, flexDirection: 'column-reverse' }}>
-                  {m.values.map((v, i) => (v > 0 ? <View key={i} style={{ height: `${(v / sum) * 100}%`, backgroundColor: colors.get(split.names[i]) ?? SERIES[i] }} /> : null))}
-                  {m.other > 0 && <View style={{ height: `${(m.other / sum) * 100}%`, backgroundColor: OTHER }} />}
+                  {m.values.map((v, i) => (v > 0 ? <View key={i} style={{ height: `${(v / sum) * 100}%`, backgroundColor: colors.get(split.names[i]) ?? p.seriesOther }} /> : null))}
+                  {m.other > 0 && <View style={{ height: `${(m.other / sum) * 100}%`, backgroundColor: p.seriesOther }} />}
                 </View>
               </View>
               <Text style={[t.caption, { color: p.textSecondary, fontSize: 11 }]}>{short(m.monthId)}</Text>
@@ -719,9 +729,9 @@ function MonthsByCategory({ split, colors, money, p }: { split: ReturnType<typeo
       </View>
       <View style={[styles.legend, { flexWrap: 'wrap', rowGap: space.sm }]}>
         {split.names.map((name, i) => (
-          <Legend key={name} color={colors.get(name) ?? SERIES[i]} label={name} p={p} />
+          <Legend key={name} color={colors.get(name) ?? p.seriesOther} label={name} p={p} />
         ))}
-        {split.months.some((m) => m.other > 0) && <Legend color={OTHER} label={tr('Other')} p={p} />}
+        {split.months.some((m) => m.other > 0) && <Legend color={p.seriesOther} label={tr('Other')} p={p} />}
       </View>
     </>
   );
@@ -1021,13 +1031,13 @@ function YearItem({ item, total, money, p }: { item: CategoryYear['subcategories
   );
 }
 
-function Stat({ label, value, p }: { label: string; value: string; p: Palette }) {
+function Stat({ label, value, color, p }: { label: string; value: string; color?: string; p: Palette }) {
   return (
     <View style={{ flex: 1, gap: 2 }}>
       <Text style={[t.caption, { color: p.onHeroMuted }]} numberOfLines={1}>
         {label}
       </Text>
-      <Text style={[t.number, { color: p.onHero, fontSize: 18 }]} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={[t.number, { color: color ?? p.onHero, fontSize: 18 }]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
     </View>

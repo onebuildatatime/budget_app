@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
-import { addMonths, compareMonthIds, currency, getMonthLabel, getTotalPlanned, type MonthRecord } from '../../budgetModel';
+import { addMonths, compareMonthIds, currency, getMonthLabel, getTotalPlanned, type Category, type MonthRecord } from '../../budgetModel';
 import { copyMonth } from '../logic/rollover';
 import { categoryIdentity } from '../logic/yearInsights';
 import {
@@ -77,10 +77,10 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
       {data.review && (
         <Card p={p} icon="check-square" title={tr('{month} in review', { month: getMonthLabel(data.lastMonth, appLocale()) })}>
           {data.review.over.map((c) => (
-            <Row key={c.name} p={p} left={c.name} right={tr('{amount} over', { amount: money(c.by) })} tone="warning" />
+            <Row key={c.name} p={p} left={c.name} right={c.saving ? tr('{amount} extra saved', { amount: money(c.by) }) : tr('{amount} over', { amount: money(c.by) })} tone={c.saving ? 'positive' : 'warning'} />
           ))}
           {data.review.under.map((c) => (
-            <Row key={c.name} p={p} left={c.name} right={tr('{amount} left', { amount: money(c.by) })} tone="positive" />
+            <Row key={c.name} p={p} left={c.name} right={c.saving ? tr('{amount} not saved', { amount: money(c.by) }) : tr('{amount} left', { amount: money(c.by) })} tone={c.saving ? 'warning' : 'positive'} />
           ))}
           {data.review.suggest.length > 0 && (
             <Text style={[t.caption, { color: p.textSecondary, marginTop: space.xs }]}>
@@ -233,7 +233,9 @@ function monthReview(months: MonthRecord[], monthId: string) {
     .map((r) => ({ name: r.c.name, amount: usualSpending(months, r.c, addMonths(monthId, 1))?.typical ?? 0, planned: r.c.planned }))
     .filter((s) => s.amount > 0 && Math.abs(s.amount - s.planned) >= 10);
   if (!over.length && !under.length) return null;
-  return { over: over.map((r) => ({ name: r.c.name, by: r.by })), under: under.map((r) => ({ name: r.c.name, by: r.by })), suggest };
+  // For saving, more than planned is good news and less is the thing to watch.
+  const saving = (c: Category) => c.bucket === 'savings' || /sav|invest/i.test(c.name);
+  return { over: over.map((r) => ({ name: r.c.name, by: r.by, saving: saving(r.c) })), under: under.map((r) => ({ name: r.c.name, by: r.by, saving: saving(r.c) })), suggest };
 }
 
 /** Plans next year's empty months from history: each category gets what it usually took in that month. */

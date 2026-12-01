@@ -263,6 +263,8 @@ export const de: Dictionary = {
   "Categories": "Kategorien",
   "Subcategories": "Unterkategorien",
   "Subcategory": "Unterkategorie",
+  "{amount} extra saved": "{amount} mehr gespart",
+  "{amount} not saved": "{amount} nicht gespart",
   "Backups": "Backups",
   "Automatic, daily": "Automatisch, täglich",
   "Back up or restore everything": "Alles sichern oder wiederherstellen",

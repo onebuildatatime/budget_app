@@ -335,3 +335,18 @@ test('a goal with a target date shows what it still needs each month', () => {
   assert.equal(monthlyNeeded({ ...goal, targetDate: '2026-11-30' }, today), null, 'a passed date needs a new one');
   assert.equal(monthlyNeeded({ ...goal, targetDate: '2026-12-31' }, today), 900, 'this month only');
 });
+
+test('daily plan leaves planned payments out of day-to-day spending', async () => {
+  const { dailyPlan } = await import('../src/logic/daily');
+  const { monthPeriod } = await import('../src/logic/period');
+  const cat = (id: string, name: string, planned: number, subcategoryBudgets?: Record<string, number>) =>
+    ({ id, name, planned, subcategories: Object.keys(subcategoryBudgets ?? {}), ...(subcategoryBudgets ? { subcategoryBudgets } : {}), bucket: 'needs' as const, themeId: 'citrus' as const, recurring: false });
+  const pay = (id: string, categoryId: string, amount: number, subcategory?: string) =>
+    ({ id, categoryId, amount, note: '', happenedAt: new Date(2026, 10, 1, 10).toISOString(), recurring: false, ...(subcategory ? { subcategory } : {}) });
+  const m = { id: '2026-11', currencyCode: 'EUR', monthlyLimit: '1000', updatedAt: 0,
+    categories: [cat('h', 'House', 500, { Cleaning: 82 }), cat('f', 'Food', 300)],
+    transactions: [pay('a', 'h', 300), pay('b', 'h', 82, 'Cleaning'), pay('c', 'f', 12)] };
+  const plan = dailyPlan(m, monthPeriod('2026-11'), new Date(2026, 10, 2, 9))!;
+  assert.equal(plan.days[0], 12, 'the rent-sized payment and the planned cleaning are not day-to-day spending');
+  assert.equal(Math.round(plan.baseAllowance * 30), 800 - 382, 'the daily share is what is left after them');
+});

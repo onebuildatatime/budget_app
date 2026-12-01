@@ -264,6 +264,8 @@ export const pt: Dictionary = {
   "Categories": "Categorias",
   "Subcategories": "Subcategorias",
   "Subcategory": "Subcategoria",
+  "{amount} extra saved": "{amount} poupado a mais",
+  "{amount} not saved": "{amount} por poupar",
   "Backups": "Cópias de segurança",
   "Automatic, daily": "Automáticas, diárias",
   "Back up or restore everything": "Guardar ou restaurar tudo",
