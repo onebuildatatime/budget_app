@@ -193,4 +193,8 @@ test('Home shows pinned categories first and leaves out empty leftovers', async 
     transactions: [{ id: 't', categoryId: 'd', amount: 5, note: '', happenedAt: '2026-12-02T12:00:00Z', recurring: false }] };
   assert.deepEqual(homeCategories(month, []).map((c) => c.name), ['Recurring', 'Lifestyle and Flex', 'Travel'], 'empty with no spending is hidden');
   assert.deepEqual(homeCategories(month, ['lifestyle and flex']).map((c) => c.name), ['Lifestyle and Flex', 'Recurring', 'Travel']);
+  const tx = (id: string, categoryId: string, amount: number) => ({ id, categoryId, amount, note: '', happenedAt: '2026-12-02T12:00:00Z', recurring: false });
+  const busy = { ...month, categories: [cat('e', 'Events', 270), cat('f', 'Family Support', 334), cat('h', 'Health', 230), cat('l', 'Lifestyle', 400)],
+    transactions: [tx('1', 'e', 270), tx('2', 'f', 334), tx('3', 'h', 238.44), tx('4', 'l', 120)] };
+  assert.deepEqual(homeCategories(busy, []).map((c) => c.name), ['Health', 'Lifestyle', 'Events', 'Family Support'], 'over budget first, finished last');
 });

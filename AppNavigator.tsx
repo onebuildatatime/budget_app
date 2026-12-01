@@ -269,6 +269,7 @@ export function AppNavigator() {
                 onEditBudget={editBudget}
                 onOpenCategory={(categoryId) => push({ name: 'Category', categoryId })}
                 onImportCsv={openCsvImport}
+                onEditTransaction={editTransaction}
               />
             )}
             {tab === 'Spend' && (

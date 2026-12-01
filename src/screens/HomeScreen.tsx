@@ -9,7 +9,10 @@ import {
   getMonthLabel,
   getTotalPlanned,
   getTotalSpent,
+  sortTransactions,
+  type Transaction,
 } from '../../budgetModel';
+import { TransactionRow } from '../ui/TransactionRow';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, Button } from '../ui/primitives';
 import { MonthSwitcher } from '../ui/MonthSwitcher';
@@ -31,6 +34,7 @@ export function HomeScreen({
   onEditBudget,
   onOpenCategory,
   onImportCsv,
+  onEditTransaction,
 }: {
   monthId: string;
   onMonthChange: (id: string) => void;
@@ -40,6 +44,7 @@ export function HomeScreen({
   onEditBudget: () => void;
   onOpenCategory: (categoryId: string) => void;
   onImportCsv: () => void;
+  onEditTransaction: (transaction: Transaction) => void;
 }) {
   const p = usePalette();
   const [showAllCategories, setShowAllCategories] = useState(false);
@@ -123,6 +128,8 @@ export function HomeScreen({
     .reduce((sum, x) => sum + x.amount, 0);
 
   const daysLeft = daysLeftInPeriod(period);
+  // The last few payments, so a mistake is easy to spot and fix.
+  const recent = sortTransactions(month.transactions.filter((x) => x.kind !== 'income'), 'recent').slice(0, 3);
   const tripNote = (() => {
     if (!trip || daysLeft !== null) return null;
     const today = new Date();
@@ -177,6 +184,16 @@ export function HomeScreen({
             pinned={pinnedIds}
           />
         )}
+        {recent.length > 0 && (
+          <>
+            <HomeSection title={tr('Recent')} />
+            <View style={[styles.recent, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
+              {recent.map((tx) => (
+                <TransactionRow key={tx.id} transaction={tx} categoryName={categoryNames.get(tx.categoryId) ?? tr('Uncategorised')} currencyCode={currencyCode} onPress={() => onEditTransaction(tx)} />
+              ))}
+            </View>
+          </>
+        )}
         {uncategorised > 0 && (
           <View style={styles.category}>
             <View style={styles.categoryLine}>
@@ -208,6 +225,7 @@ function Link({ label, onPress }: { label: string; onPress: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  recent: { marginHorizontal: space.lg, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   top: {
     paddingHorizontal: space.xl,
     paddingTop: space.md,

@@ -444,9 +444,17 @@ export const tagKind = (tag: string): 'trip' | 'event' | 'tag' =>
 export function homeCategories(month: MonthRecord, pins: string[]): Category[] {
   const used = new Set(month.transactions.map((tx) => tx.categoryId));
   const shown = month.categories.filter((c) => c.planned > 0 || used.has(c.id));
+  const spent = new Map<string, number>();
+  for (const tx of month.transactions) if (tx.kind !== 'income') spent.set(tx.categoryId, (spent.get(tx.categoryId) ?? 0) + tx.amount);
+  // Pinned first (in pin order); then what needs attention: over budget, then still being spent; finished last
+  // (paid exactly as planned, like a transfer or a savings top-up).
   const rank = (c: Category) => {
     const i = pins.indexOf(categoryIdentity(c));
-    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+    if (i >= 0) return i;
+    const used = spent.get(c.id) ?? 0;
+    if (c.planned > 0 && used > c.planned + 0.005) return 1000;
+    if (c.planned > 0 && Math.abs(used - c.planned) < 0.005) return 3000;
+    return 2000;
   };
   return shown.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i).map((x) => x.c);
 }
