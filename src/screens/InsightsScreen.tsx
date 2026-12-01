@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { isOver } from '../logic/over';
+import { monthStory, yearStory } from '../logic/story';
 import { MonthSignature, YearSignature, categoryColors } from './LookCharts';
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -6,10 +8,9 @@ import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
 import { addMonths, currency, transactionLabel, type MonthRecord, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
 import { formatTripRange, monthPeriod, tripPeriod, budgetMonthFor } from '../logic/period';
 import { categoryChanges, categoryShares, dailyTotals } from '../logic/trends';
-import { categoryYears, monthRange, monthsByCategory, yearFlow, patternsFor, planAhead, rangeMonths, yearMonths, yearPatterns, type YearMonth, type YearPatterns } from '../logic/yearInsights';
+import { categoryYears, monthsByCategory, yearFlow, yearMonths, yearPatterns, type YearPatterns } from '../logic/yearInsights';
 import { monthlyNeeded, withoutTransaction } from '../logic/goals';
 import { appLocale } from '../logic/locale';
-import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space, type Palette } from '../ui/theme';
 import { Screen, LargeTitle, Segmented, Divider, Chip, SectionLabel, ProgressBar } from '../ui/primitives';
 import { MonthSwitcher } from '../ui/MonthSwitcher';
@@ -17,7 +18,6 @@ import { TransactionRow } from '../ui/TransactionRow';
 import { SwipeToDelete } from '../ui/SwipeToDelete';
 import { deleteWithUndo } from '../ui/deleteWithUndo';
 import { BudgetPill } from '../ui/BudgetPill';
-import { useToast } from '../ui/Toast';
 import { Sheet } from '../ui/Sheet';
 import type { CategoryYear, YearFlow } from '../logic/yearInsights';
 import { tr, trn } from '../i18n';
@@ -49,7 +49,7 @@ export function InsightsScreen({
   const p = usePalette();
   const book = useActiveBook();
   const trip = book?.kind === 'trip' ? book.trip : undefined;
-  const [view, setView] = useState<View_>('overview');
+  const [view, setView] = useState<View_>('month');
   const [year, setYear] = useState(() => Number(monthId.slice(0, 4)));
   const current = trip ? 'month' : view;
 
@@ -65,7 +65,6 @@ export function InsightsScreen({
               setView(v);
             }}
             options={[
-              { value: 'overview', label: tr('Overview') },
               { value: 'month', label: tr('Month') },
               { value: 'year', label: tr('Year') },
               { value: 'plan', label: tr('Plan') },
@@ -73,16 +72,7 @@ export function InsightsScreen({
           />
         </View>
       )}
-      {current === 'overview' ? (
-        <OverviewView
-          monthId={monthId}
-          p={p}
-          onOpenMonth={(id) => {
-            onMonthChange(id);
-            setView('month');
-          }}
-        />
-      ) : current === 'plan' ? (
+      {current === 'plan' ? (
         <PlanView monthId={monthId} p={p} />
       ) : current === 'year' ? (
         <YearView
@@ -179,6 +169,8 @@ function MonthView({
           />
         )}
       </View>
+
+      {!trip && <Story text={monthLine(monthStory(month, previous), money, previous)} p={p} />}
 
       <View style={[styles.card, { backgroundColor: p.hero, borderColor: p.heroBorder }]}>
         <Text style={[t.caption, { color: p.onHeroMuted }]}>{tr('Spent')}</Text>
@@ -330,6 +322,8 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
         </Pressable>
       </View>
 
+      <Story text={yearLine(yearStory(categories), year, money)} p={p} />
+
       <YearSearch months={allMonths} year={year} money={money} p={p} />
 
       <View style={[styles.card, { backgroundColor: p.hero, borderColor: p.heroBorder }]}>
@@ -439,144 +433,7 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
   );
 }
 
-/** Overview: a bird's-eye view of what's ongoing, from six months back to the furthest planned month. */
-function OverviewView({ monthId, p, onOpenMonth }: { monthId: string; p: Palette; onOpenMonth: (id: string) => void }) {
-  const allMonths = useBudgetStore((s) => s.months);
-  const goals = useBudgetStore((s) => s.goals);
-  const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
-  const money = (n: number) => currency(n, currencyCode);
-  const thisMonth = budgetMonthFor();
-  const lastPlanned = [...allMonths].filter((m) => m.categories.length > 0).map((m) => m.id).sort().at(-1) ?? thisMonth;
-  const end = lastPlanned > thisMonth ? (lastPlanned > addMonths(thisMonth, 18) ? addMonths(thisMonth, 18) : lastPlanned) : thisMonth;
-  const timeline = useMemo(() => rangeMonths(allMonths, monthRange(addMonths(thisMonth, -5), end)), [allMonths, thisMonth, end]);
-  // Patterns cover the twelve months up to the latest spending (an import can be ahead of today).
-  const lastSpent = [...allMonths].filter((m) => getTotalSpent(m) > 0).map((m) => m.id).sort().at(-1) ?? thisMonth;
-  const patternEnd = lastSpent > thisMonth ? lastSpent : thisMonth;
-  const patterns = useMemo(() => patternsFor(allMonths, monthRange(addMonths(patternEnd, -11), patternEnd)), [allMonths, patternEnd]);
-  const now = allMonths.find((m) => m.id === thisMonth);
-  const ongoing = goals
-    .filter((g) => g.saved < g.target)
-    .sort((a, b) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999'));
-  const reached = goals.length - ongoing.length;
-  const label = (id: string) => getMonthLabel(id, appLocale());
-  const planned = now ? getTotalPlanned(now) : 0;
-  const spent = now ? getTotalSpent(now) : 0;
 
-  return (
-    <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
-      <View style={[styles.card, { backgroundColor: p.hero, borderColor: p.heroBorder }]}>
-        <Text style={[t.caption, { color: p.onHeroMuted }]}>{label(thisMonth)}</Text>
-        {now ? (
-          <>
-            <Text style={[t.number, styles.big, { color: planned - spent < 0 ? p.heroNegative : p.heroAmount }]} numberOfLines={1} adjustsFontSizeToFit>
-              {money(Math.abs(planned - spent))}
-            </Text>
-            <Text style={[t.caption, { color: p.onHeroMuted }]}>
-              {planned - spent < 0 ? tr('Over budget') : tr('Left to spend')} · {tr('{spent} of {planned}', { spent: money(spent), planned: money(planned) })}
-            </Text>
-          </>
-        ) : (
-          <Text style={[t.body, { color: p.onHero }]}>{tr("This month isn't set up yet.")}</Text>
-        )}
-        <View style={styles.insightLine}>
-          <Feather name="calendar" size={15} color={p.onHeroMuted} />
-          <Text style={[t.caption, { color: p.onHero, flex: 1 }]}>
-            {lastPlanned > thisMonth ? tr('Planned through {month}', { month: label(lastPlanned) }) : tr('No months planned ahead yet')}
-          </Text>
-        </View>
-      </View>
-
-      <SectionLabel>{tr('Timeline')}</SectionLabel>
-      <Timeline months={timeline} current={thisMonth} selected={monthId} p={p} onOpen={onOpenMonth} />
-
-      <SectionLabel right={reached > 0 ? <Text style={[t.caption, { color: p.textSecondary }]}>{trn(reached, '{n} reached', '{n} reached')}</Text> : undefined}>
-        {tr('Ongoing goals')}
-      </SectionLabel>
-      {ongoing.length === 0 ? (
-        <Text style={[t.body, styles.hint, { color: p.textSecondary }]}>{tr('No goals in progress.')}</Text>
-      ) : (
-        ongoing.map((g) => {
-          const perMonth = monthlyNeeded(g);
-          const late = !!g.targetDate && perMonth === null;
-          return (
-            <View key={g.id} style={styles.shareRow}>
-              <View style={styles.line}>
-                <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>
-                  {g.name}
-                </Text>
-                <Text style={[t.amount, { color: p.text }]}>
-                  {money(g.saved)}
-                  <Text style={{ color: p.textTertiary }}> / {money(g.target)}</Text>
-                </Text>
-              </View>
-              <ProgressBar ratio={g.target > 0 ? g.saved / g.target : 0} color={p.accent} />
-              {g.targetDate && (
-                <Text style={[t.caption, { color: late ? p.warning : p.textSecondary }]}>
-                  {late
-                    ? tr('Target date passed')
-                    : `${tr('By {date}', { date: getMonthLabel(g.targetDate.slice(0, 7), appLocale()) })} · ${tr('{amount} a month', { amount: money(perMonth!) })}`}
-                </Text>
-              )}
-            </View>
-          );
-        })
-      )}
-
-      <SectionLabel>{tr('Last 12 months')}</SectionLabel>
-      <PatternList patterns={patterns} money={money} p={p} />
-
-      {(now?.categories.length ?? 0) > 0 ? <PlanAheadCard sourceId={thisMonth} p={p} /> : lastPlanned !== thisMonth && allMonths.some((m) => m.id === lastPlanned) && <PlanAheadCard sourceId={lastPlanned} p={p} />}
-    </ScrollView>
-  );
-}
-
-/** Months side by side: spent where they've happened, planned for the months ahead. */
-function Timeline({ months, current, selected, p, onOpen }: { months: YearMonth[]; current: string; selected: string; p: Palette; onOpen: (id: string) => void }) {
-  const max = Math.max(1, ...months.map((m) => Math.max(m.planned, m.spent)));
-  const short = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'narrow' });
-  return (
-    <>
-      <View style={styles.chart}>
-        {months.map((m) => {
-          // Ahead of today, a month shows its plan as a dashed outline until money is spent in it.
-          const future = m.monthId > current && m.spent === 0;
-          const over = m.planned > 0 && m.spent > m.planned + 0.005;
-          return (
-            <Pressable key={m.monthId} style={styles.column} onPress={m.exists ? () => onOpen(m.monthId) : undefined}>
-              <View style={[styles.barArea, { height: CHART }]}>
-                <View
-                  style={[
-                    styles.bar,
-                    { height: (m.planned / max) * CHART, backgroundColor: future ? 'transparent' : p.fill, borderWidth: future && m.planned > 0 ? 1.5 : 0, borderStyle: 'dashed', borderColor: p.textTertiary },
-                  ]}
-                />
-                {!future && (
-                  <View
-                    style={[
-                      styles.bar,
-                      styles.front,
-                      // Spending is the accent colour throughout; this month stands out by being solid.
-                      { height: Math.max(m.spent > 0 ? 2 : 0, (m.spent / max) * CHART), backgroundColor: over ? p.negative : p.accent, opacity: m.monthId === current ? 1 : 0.6 },
-                    ]}
-                  />
-                )}
-              </View>
-              <Text style={[t.caption, { fontSize: 11, color: m.monthId === current ? p.text : p.textSecondary, fontWeight: m.monthId === current || m.monthId === selected ? '700' : '400' }]}>
-                {short(m.monthId)}
-              </Text>
-              <Text style={[t.caption, { fontSize: 9, color: p.textTertiary, height: 12 }]}>{m.monthId.endsWith('-01') ? `’${m.monthId.slice(2, 4)}` : ''}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      <View style={styles.legend}>
-        <Legend color={p.accent} label={tr('Spent')} p={p} />
-        <Legend color={p.fill} label={tr('Planned')} p={p} />
-        <Legend color={p.textTertiary} label={tr('Planned ahead')} p={p} dashed />
-      </View>
-    </>
-  );
-}
 
 function PatternList({ patterns, money, p, limit }: { patterns: YearPatterns; money: (n: number) => string; p: Palette; limit?: number }) {
   const label = (id: string) => getMonthLabel(id, appLocale());
@@ -621,49 +478,6 @@ function PatternList({ patterns, money, p, limit }: { patterns: YearPatterns; mo
   );
 }
 
-/** Copies a month's plan to the next months; pick how many (up to two years). */
-function PlanAheadCard({ sourceId, p }: { sourceId: string; p: Palette }) {
-  const allMonths = useBudgetStore((s) => s.months);
-  const goals = useBudgetStore((s) => s.goals);
-  const updateState = useBudgetStore((s) => s.updateState);
-  const [count, setCount] = useState(12);
-  const toPlan = planAhead(allMonths, sourceId, count, goals).created.length;
-  const label = (id: string) => getMonthLabel(id, appLocale());
-  return (
-    <View style={[styles.planCard, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
-      <Text style={[t.bodyStrong, { color: p.text }]}>{tr('Plan ahead')}</Text>
-      <Text style={[t.caption, { color: p.textSecondary }]}>
-        {tr("Copies {month}'s plan to the empty months up to {end}. Change any month afterwards.", { month: label(sourceId), end: label(addMonths(sourceId, count)) })}
-      </Text>
-      <View style={styles.stepper}>
-        <Pressable onPress={() => setCount(Math.max(1, count - 1))} hitSlop={8} style={[styles.stepButton, { backgroundColor: p.fill }]} accessibilityLabel="−">
-          <Feather name="minus" size={18} color={p.text} />
-        </Pressable>
-        <Text style={[t.bodyStrong, { color: p.text, minWidth: 110, textAlign: 'center' }]}>{trn(count, '{n} month', '{n} months')}</Text>
-        <Pressable onPress={() => setCount(Math.min(24, count + 1))} hitSlop={8} style={[styles.stepButton, { backgroundColor: p.fill }]} accessibilityLabel="+">
-          <Feather name="plus" size={18} color={p.text} />
-        </Pressable>
-      </View>
-      <Pressable
-        disabled={toPlan === 0}
-        onPress={() => {
-          const state = useBudgetStore.getState();
-          const result = planAhead(state.months, sourceId, count, state.goals);
-          updateState({ months: result.months });
-          triggerHaptic('success');
-          useToast.getState().show(trn(result.created.length, '{n} month planned', '{n} months planned'), 'success');
-        }}
-        style={({ pressed }) => [styles.planButton, { backgroundColor: toPlan === 0 ? p.fill : p.accent, opacity: pressed ? 0.85 : 1 }]}
-        accessibilityRole="button"
-      >
-        <Feather name="copy" size={16} color={toPlan === 0 ? p.textTertiary : p.onAccent} />
-        <Text style={[t.bodyStrong, { color: toPlan === 0 ? p.textTertiary : p.onAccent }]}>
-          {toPlan === 0 ? tr('Already planned') : trn(toPlan, 'Plan {n} month', 'Plan {n} months')}
-        </Text>
-      </Pressable>
-    </View>
-  );
-}
 
 /** The year's income as one bar: what went to needs, wants and savings, outside categories, and what was left. */
 /** Each month's spending stacked by the year's top categories, to see how the spread changes over the year. */
@@ -734,62 +548,27 @@ function MonthsByCategory({ split, colors, money, p }: { split: ReturnType<typeo
  * One category's year so far: spent against the year's plan, with a marker where spending should be by now.
  */
 function CategoryYearRow({ row, color, money, p, onPress }: { row: CategoryYear; color: string; money: (n: number) => string; p: Palette; onPress: () => void }) {
-  const diff = row.spentPlanned - row.plannedToDate;
-  const over = row.plannedToDate > 0 && diff > 0.005;
-  const left = row.planned - row.spent;
-  const share = row.planned > 0 ? row.spent / row.planned : 0;
-  // The bar is the budget; its filled part is what was spent, in shades of the category's colour per subcategory.
-  const scale = Math.max(row.planned, row.spent, 0.0001);
-  const subs = row.subcategories.filter((x) => x.spent > 0).sort((a, b) => b.spent - a.spent);
-  const parts = subs.length ? subs : [{ name: row.name, spent: row.spent }];
+  // One line per category: its colour, name, a bar for the year's budget, and spent against it. Details on tap.
+  const over = isOver(row.spentPlanned, row.plannedToDate);
+  const ratio = row.planned > 0 ? row.spent / row.planned : 0;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.yearCard, { backgroundColor: p.elevated, borderColor: p.hairline }, pressed && { opacity: 0.7 }]} accessibilityRole="button">
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.compactRow, pressed && { opacity: 0.6 }]} accessibilityRole="button">
       <View style={styles.line}>
         <View style={[styles.legendDot, { backgroundColor: color }]} />
-        <Text style={[t.bodyStrong, { color: p.text, flex: 1 }]} numberOfLines={1}>
-          {row.name}
+        <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>{row.name}</Text>
+        <Text style={[t.caption, { color: over ? p.negative : p.textSecondary, fontWeight: over ? '600' : '400' }]}>
+          {row.planned > 0 ? tr('{spent} of {planned}', { spent: money(row.spent), planned: money(row.planned) }) : money(row.spent)}
         </Text>
-        <Feather name="chevron-right" size={18} color={p.textTertiary} />
+        <Feather name="chevron-right" size={16} color={p.textTertiary} />
       </View>
-      <View style={styles.yearStats}>
-        <YearStat label={tr('Spent')} value={money(row.spent)} p={p} />
-        <YearStat label={tr('Budgeted')} value={row.planned > 0 ? money(row.planned) : '–'} p={p} />
-        <YearStat
-          label={row.planned > 0 && left < 0 ? tr('Over') : tr('Remaining')}
-          value={row.planned > 0 ? money(Math.abs(left)) : '–'}
-          color={row.planned > 0 && left < 0 ? p.negative : undefined}
-          p={p}
-        />
+      <View style={[styles.compactTrack, { backgroundColor: p.fill }]}>
+        <View style={{ width: `${Math.min(1, ratio) * 100}%`, height: '100%', borderRadius: 3, backgroundColor: over ? p.negative : color }} />
       </View>
-      <View style={{ gap: 6 }}>
-        <View style={[styles.budgetTrack, { backgroundColor: p.fill }]}>
-          <View style={[styles.stackBar, { width: `${(row.spent / scale) * 100}%`, height: '100%', borderRadius: 0 }]}>
-            {parts.map((part, j) => (
-              <View key={part.name || j} style={{ flex: Math.max(part.spent, 0.0001), backgroundColor: color, opacity: Math.max(0.35, 1 - j * 0.15) }} />
-            ))}
-          </View>
-          {row.planned > 0 && row.spent > row.planned && <View style={[styles.budgetMark, { left: `${(row.planned / scale) * 100}%`, backgroundColor: p.negative }]} />}
-        </View>
-        <Text style={[t.caption, { color: p.textSecondary }]} numberOfLines={1}>
-          {parts.slice(0, 3).map((part) => `${part.name || tr('Other')} ${money(part.spent)}`).join(' · ')}
-        </Text>
-        <Text style={[t.caption, { color: over ? p.negative : p.textTertiary }]}>
-          {row.planned > 0 ? tr('{percent} of the year’s budget', { percent: `${Math.round(share * 100)}%` }) : row.unknownSpent > 0 ? tr('Budget not recorded') : tr('Not planned')}
-          {row.plannedToDate > 0 && over ? ` · ${tr('{amount} over so far', { amount: money(diff) })}` : ''}
-        </Text>
-      </View>
+      {over && <Text style={[t.caption, { color: p.negative, marginLeft: 17 }]}>{tr('{amount} over so far', { amount: money(row.spentPlanned - row.plannedToDate) })}</Text>}
     </Pressable>
   );
 }
 
-function YearStat({ label, value, color, p }: { label: string; value: string; color?: string; p: Palette }) {
-  return (
-    <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-      <Text style={[t.caption, { color: p.textSecondary }]} numberOfLines={1}>{label}</Text>
-      <Text style={[t.bodyStrong, { color: color ?? p.text }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
-    </View>
-  );
-}
 
 /**
  * Find anything in the year: "uber", "office", "swimming"… Matches the description, original details, subcategory,
@@ -1026,6 +805,48 @@ function YearItem({ item, total, money, p }: { item: CategoryYear['subcategories
   );
 }
 
+/** The view's one-line answer, before any chart. */
+function Story({ text, p }: { text: string | null; p: Palette }) {
+  if (!text) return null;
+  return (
+    <View style={styles.story}>
+      <Feather name="message-circle" size={16} color={p.accent} style={{ marginTop: 3 }} />
+      <Text style={[t.bodyStrong, { color: p.text, flex: 1 }]}>{text}</Text>
+    </View>
+  );
+}
+
+function monthLine(s: ReturnType<typeof monthStory>, money: (n: number) => string, previous?: MonthRecord): string | null {
+  if (s.planned <= 0) return null;
+  const parts: string[] = [];
+  if (s.daysLeft !== null) {
+    parts.push(s.left >= 0
+      ? trn(s.daysLeft, '{amount} left for {n} day', '{amount} left for {n} days', { amount: money(s.left) })
+      : tr('{amount} over budget', { amount: money(-s.left) }));
+  } else {
+    parts.push(s.left >= 0 ? tr('{amount} under budget', { amount: money(s.left) }) : tr('{amount} over budget', { amount: money(-s.left) }));
+  }
+  if (s.over.length === 1) parts.push(tr('{name} is {amount} over', { name: s.over[0].name, amount: money(s.over[0].by) }));
+  else if (s.over.length > 1) parts.push(trn(s.over.length, '{n} category over', '{n} categories over'));
+  if (s.vsLast !== null && previous) {
+    const month = getMonthLabel(previous.id, appLocale()).split(' ')[0];
+    parts.push(Math.abs(s.vsLast) < 25
+      ? tr('on pace with {month}', { month })
+      : s.vsLast < 0
+        ? tr('{amount} less than {month} by now', { amount: money(-s.vsLast), month })
+        : tr('{amount} more than {month} by now', { amount: money(s.vsLast), month }));
+  }
+  return parts.join(' · ');
+}
+
+function yearLine(s: ReturnType<typeof yearStory>, year: number, money: (n: number) => string): string | null {
+  if (Math.abs(s.gap) < 1) return null;
+  const head = s.gap > 0 ? tr('{amount} over budget in {year} so far', { amount: money(s.gap), year }) : tr('{amount} under budget in {year} so far', { amount: money(-s.gap), year });
+  if (!s.drivers.length) return head;
+  const names = s.drivers.map((d) => `${d.name} (${d.by > 0 ? '+' : '−'}${money(Math.abs(d.by))})`).join(tr(' and '));
+  return `${head}, ${tr('mostly {names}', { names })}`;
+}
+
 function Stat({ label, value, color, p }: { label: string; value: string; color?: string; p: Palette }) {
   return (
     <View style={{ flex: 1, gap: 2 }}>
@@ -1070,6 +891,9 @@ const styles = StyleSheet.create({
   budgetMark: { position: 'absolute', top: 0, bottom: 0, width: 2 },
   monthBudget: { position: 'absolute', left: '8%', right: '8%', height: 2, borderRadius: 1, opacity: 0.7, zIndex: 2 },
   stackBar: { flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', gap: 2 },
+  compactRow: { paddingHorizontal: space.xl, paddingVertical: space.sm + 2, gap: 6 },
+  compactTrack: { height: 6, borderRadius: 3, overflow: 'hidden', marginLeft: 17 },
+  story: { paddingHorizontal: space.xl, paddingBottom: space.md, flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
   yearCard: { marginHorizontal: space.lg, marginBottom: space.md, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: space.lg, gap: space.md },
   yearStats: { flexDirection: 'row' },
   itemRow: { paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth },

@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { addMonths, compareMonthIds, currency, getMonthLabel, getTotalPlanned, type Category, type MonthRecord } from '../../budgetModel';
 import { copyMonth } from '../logic/rollover';
+import { monthlyNeeded } from '../logic/goals';
 import {
   goalReachedBy,
   recurringPayments,
@@ -72,6 +73,7 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
+      <GoalsCard p={p} money={money} />
       {data.review && (
         <Card p={p} icon="check-square" title={tr('{month} in review', { month: getMonthLabel(data.lastMonth, appLocale()) })}>
           {data.review.over.map((c) => (
@@ -276,6 +278,39 @@ function YearPlanCard({ year, p }: { year: number; p: Palette }) {
         <Feather name="zap" size={16} color={p.onAccent} />
         <Text style={[t.bodyStrong, { color: p.onAccent }]}>{trn(empty.length, 'Plan {n} month', 'Plan {n} months')}</Text>
       </Pressable>
+    </Card>
+  );
+}
+
+/** Goals still in progress: how far each is, and what it needs a month to arrive on time. */
+function GoalsCard({ p, money }: { p: Palette; money: (n: number) => string }) {
+  const goals = useBudgetStore((s) => s.goals);
+  const ongoing = goals.filter((g) => g.saved < g.target).sort((a, b) => (a.targetDate ?? '9999').localeCompare(b.targetDate ?? '9999'));
+  if (!ongoing.length) return null;
+  const reached = goals.length - ongoing.length;
+  return (
+    <Card p={p} icon="target" title={tr('Goals')} right={reached > 0 ? trn(reached, '{n} reached', '{n} reached') : undefined}>
+      {ongoing.map((g) => {
+        const perMonth = monthlyNeeded(g);
+        const late = !!g.targetDate && perMonth === null;
+        const share = g.target > 0 ? g.saved / g.target : 0;
+        return (
+          <View key={g.id} style={{ gap: 4, marginBottom: space.sm }}>
+            <View style={styles.row}>
+              <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>{g.name}</Text>
+              <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{spent} of {planned}', { spent: money(g.saved), planned: money(g.target) })}</Text>
+            </View>
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: p.fill, overflow: 'hidden' }}>
+              <View style={{ width: `${Math.min(1, share) * 100}%`, height: '100%', backgroundColor: p.accent, borderRadius: 3 }} />
+            </View>
+            {g.targetDate && (
+              <Text style={[t.caption, { color: late ? p.warning : p.textTertiary }]}>
+                {late ? tr('Target date passed') : `${tr('By {date}', { date: getMonthLabel(g.targetDate.slice(0, 7), appLocale()) })} · ${tr('{amount} a month', { amount: money(perMonth!) })}`}
+              </Text>
+            )}
+          </View>
+        );
+      })}
     </Card>
   );
 }
