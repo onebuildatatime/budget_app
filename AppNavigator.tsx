@@ -288,10 +288,8 @@ export function AppNavigator() {
                 onOpenBudgets={openBudgets}
                 onOpenSwitcher={() => setSwitcherOpen('list')}
                 onEditBudget={editBudget}
-                onNewBudget={openNewBudget}
                 onOpenAccounts={() => push({ name: 'Accounts' })}
                 onOpenCurrency={() => setCurrencyOpen(true)}
-                onNewBook={() => setSwitcherOpen('new')}
               />
             )}
           </View>

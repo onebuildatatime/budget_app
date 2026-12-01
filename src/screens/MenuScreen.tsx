@@ -31,8 +31,6 @@ export function MenuScreen({
   onOpenBudgets,
   onOpenSwitcher,
   onEditBudget,
-  onNewBudget,
-  onNewBook,
   onOpenAccounts,
   onOpenCurrency,
 }: {
@@ -40,8 +38,6 @@ export function MenuScreen({
   onOpenBudgets: () => void;
   onOpenSwitcher: () => void;
   onEditBudget: () => void;
-  onNewBudget: () => void;
-  onNewBook: () => void;
   onOpenAccounts: () => void;
   onOpenCurrency: () => void;
 }) {
@@ -59,6 +55,7 @@ export function MenuScreen({
   const [lockLabel, setLockLabel] = useState('Face ID');
   const [languageOpen, setLanguageOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [sheet, setSheet] = useState<'backup' | 'export' | null>(null);
 
   useEffect(() => {
     if (isNative) biometricLabel().then(setLockLabel);
@@ -161,13 +158,6 @@ export function MenuScreen({
             <Divider inset={space.xl + 32} />
           </>
         )}
-        {!isTrip && (
-          <>
-            <Row icon="plus-circle" label={tr('Set up another month')} onPress={onNewBudget} />
-            <Divider inset={space.xl + 32} />
-          </>
-        )}
-        <Row icon="plus-square" label={tr('New budget')} detail={tr('Monthly, or for a trip or event')} onPress={onNewBook} />
 
         <SectionLabel>{tr('Money')}</SectionLabel>
         <Row icon="credit-card" label={tr('Accounts')} value={`${accountCount}`} onPress={onOpenAccounts} />
@@ -211,13 +201,14 @@ export function MenuScreen({
             <Divider inset={space.xl + 32} />
           </>
         )}
-        <Row icon="upload-cloud" label={tr('Back up everything')} detail={tr('All budgets, goals and accounts in one file')} onPress={backUp} />
+        <Row
+          icon="archive"
+          label={tr('Backups')}
+          detail={settings.autoBackup ? tr('Automatic, daily') : tr('Back up or restore everything')}
+          onPress={() => setSheet('backup')}
+        />
         <Divider inset={space.xl + 32} />
-        <Row icon="download-cloud" label={tr('Restore from a backup')} onPress={chooseBackup} />
-        <Divider inset={space.xl + 32} />
-        <Row icon="file-text" label={tr('Export transactions')} detail={tr('CSV for Excel, Numbers or Sheets')} onPress={exportCsv} />
-        <Divider inset={space.xl + 32} />
-        <Row icon="layers" label={tr('Export yearly file')} detail={tr('This budget with plans, income and sources, to import again')} onPress={exportYear} />
+        <Row icon="upload" label={tr('Export')} detail={tr('Spreadsheet or yearly file')} onPress={() => setSheet('export')} />
         <Divider inset={space.xl + 32} />
         <Row icon="download" label={tr('Import from file')} onPress={chooseCsv} />
         {notice && (
@@ -289,25 +280,6 @@ export function MenuScreen({
             })
           }
         />
-        <Divider inset={space.xl + 32} />
-        <SwitchRow
-          icon="archive"
-          label={tr('Automatic backups')}
-          detail={
-            settings.autoBackup
-              ? tr('Daily, last 7 kept in Files › Budget Buddy › Backups') +
-                (settings.lastAutoBackup
-                  ? '. ' +
-                    tr('Last: {date}', {
-                      date: fromDateKey(settings.lastAutoBackup).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' }),
-                    })
-                  : '')
-              : tr('Off')
-          }
-          value={settings.autoBackup}
-          disabled={!isNative}
-          onChange={(on) => updateSettings({ autoBackup: on })}
-        />
 
         <SectionLabel>{tr('Appearance')}</SectionLabel>
         <LookPicker />
@@ -315,6 +287,36 @@ export function MenuScreen({
           {tr("Looks with a light version follow your phone's light or dark setting.")}
         </Text>
       </ScrollView>
+
+      <Sheet visible={sheet === 'backup'} onClose={() => setSheet(null)}>
+        <View style={styles.sheet}>
+          <Text style={[t.title, { color: p.text, marginBottom: space.sm }]}>{tr('Backups')}</Text>
+          <SwitchRow
+            icon="archive"
+            label={tr('Automatic backups')}
+            detail={
+              settings.autoBackup
+                ? tr('Daily, last 7 kept in Files › Budget Buddy › Backups') +
+                  (settings.lastAutoBackup
+                    ? '. ' + tr('Last: {date}', { date: fromDateKey(settings.lastAutoBackup).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' }) })
+                    : '')
+                : tr('Off')
+            }
+            value={settings.autoBackup}
+            disabled={!isNative}
+            onChange={(on) => updateSettings({ autoBackup: on })}
+          />
+          <Row icon="upload-cloud" label={tr('Back up everything')} detail={tr('All budgets, goals and accounts in one file')} onPress={() => { setSheet(null); backUp(); }} />
+          <Row icon="download-cloud" label={tr('Restore from a backup')} onPress={() => { setSheet(null); chooseBackup(); }} />
+        </View>
+      </Sheet>
+      <Sheet visible={sheet === 'export'} onClose={() => setSheet(null)}>
+        <View style={styles.sheet}>
+          <Text style={[t.title, { color: p.text, marginBottom: space.sm }]}>{tr('Export')}</Text>
+          <Row icon="file-text" label={tr('Spreadsheet')} detail={tr('CSV for Excel, Numbers or Sheets')} onPress={() => { setSheet(null); exportCsv(); }} />
+          <Row icon="layers" label={tr('Yearly file')} detail={tr('This budget with plans, income and sources, to import again')} onPress={() => { setSheet(null); exportYear(); }} />
+        </View>
+      </Sheet>
 
       <Sheet visible={!!pending} onClose={() => setPending(null)}>
         {pending && pendingStats && (
