@@ -268,6 +268,13 @@ export function MenuScreen({
           </Text>
         )}
         <SwitchRow
+          icon="trending-up"
+          label={tr('Pace warnings')}
+          detail={tr('On Home, when a category is heading over its budget')}
+          value={settings.paceWarnings}
+          onChange={(on) => updateSettings({ paceWarnings: on })}
+        />
+        <SwitchRow
           icon="calendar"
           label={tr('Weekly summary')}
           detail={tr("Sundays at 18:00: what's left this month")}

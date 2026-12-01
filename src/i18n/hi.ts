@@ -263,6 +263,8 @@ export const hi: Dictionary = {
   "Categories": "श्रेणियाँ",
   "Subcategories": "उप-श्रेणियाँ",
   "Subcategory": "उपश्रेणी",
+  "Pace warnings": "रफ़्तार चेतावनी",
+  "On Home, when a category is heading over its budget": "होम पर, जब कोई श्रेणी अपने बजट से ऊपर जाने वाली हो",
   "{name}, listed twice": "{name}, दो बार",
   "Combine all": "सब मिलाएँ",
   "This looks like a duplicate": "यह डुप्लिकेट लगता है",

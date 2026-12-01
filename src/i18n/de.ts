@@ -263,6 +263,8 @@ export const de: Dictionary = {
   "Categories": "Kategorien",
   "Subcategories": "Unterkategorien",
   "Subcategory": "Unterkategorie",
+  "Pace warnings": "Tempo-Warnungen",
+  "On Home, when a category is heading over its budget": "Auf der Startseite, wenn eine Kategorie ihr Budget zu überschreiten droht",
   "{name}, listed twice": "{name}, doppelt vorhanden",
   "Combine all": "Alle zusammenführen",
   "This looks like a duplicate": "Das sieht nach einem Duplikat aus",

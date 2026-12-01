@@ -48,6 +48,8 @@ export type AppSettings = {
   pinnedCategories: string[];
   /** A Sunday evening notification with what's left this month. */
   weeklySummary: boolean;
+  /** "At this pace ~€X over" on Home's categories. Off unless asked for. */
+  paceWarnings: boolean;
   /** The day a budget month starts (payday); 1 for calendar months. */
   monthStartDay: number;
   /** The look and feel picked in Appearance. Per device. */
@@ -70,6 +72,7 @@ const defaultSettings: AppSettings = {
   spendGroups: {},
   pinnedCategories: [],
   weeklySummary: false,
+  paceWarnings: false,
   monthStartDay: 1,
   look: 'circle',
   icloud: { enabled: false },
