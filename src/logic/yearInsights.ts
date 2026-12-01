@@ -302,29 +302,6 @@ export function yearFlow(months: MonthRecord[], year: number): YearFlow {
   };
 }
 
-/** Each month's spending split over the year's biggest categories (by name), with the rest as "other". */
-export function monthsByCategory(months: MonthRecord[], year: number, top = 5) {
-  const years = categoryYears(months, year, `${year}-12`).filter((c) => c.spent > 0);
-  const names = years.slice(0, top).map((c) => c.name);
-  const index = new Map(years.slice(0, top).map((c, i) => [c.id, i]));
-  const rows = monthRange(`${year}-01`, `${year}-12`).map((monthId) => {
-    const month = months.find((m) => m.id === monthId);
-    const values = names.map(() => 0);
-    let other = 0;
-    if (month) {
-      const catNames = new Map(month.categories.map((c) => [c.id, categoryIdentity(c)]));
-      for (const tx of month.transactions) {
-        if (tx.kind === 'income') continue;
-        const i = index.get(catNames.get(tx.categoryId) ?? '');
-        if (i === undefined) other += tx.amount;
-        else values[i] += tx.amount;
-      }
-    }
-    return { monthId, values: values.map(round2), other: round2(other) };
-  });
-  return { names, months: rows };
-}
-
 /** A block of a category's year: what it's called, what it took, how often, and what's inside it. */
 export type SpendExpense = { id: string; date: string; note: string; amount: number };
 export type SpendGroup = { name: string; spent: number; count: number; members: string[]; grouped: boolean; inner: number; expenses: SpendExpense[] };

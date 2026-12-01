@@ -503,7 +503,6 @@ export const pt: Dictionary = {
   "On plan so far": "Dentro do plano até agora",
   "{n} time": "{n} vez",
   "{n} times": "{n} vezes",
-  "Each month by category": "Cada mês por categoria",
   "Other": "Outros",
   "{amount} over so far": "{amount} acima até agora",
   "{amount} under so far": "{amount} abaixo até agora",
@@ -523,7 +522,6 @@ export const pt: Dictionary = {
   "Biggest change: {name} down {amount}": "Maior mudança: {name} caiu {amount}",
   "Nothing matches.": "Nenhum resultado.",
   "To goals": "Para metas",
-  "Saved each month": "Guardado a cada mês",
   "Patterns": "Padrões",
   "You spend about {amount} a month.": "Você gasta cerca de {amount} por mês.",
   "{month} was your biggest month: {amount}.": "{month} foi seu mês de maior gasto: {amount}.",
@@ -861,7 +859,6 @@ export const pt: Dictionary = {
     "Muda como os valores aparecem. Os valores existentes não são convertidos.",
 
   // Trends
-  "Spent vs planned": "Gasto x planejado",
   "Planned": "Planejado",
   "Spent": "Gasto",
   "Spending by day": "Gastos por dia",

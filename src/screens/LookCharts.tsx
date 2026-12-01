@@ -1,4 +1,5 @@
 import React from 'react';
+import { isOver } from '../logic/over';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { addMonths, getMonthLabel, type MonthRecord } from '../../budgetModel';
@@ -115,14 +116,14 @@ function NestedRings({ month, colors, p, money }: { month: MonthRecord; colors: 
             return (
               <G key={r.name}>
                 <Circle cx={c} cy={c} r={radius} stroke={fade(color, 0.16)} strokeWidth={width} fill="none" />
-                {share > 0.003 && <Path d={arcPath(c, c, radius, 0, share * 360)} stroke={r.spent > r.planned + 0.005 ? p.negative : color} strokeWidth={width} strokeLinecap="round" fill="none" />}
+                {share > 0.003 && <Path d={arcPath(c, c, radius, 0, share * 360)} stroke={isOver(r.spent, r.planned) ? p.negative : color} strokeWidth={width} strokeLinecap="round" fill="none" />}
               </G>
             );
           })}
         </Svg>
         <View style={{ flex: 1, gap: 6 }}>
           {rows.map((r) => (
-            <Key key={r.name} fill color={colors.get(r.name) ?? p.seriesOther} label={r.name} value={r.spent > r.planned + 0.005 ? tr('{amount} over', { amount: money(r.spent - r.planned) }) : pct(r.planned > 0 ? r.spent / r.planned : 0)} p={p} />
+            <Key key={r.name} fill color={colors.get(r.name) ?? p.seriesOther} label={r.name} value={isOver(r.spent, r.planned) ? tr('{amount} over', { amount: money(r.spent - r.planned) }) : pct(r.planned > 0 ? r.spent / r.planned : 0)} p={p} />
           ))}
         </View>
       </View>
@@ -295,8 +296,9 @@ function CategoryGauges({ rows, title, p, money }: { rows: { name: string; plann
       <View style={styles.grid}>
         {shown.map((r) => {
           const ratio = r.spent / r.planned;
-          const over = r.spent > r.planned + 0.005;
-          const done = Math.abs(r.spent - r.planned) < 0.005;
+          const over = isOver(r.spent, r.planned);
+          // Paid as planned, or within a euro or two of it.
+          const done = !over && Math.abs(r.spent - r.planned) <= Math.max(5, r.planned * 0.02) && r.spent >= r.planned * 0.98;
           const color = over ? p.negative : done ? p.positive : ratio >= 0.85 ? p.warning : p.positive;
           const c = size / 2;
           const rad = c - stroke / 2;
@@ -403,7 +405,7 @@ function YearRing({ year, months, p, money }: { year: number; months: YearMonth[
   const r = 86;
   const width = 18;
   const spent = months.reduce((s, m) => s + m.spent, 0);
-  const onBudget = months.filter((m) => m.exists && m.planned > 0 && m.spent <= m.planned + 0.005).length;
+  const onBudget = months.filter((m) => m.exists && m.planned > 0 && !isOver(m.spent, m.planned)).length;
   const planned = months.filter((m) => m.exists && m.planned > 0).length;
   return (
     <ChartCard title={tr('Your year, month by month')} caption={tr('Each segment fills toward that month’s budget; red means over.')} p={p}>
@@ -414,7 +416,7 @@ function YearRing({ year, months, p, money }: { year: number; months: YearMonth[
             const from = i * 30 + 2.5;
             const to = from + 25;
             const share = m.planned > 0 ? Math.min(1, m.spent / m.planned) : m.spent > 0 ? 1 : 0;
-            const over = m.planned > 0 && m.spent > m.planned + 0.005;
+            const over = isOver(m.spent, m.planned);
             return (
               <G key={m.monthId}>
                 <Path d={arcPath(c, c, r, from, to)} stroke={p.fill} strokeWidth={width} fill="none" />
@@ -549,7 +551,7 @@ function GlowMonths({ months, p, money }: { months: YearMonth[]; p: Palette; mon
     }
     return d;
   };
-  const over = pts.filter((m) => m.planned > 0 && m.spent > m.planned + 0.005);
+  const over = pts.filter((m) => isOver(m.spent, m.planned));
   return (
     <ChartCard title={tr('Your spending, month by month')} caption={over.length ? trn(over.length, '{n} month went over budget', '{n} months went over budget') : tr('Every month stayed within budget')} p={p}>
       <Svg width={w} height={h + 6}>
@@ -558,8 +560,8 @@ function GlowMonths({ months, p, money }: { months: YearMonth[]; p: Palette; mon
         <Path d={line('spent')} stroke={p.accent} strokeOpacity={0.3} strokeWidth={6} fill="none" strokeLinecap="round" />
         <Path d={line('spent')} stroke={p.accent} strokeWidth={2} fill="none" strokeLinecap="round" />
         {pts.map((m) => {
-          const isOver = m.planned > 0 && m.spent > m.planned + 0.005;
-          return <Circle key={m.monthId} cx={x(m.i)} cy={y(m.spent)} r={isOver ? 5 : 3.5} fill={isOver ? p.negative : p.accent} stroke={p.elevated} strokeWidth={isOver ? 2 : 0} />;
+          const out = isOver(m.spent, m.planned);
+          return <Circle key={m.monthId} cx={x(m.i)} cy={y(m.spent)} r={out ? 5 : 3.5} fill={out ? p.negative : p.accent} stroke={p.elevated} strokeWidth={out ? 2 : 0} />;
         })}
       </Svg>
       <View style={[styles.axis, { justifyContent: 'space-between', paddingHorizontal: 4 }]}>
@@ -583,7 +585,7 @@ function YearGauges({ months, categories, p, money }: { months: YearMonth[]; cat
   const stroke = 18;
   const c = size / 2;
   const rad = c - stroke / 2;
-  const color = ratio > 1.0001 ? p.negative : ratio >= 0.85 ? p.warning : p.positive;
+  const color = isOver(spent, planned) ? p.negative : ratio >= 0.85 ? p.warning : p.positive;
   const [nx, ny] = polar(c, c, rad - stroke - 4, -90 + Math.min(1, ratio) * 180);
   return (
     <>
@@ -600,7 +602,7 @@ function YearGauges({ months, categories, p, money }: { months: YearMonth[]; cat
             <Line x1={c} y1={c} x2={nx} y2={ny} stroke={p.text} strokeWidth={3} strokeLinecap="round" />
             <Circle cx={c} cy={c} r={6} fill={p.text} />
           </Svg>
-          <Text style={[t.number, { color: ratio > 1.0001 ? p.negative : p.text, fontSize: 24, marginTop: space.xs }]}>{pct(ratio)}</Text>
+          <Text style={[t.number, { color: isOver(spent, planned) ? p.negative : p.text, fontSize: 24, marginTop: space.xs }]}>{pct(ratio)}</Text>
           <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{spent} of {planned}', { spent: money(spent), planned: money(planned) })}</Text>
         </View>
       </ChartCard>

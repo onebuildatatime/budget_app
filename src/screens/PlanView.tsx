@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
-import { addMonths, compareMonthIds, currency, getMonthLabel, getTotalPlanned, type Category, type MonthRecord } from '../../budgetModel';
+import { addMonths, compareMonthIds, currencyWhole, getMonthLabel, getTotalPlanned, type Category, type MonthRecord } from '../../budgetModel';
 import { copyMonth } from '../logic/rollover';
 import { monthlyNeeded } from '../logic/goals';
 import {
@@ -30,7 +30,7 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
   const months = useBudgetStore((s) => s.months);
   const goals = useBudgetStore((s) => s.goals);
   const code = useBudgetStore((s) => s.preferences.currencyCode);
-  const money = (n: number) => currency(n, code);
+  const money = (n: number) => currencyWhole(n, code);
   const year = Number(monthId.slice(0, 4));
   const [extra, setExtra] = useState(0);
   const [showAll, setShowAll] = useState(false);
@@ -268,7 +268,7 @@ function YearPlanCard({ year, p }: { year: number; p: Palette }) {
   return (
     <Card p={p} icon="layers" title={tr('Plan {year} ahead', { year })}>
       <Text style={[t.caption, { color: p.textSecondary }]}>
-        {tr('Each month starts as a copy of your {month} budget ({amount}), so it fits your income. Adjust any month later.', { month: getMonthLabel(source.id, appLocale()), amount: currency(each, code) })}
+        {tr('Each month starts as a copy of your {month} budget ({amount}), so it fits your income. Adjust any month later.', { month: getMonthLabel(source.id, appLocale()), amount: currencyWhole(each, code) })}
       </Text>
       <Pressable
         onPress={apply}

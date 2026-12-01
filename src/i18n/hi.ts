@@ -502,7 +502,6 @@ export const hi: Dictionary = {
   "On plan so far": "अब तक योजना के मुताबिक",
   "{n} time": "{n} बार",
   "{n} times": "{n} बार",
-  "Each month by category": "हर महीना श्रेणी के हिसाब से",
   "Other": "अन्य",
   "{amount} over so far": "अब तक {amount} ज़्यादा",
   "{amount} under so far": "अब तक {amount} कम",
@@ -522,7 +521,6 @@ export const hi: Dictionary = {
   "Biggest change: {name} down {amount}": "सबसे बड़ा बदलाव: {name} में {amount} कम",
   "Nothing matches.": "कुछ नहीं मिला।",
   "To goals": "लक्ष्यों में",
-  "Saved each month": "हर महीने बचत",
   "Patterns": "पैटर्न",
   "You spend about {amount} a month.": "आप हर महीने लगभग {amount} खर्च करते हैं।",
   "{month} was your biggest month: {amount}.": "{month} आपका सबसे ज़्यादा खर्च वाला महीना था: {amount}।",
@@ -860,7 +858,6 @@ export const hi: Dictionary = {
     "राशियाँ दिखाने का तरीका बदलता है। मौजूदा राशियाँ नहीं बदलतीं।",
 
   // Trends
-  "Spent vs planned": "खर्च बनाम योजना",
   "Planned": "योजना",
   "Spent": "खर्च",
   "Spending by day": "दिन के हिसाब से खर्च",

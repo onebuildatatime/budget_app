@@ -5,11 +5,11 @@ import { MonthSignature, YearSignature, categoryColors } from './LookCharts';
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
-import { addMonths, currency, transactionLabel, type MonthRecord, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
+import { addMonths, currency, currencyWhole, transactionLabel, type MonthRecord, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../budgetModel';
 import { formatTripRange, monthPeriod, tripPeriod, budgetMonthFor } from '../logic/period';
 import { categoryChanges, categoryShares, dailyTotals } from '../logic/trends';
-import { categoryYears, monthsByCategory, yearFlow, yearMonths, yearPatterns, type YearPatterns } from '../logic/yearInsights';
-import { monthlyNeeded, withoutTransaction } from '../logic/goals';
+import { categoryYears, yearFlow, yearMonths, yearPatterns, type YearPatterns } from '../logic/yearInsights';
+import { withoutTransaction } from '../logic/goals';
 import { appLocale } from '../logic/locale';
 import { usePalette, type as t, space, type Palette } from '../ui/theme';
 import { Screen, LargeTitle, Segmented, Divider, Chip, SectionLabel, ProgressBar } from '../ui/primitives';
@@ -24,7 +24,6 @@ import { tr, trn } from '../i18n';
 import { PlanView } from './PlanView';
 
 type View_ = 'overview' | 'month' | 'year' | 'plan';
-const CHART = 120;
 /** Colours for categories in the year charts, the same category keeping its colour in each; the last is "other". */
 
 /**
@@ -124,7 +123,8 @@ function MonthView({
   const [sort, setSort] = useState<'recent' | 'highest'>('recent');
   const month = months.find((m) => m.id === monthId);
   const previous = trip ? undefined : months.find((m) => m.id === addMonths(monthId, -1));
-  const money = (n: number) => currency(n, currencyCode);
+  // Whole amounts in this overview; payments keep their cents.
+  const money = (n: number) => currencyWhole(n, currencyCode);
 
   if (!month) {
     return (
@@ -288,14 +288,12 @@ function MonthView({
 
 function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; monthId: string; onYear: (y: number) => void; onOpenMonth: (id: string) => void; p: Palette }) {
   const allMonths = useBudgetStore((s) => s.months);
-  const goals = useBudgetStore((s) => s.goals);
   const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
   const months = useMemo(() => yearMonths(allMonths, year), [allMonths, year]);
   const patterns = useMemo(() => yearPatterns(allMonths, year), [allMonths, year]);
-  const money = (n: number) => currency(n, currencyCode);
-  const short = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'narrow' });
-  const max = Math.max(1, ...months.map((m) => Math.max(m.planned, m.spent)));
-  const savedMax = Math.max(1, ...months.map((m) => m.saved));
+  // Whole amounts in the overview; search results and a category's details keep the cents.
+  const money = (n: number) => currencyWhole(n, currencyCode);
+  const exact = (n: number) => currency(n, currencyCode);
   const totals = months.reduce((acc, m) => ({ spent: acc.spent + m.spent, saved: acc.saved + m.saved, goals: acc.goals + m.toGoals }), { spent: 0, saved: 0, goals: 0 });
   const years = [...new Set(allMonths.map((m) => Number(m.id.slice(0, 4))))];
   const today = budgetMonthFor();
@@ -303,10 +301,8 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
   const [openCategory, setOpenCategory] = useState<string | null>(null);
   const selected = categories.find((c) => c.id === openCategory) ?? null;
   const flow = useMemo(() => yearFlow(allMonths, year), [allMonths, year]);
-  const split = useMemo(() => monthsByCategory(allMonths, year, 7), [allMonths, year]);
   // One colour per category for good, shared with the look's own charts.
   const colors = useMemo(() => categoryColors(allMonths, p.series), [allMonths, p.series]);
-  const look = useBudgetStore((s) => s.settings.look);
   const budgeted = categories.reduce((sum, c) => sum + c.planned, 0);
   const left = budgeted - totals.spent;
 
@@ -324,7 +320,7 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
 
       <Story text={yearLine(yearStory(categories), year, money)} p={p} />
 
-      <YearSearch months={allMonths} year={year} money={money} p={p} />
+      <YearSearch months={allMonths} year={year} money={exact} p={p} />
 
       <View style={[styles.card, { backgroundColor: p.hero, borderColor: p.heroBorder }]}>
         <View style={styles.stats}>
@@ -349,86 +345,9 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
         </>
       )}
 
-      {split.names.length > 0 && look !== 'copper' && (
-        <>
-          <SectionLabel>{tr('Each month by category')}</SectionLabel>
-          <MonthsByCategory split={split} colors={colors} money={money} p={p} />
-        </>
-      )}
-
-      <SectionLabel>{tr('Spent vs planned')}</SectionLabel>
-      <View style={styles.chart}>
-        {months.map((m) => {
-          const over = m.spent > m.planned + 0.005 && m.planned > 0;
-          return (
-            <Pressable key={m.monthId} style={styles.column} onPress={m.exists ? () => onOpenMonth(m.monthId) : undefined}>
-              <View style={[styles.barArea, { height: CHART }]}>
-                <View style={[styles.bar, { height: (m.planned / max) * CHART, backgroundColor: p.fill }]} />
-                <View
-                  style={[
-                    styles.bar,
-                    styles.front,
-                    { height: Math.max(m.spent > 0 ? 2 : 0, (m.spent / max) * CHART), backgroundColor: over ? p.negative : m.monthId === monthId ? p.accent : p.textTertiary },
-                  ]}
-                />
-              </View>
-              <Text style={[t.caption, { color: m.monthId === monthId ? p.text : p.textSecondary, fontSize: 11, fontWeight: m.monthId === monthId ? '700' : '400' }]}>
-                {short(m.monthId)}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      <View style={styles.legend}>
-        <Legend color={p.fill} label={tr('Planned')} p={p} />
-        <Legend color={p.textTertiary} label={tr('Spent')} p={p} />
-        <Legend color={p.negative} label={tr('Over budget')} p={p} />
-      </View>
-
-
-      {totals.saved > 0 && (
-        <>
-          <SectionLabel>{tr('Saved each month')}</SectionLabel>
-          <View style={styles.chart}>
-            {months.map((m) => (
-              <View key={m.monthId} style={styles.column}>
-                <View style={[styles.barArea, { height: 56 }]}>
-                  <View style={[styles.bar, { height: Math.max(m.saved > 0 ? 2 : 0, (m.saved / savedMax) * 56), backgroundColor: p.positive }]} />
-                </View>
-                <Text style={[t.caption, { color: p.textSecondary, fontSize: 11 }]}>{short(m.monthId)}</Text>
-              </View>
-            ))}
-          </View>
-        </>
-      )}
-
-      {goals.length > 0 && (
-        <>
-          <SectionLabel>{tr('Goals')}</SectionLabel>
-          {goals.map((g) => {
-            const perMonth = monthlyNeeded(g);
-            return (
-              <View key={g.id} style={styles.shareRow}>
-                <View style={styles.line}>
-                  <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>
-                    {g.name}
-                  </Text>
-                  <Text style={[t.amount, { color: p.text }]}>
-                    {money(g.saved)}
-                    <Text style={{ color: p.textTertiary }}> / {money(g.target)}</Text>
-                  </Text>
-                </View>
-                <ProgressBar ratio={g.target > 0 ? g.saved / g.target : 0} color={g.saved >= g.target ? p.positive : p.accent} />
-                {perMonth !== null && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{amount} a month', { amount: money(perMonth) })}</Text>}
-              </View>
-            );
-          })}
-        </>
-      )}
-
       <SectionLabel>{tr('Patterns')}</SectionLabel>
       <PatternList patterns={patterns} money={money} p={p} limit={3} />
-      <CategoryYearSheet row={selected} year={year} money={money} p={p} onClose={() => setOpenCategory(null)} />
+      <CategoryYearSheet row={selected} year={year} money={exact} p={p} onClose={() => setOpenCategory(null)} />
     </ScrollView>
   );
 }
@@ -513,36 +432,6 @@ function SpendSplit({ flow, p }: { flow: YearFlow; p: Palette }) {
   );
 }
 
-function MonthsByCategory({ split, colors, money, p }: { split: ReturnType<typeof monthsByCategory>; colors: Map<string, string>; money: (n: number) => string; p: Palette }) {
-  const max = Math.max(1, ...split.months.map((m) => m.values.reduce((a, b) => a + b, 0) + m.other));
-  const short = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'narrow' });
-  return (
-    <>
-      <View style={styles.chart}>
-        {split.months.map((m) => {
-          const sum = m.values.reduce((a, b) => a + b, 0) + m.other;
-          return (
-            <View key={m.monthId} style={styles.column} accessible accessibilityLabel={`${getMonthLabel(m.monthId, appLocale())}: ${money(sum)}`}>
-              <View style={[styles.barArea, { height: CHART }]}>
-                <View style={{ width: '80%', borderRadius: 4, overflow: 'hidden', height: (sum / max) * CHART, flexDirection: 'column-reverse' }}>
-                  {m.values.map((v, i) => (v > 0 ? <View key={i} style={{ height: `${(v / sum) * 100}%`, backgroundColor: colors.get(split.names[i]) ?? p.seriesOther }} /> : null))}
-                  {m.other > 0 && <View style={{ height: `${(m.other / sum) * 100}%`, backgroundColor: p.seriesOther }} />}
-                </View>
-              </View>
-              <Text style={[t.caption, { color: p.textSecondary, fontSize: 11 }]}>{short(m.monthId)}</Text>
-            </View>
-          );
-        })}
-      </View>
-      <View style={[styles.legend, { flexWrap: 'wrap', rowGap: space.sm }]}>
-        {split.names.map((name, i) => (
-          <Legend key={name} color={colors.get(name) ?? p.seriesOther} label={name} p={p} />
-        ))}
-        {split.months.some((m) => m.other > 0) && <Legend color={p.seriesOther} label={tr('Other')} p={p} />}
-      </View>
-    </>
-  );
-}
 
 /**
  * One category's year so far: spent against the year's plan, with a marker where spending should be by now.
@@ -700,7 +589,7 @@ function CategoryYearSheet({ row, year, money, p, onClose }: { row: CategoryYear
           <Text style={[t.overline, { color: p.textSecondary, marginTop: space.lg }]}>{tr('By month')}</Text>
           <View style={[styles.chart, { paddingHorizontal: 0 }]}>
             {row.months.map((m) => {
-              const over = m.planned > 0 && m.spent > m.planned + 0.005;
+              const over = isOver(m.spent, m.planned);
               return (
                 <View key={m.monthId} style={styles.column}>
                   <Text style={[t.caption, { fontSize: 9, color: over ? p.negative : p.textTertiary }]} numberOfLines={1}>
@@ -736,7 +625,7 @@ function YearItem({ item, total, money, p }: { item: CategoryYear['subcategories
   const [open, setOpen] = useState(false);
   // A plan only counts when every month with spending had one (a single month's plan isn't a year's budget).
   const planned = item.unplannedSpent < 0.005 ? item.planned : 0;
-  const over = planned > 0 && item.spent > planned + 0.005;
+  const over = isOver(item.spent, planned);
   const date = (iso: string) => new Date(iso).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' });
   // A third level when the lines carry one (a trip's Transport, Stay, Food…), biggest first.
   const details = useMemo(() => {
@@ -860,14 +749,6 @@ function Stat({ label, value, color, p }: { label: string; value: string; color?
   );
 }
 
-function Legend({ color, label, p, dashed = false }: { color: string; label: string; p: Palette; dashed?: boolean }) {
-  return (
-    <View style={styles.legendItem}>
-      <View style={[styles.legendDot, dashed ? { borderWidth: 1.5, borderStyle: 'dashed', borderColor: color } : { backgroundColor: color }]} />
-      <Text style={[t.caption, { color: p.textSecondary }]}>{label}</Text>
-    </View>
-  );
-}
 
 function Pattern({ icon, text, tone, p }: { icon: keyof typeof Feather.glyphMap; text: string; tone?: string; p: Palette }) {
   return (

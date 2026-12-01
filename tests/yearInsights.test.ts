@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Category, MonthRecord, Transaction } from '../budgetModel';
-import { categoryYears, monthRange, monthsByCategory, planAhead, yearFlow, yearMonths, yearPatterns, yearSpendGroups, aliasKey } from '../src/logic/yearInsights';
+import { categoryYears, monthRange, planAhead, yearFlow, yearMonths, yearPatterns, yearSpendGroups, aliasKey } from '../src/logic/yearInsights';
 import { treemap } from '../src/logic/treemap';
 import { rollForward } from '../src/logic/rollover';
 
@@ -102,9 +102,6 @@ test('the year flow splits income into needs, wants, savings and what was left',
   assert.equal(flow.savings, 350);
   assert.equal(flow.needs, 2180);
   assert.equal(flow.left, 6000 - 2530);
-  const split = monthsByCategory(year, 2027, 1);
-  assert.deepEqual(split.names, ['Rent']);
-  assert.deepEqual(split.months[0], { monthId: '2027-01', values: [500], other: 300 });
 });
 
 test('spending in a category zooms into subcategories and notes, which can be grouped', () => {

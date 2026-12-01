@@ -1,7 +1,8 @@
 import React from 'react';
+import { isOver } from '../logic/over';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { currency, type MonthRecord } from '../../budgetModel';
+import { currencyWhole, type MonthRecord } from '../../budgetModel';
 import { dailyPlan, type Envelope } from '../logic/daily';
 import type { Period } from '../logic/period';
 import { appLocale } from '../logic/locale';
@@ -54,7 +55,7 @@ export function TodayHome({
   const p = usePalette();
   const plan = dailyPlan(month, period);
   if (!plan) return null;
-  const money = (n: number) => currency(n, currencyCode);
+  const money = (n: number) => currencyWhole(n, currencyCode);
   const locale = appLocale();
   const totalDays = plan.days.length;
   const over = plan.safeToday < 0;
@@ -296,7 +297,8 @@ function EnvelopeTile({
   // Paid exactly as planned (a transfer, a gift fund): done, not running low.
   const done = category.planned > 0 && Math.abs(left) < 0.005;
   const low = !done && (left < 0 || share < 0.15);
-  const amountColor = left < 0 ? p.negative : low ? p.onWarningTint : done ? p.positive : p.text;
+  const clearlyOver = isOver(category.planned - left, category.planned);
+  const amountColor = clearlyOver ? p.negative : low ? p.onWarningTint : done ? p.positive : p.text;
   const perDay = tr('{amount} a day', { amount: money(Math.max(left, 0) / Math.max(daysLeft, 1)) });
   const amount = (
     <Text style={[t.number, styles.tileAmount, wide && { fontSize: 24 }, { color: amountColor }]} adjustsFontSizeToFit numberOfLines={1}>
@@ -314,7 +316,7 @@ function EnvelopeTile({
         wide ? styles.wideTile : styles.narrowTile,
         {
           backgroundColor: p.elevated,
-          borderColor: low ? (left < 0 ? p.negative : p.warning) : p.hairline,
+          borderColor: low ? (clearlyOver ? p.negative : p.warning) : p.hairline,
           borderWidth: low ? 1.5 : 1,
           opacity: pressed ? 0.85 : 1,
         },

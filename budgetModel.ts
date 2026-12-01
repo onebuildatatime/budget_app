@@ -1161,6 +1161,10 @@ export const currency = (
   }).format(value);
 };
 
+/** For overviews (cards, charts, lists): whole amounts read faster. Details keep the cents (`currency`). */
+export const currencyWhole = (value: number, currencyCode: CurrencyCode = defaultCurrencyCode, locale = appLocale()) =>
+  currency(Math.round(value), currencyCode, locale);
+
 export const createId = (prefix: string) =>
   `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 

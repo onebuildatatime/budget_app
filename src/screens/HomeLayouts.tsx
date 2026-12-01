@@ -1,9 +1,10 @@
 import React from 'react';
+import { isOver } from '../logic/over';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { arcPath } from '../ui/arcs';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { currency, type CategorySummary } from '../../budgetModel';
+import { currencyWhole, type CategorySummary } from '../../budgetModel';
 import type { HomeLayout } from '../ui/looks';
 import { usePalette, type as t, space, toneColor, type Palette } from '../ui/theme';
 import { ProgressBar } from '../ui/primitives';
@@ -52,9 +53,9 @@ export function Ring({ size, width, progress, color, track, start = 0, sweep = 3
 
 export function HomeHero({ layout, data }: { layout: HomeLayout['hero']; data: HeroData }) {
   const p = usePalette();
-  const money = (n: number) => currency(n, data.currencyCode);
+  const money = (n: number) => currencyWhole(n, data.currencyCode);
   const amountColor = data.negative ? p.heroNegative : p.heroAmount;
-  const barColor = data.ratio > 1 ? p.negative : data.ratio >= 0.85 ? p.warning : p.positive;
+  const barColor = isOver(data.spent, data.planned) ? p.negative : data.ratio >= 0.85 ? p.warning : p.positive;
   const notes = data.notes.map((note) => (
     <Text key={note} style={[t.caption, { color: p.onHeroMuted, marginTop: 2 }]}>{note}</Text>
   ));
@@ -312,13 +313,15 @@ export function CategoryRows({
   pinned?: Set<string>;
 }) {
   const p = usePalette();
-  const money = (n: number) => currency(n, currencyCode);
+  const money = (n: number) => currencyWhole(n, currencyCode);
   const rows = summaries.map((s, index) => {
     const noBudget = s.category.planned <= 0;
-    const over = !noBudget && s.left < 0;
+    // Red only when clearly over; a euro or two over shows as a warning.
+    const over = !noBudget && isOver(s.spent, s.category.planned);
+    const slightly = !noBudget && !over && s.left < -0.005;
     const ahead = layout.paceMarker && progress !== null && !over && s.ratio > progress + 0.15;
     // Where this category ends the month at its current pace, when that's clearly over its budget.
-    const leftLabel = noBudget ? tr('No budget set yet') : over ? tr('{amount} over', { amount: money(-s.left) }) : tr('{amount} left', { amount: money(s.left) });
+    const leftLabel = noBudget ? tr('No budget set yet') : over ? tr('{amount} over', { amount: money(-s.left) }) : slightly ? tr('{amount} over', { amount: money(-s.left) }) : tr('{amount} left', { amount: money(s.left) });
     const tint = iconTints(p)[index % 3];
     return (
       <Pressable
@@ -345,11 +348,11 @@ export function CategoryRows({
               <Text style={[t.bodyStrong, { color: p.text, flexShrink: 1 }]} numberOfLines={1}>{s.category.name}</Text>
             </View>
             {layout.amount === 'pill' && !noBudget ? (
-              <View style={[styles.pill, { backgroundColor: over ? p.negative : p.accent }]}>
+              <View style={[styles.pill, { backgroundColor: over ? p.negative : slightly ? p.warning : p.accent }]}>
                 <Text style={[t.caption, { color: p.onAccent, fontWeight: '700' }]}>{leftLabel}</Text>
               </View>
             ) : (
-              <Text style={[t.bodyStrong, { color: over ? p.negative : ahead ? p.warning : p.text }]}>{leftLabel}</Text>
+              <Text style={[t.bodyStrong, { color: over ? p.negative : slightly || ahead ? p.warning : p.text }]}>{leftLabel}</Text>
             )}
           </View>
           <View>
