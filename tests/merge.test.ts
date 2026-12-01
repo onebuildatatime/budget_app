@@ -24,7 +24,7 @@ test('adding merges new payments into matching categories and skips doubles', ()
   const r = mergeBookMonths(full, separate, 'add');
   assert.deepEqual([r.added, r.skipped, r.newMonths], [3, 1, 1]);
   const dec = r.months.find((m) => m.id === '2026-12')!;
-  assert.deepEqual(dec.categories.map((c) => [c.name, c.planned]), [['Food', 300], ['Gifts', 100]], 'budgets stay; a missing category is added');
+  assert.deepEqual(dec.categories.map((c) => [c.name, c.planned]), [['Food', 350], ['Gifts', 100]], 'the merged-in plan is the newer one; a missing category is added');
   assert.deepEqual(dec.categories[0].subcategories, ['Kebab']);
   assert.equal(dec.transactions.find((t) => t.amount === 8)?.categoryId, 'f2');
   assert.deepEqual(r.months.map((m) => m.id), ['2026-11', '2026-12', '2027-01']);

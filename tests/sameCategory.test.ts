@@ -102,3 +102,24 @@ test('a sheet merged into a month brings its planned amount per line, and plain 
   assert.equal(months[0].categories.length, 2);
   assert.equal(travel.subcategoryBudgets?.['Day trips'], 120, 'the plan follows the line to where it lives');
 });
+
+test('a month sheet wins: payments go where it files them, and plans are its lines', () => {
+  const yearly = month(
+    [cat('l', 'Lifestyle and Flex', 463.5, ['Haircuts'], 'lifestyle-flex'), cat('h', 'Health & Wellness', 230, ['Supplements'], 'supplements'), cat('f', 'Family Support', 334, ['Father’s insurance', 'India transfer'], 'family-support')],
+    [{ ...tx('hc', 'l', 22.5, 'Haircuts'), importId: 'y1' }, { ...tx('fi', 'f', 154, 'Father’s insurance'), importId: 'y2' }],
+  );
+  const sheet = month([
+    { ...cat('w', 'Health & Wellness', 260.94, ['Massage', 'Supplements', 'Haircut']), subcategoryBudgets: { Massage: 170, Supplements: 68.44, Haircut: 22.5 } },
+    { ...cat('s', 'Family Support', 180, ['India monthly transfer']), subcategoryBudgets: { 'India monthly transfer': 180 } },
+    { ...cat('p', 'Planned Expenses & Goals', 960, ['Father’s insurance']), subcategoryBudgets: { 'Father’s insurance': 154 } },
+  ], [tx('hc2', 'w', 22.5, 'Haircut'), tx('fi2', 'p', 154, 'Father’s insurance')]);
+  const { months } = mergeBookMonths([yearly], [sheet], 'add');
+  const dec = months[0];
+  const by = (id: string) => dec.categories.find((c) => c.id === id)!;
+  assert.equal(dec.transactions.length, 2, 'nothing doubled');
+  assert.equal(dec.transactions.find((t) => t.id === 'hc')?.categoryId, 'h', 'the haircut moves to Health, as the sheet has it');
+  assert.equal(by('h').planned, 260.94);
+  assert.equal(by('f').planned, 334, 'its own line plus the insurance line from the mixed category');
+  assert.equal(by('l').planned, 463.5, 'untouched by the sheet');
+  assert.equal(by('h').subcategoryBudgets?.Haircut, 22.5);
+});

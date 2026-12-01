@@ -1,4 +1,4 @@
-import { categoryWithSubcategory, matchingCategory, sameLabel, samePayment } from './sameCategory';
+import { categoryLikeness, categoryWithSubcategory, matchingCategory, sameLabel, samePayment } from './sameCategory';
 import { createId, getMonthId, type AppPreferences, type Category, type MonthRecord } from '../../budgetModel';
 
 export type BudgetKind = 'monthly' | 'trip';
@@ -87,9 +87,14 @@ export type MergeMode = 'replace' | 'add';
 
 /**
  * Merges another budget's months into `target`. Months only in the source are added as they are. A month in both is
- * either replaced by the source's version, or gets the source's payments that it doesn't have yet: matched to its
- * categories by key, name or likeness (a missing category is added), skipping ones already there (same import id, or same
- * day and amount with the same category, subcategory or note). Budgets of months in both are kept in "add" mode.
+ * either replaced by the source's version, or ("add") the source is taken as the newer word on that month while the
+ * month keeps its own categories, so its history stays linked:
+ * - each payment goes to the category matching its own (by key, name or likeness); from a category with no match
+ *   (a sheet's mixed "Planned expenses"), to where its subcategory lives;
+ * - a payment already there (same import id, or same day and amount with the same subcategory or note) is not
+ *   added again, but moves to where the source files it;
+ * - where the source plans each line, those amounts become the subcategory budgets, and each category's budget is
+ *   what the source planned for the lines that land in it.
  */
 export function mergeBookMonths(target: MonthRecord[], source: MonthRecord[], mode: MergeMode) {
   const identity = (c: Category) => (c.key ? `#${c.key}` : c.name.trim().toLowerCase());
@@ -109,50 +114,71 @@ export function mergeBookMonths(target: MonthRecord[], source: MonthRecord[], mo
       continue;
     }
     let categories = existing.categories;
-    const transactions = [...existing.transactions];
-    // Same key or name first; else the category most like it ("Fixed and Recurring" is "Recurring").
-    const byIdentity = (c: Category) => categories.find((x) => identity(x) === identity(c)) ?? matchingCategory(categories, c);
-    for (let tx of from.transactions) {
-      const sourceCategory = from.categories.find((c) => c.id === tx.categoryId);
-      let categoryId = tx.categoryId;
-      if (sourceCategory) {
-        // A payment goes where its subcategory already lives (a sheet's mixed "Planned expenses" spreads out), else
-        // to the category most like its own.
-        let match = categoryWithSubcategory(categories, tx.subcategory) ?? byIdentity(sourceCategory);
-        if (!match) {
-          match = { ...sourceCategory, id: categories.some((c) => c.id === sourceCategory.id) ? createId('cat') : sourceCategory.id };
-          categories = [...categories, match];
-        }
-        // "Basicfit Gym Membership" goes under an existing "Gym" rather than becoming its own subcategory.
-        const alike = tx.subcategory ? match.subcategories.find((s) => sameLabel(s, tx.subcategory)) : undefined;
-        if (alike) tx = { ...tx, subcategory: alike };
-        if (tx.subcategory && !alike) {
-          const withSub = { ...match, subcategories: [...match.subcategories, tx.subcategory] };
-          categories = categories.map((c) => (c.id === withSub.id ? withSub : c));
-        }
-        categoryId = match.id;
+    let transactions = [...existing.transactions];
+    // The category that is clearly the same: same key or name, or alike by name ("Fixed and Recurring" is "Recurring").
+    const sameAs = (c: Category) =>
+      categories.find((x) => identity(x) === identity(c)) ??
+      [...categories].filter((x) => !(x.key && c.key)).sort((a, b) => categoryLikeness(b, c) - categoryLikeness(a, c)).find((x) => categoryLikeness(x, c) >= 70);
+    const route = (c: Category, sub?: string) => sameAs(c) ?? categoryWithSubcategory(categories, sub) ?? matchingCategory(categories, c);
+    const put = (c: Category) => { categories = categories.map((x) => (x.id === c.id ? c : x)); return c; };
+    /** The category for a line of `c` and the subcategory name it has there (added when new). */
+    const place = (c: Category, sub?: string): { home: Category; sub?: string } => {
+      let home = route(c, sub);
+      if (!home) {
+        home = { ...c, id: categories.some((x) => x.id === c.id) ? createId('cat') : c.id, subcategoryBudgets: {} };
+        categories = [...categories, home];
       }
-      const duplicate = transactions.some((x) => samePayment(x, { ...tx, categoryId }));
-      if (duplicate) { skipped += 1; continue; }
-      transactions.push({ ...tx, id: transactions.some((x) => x.id === tx.id) ? createId('txn') : tx.id, categoryId });
+      if (!sub) return { home };
+      // "Basicfit Gym Membership" goes under an existing "Gym" rather than becoming its own subcategory.
+      const alike = home.subcategories.find((s) => sameLabel(s, sub));
+      if (alike) return { home, sub: alike };
+      home = put({ ...home, subcategories: [...home.subcategories, sub] });
+      return { home, sub };
+    };
+
+    for (const tx of from.transactions) {
+      const sourceCategory = from.categories.find((c) => c.id === tx.categoryId);
+      let next = tx;
+      if (sourceCategory) {
+        const { home, sub } = place(sourceCategory, tx.subcategory);
+        next = { ...tx, categoryId: home.id, ...(sub ? { subcategory: sub } : {}) };
+      }
+      const twin = transactions.find((x) => samePayment(x, next));
+      if (twin) {
+        skipped += 1;
+        // Already here, filed elsewhere: it moves to where the newer source files it.
+        if (sourceCategory && (twin.categoryId !== next.categoryId || twin.subcategory !== next.subcategory)) {
+          transactions = transactions.map((x) => (x.id === twin.id ? { ...x, categoryId: next.categoryId, ...(next.subcategory ? { subcategory: next.subcategory } : {}) } : x));
+        }
+        continue;
+      }
+      transactions.push({ ...next, id: transactions.some((x) => x.id === tx.id) ? createId('txn') : tx.id });
       added += 1;
     }
-    // What the other budget planned per subcategory, where this one has no amount yet (a yearly file plans only
-    // whole categories; a month's own sheet plans each line).
+
+    // The source's plan, line by line.
+    const plannedHere = new Map<string, number>();
+    const linesHere = new Map<string, Record<string, number>>();
     for (const sourceCategory of from.categories) {
-      for (const [sub, amount] of Object.entries(sourceCategory.subcategoryBudgets ?? {})) {
-        if (!(amount > 0)) continue;
-        const home = categoryWithSubcategory(categories, sub) ?? byIdentity(sourceCategory);
-        if (!home) continue;
-        const name = home.subcategories.find((s) => sameLabel(s, sub)) ?? sub;
-        if ((home.subcategoryBudgets?.[name] ?? 0) > 0) continue;
-        const updated = {
-          ...home,
-          subcategories: home.subcategories.includes(name) ? home.subcategories : [...home.subcategories, name],
-          subcategoryBudgets: { ...(home.subcategoryBudgets ?? {}), [name]: amount },
-        };
-        categories = categories.map((c) => (c.id === home.id ? updated : c));
+      const lines = Object.entries(sourceCategory.subcategoryBudgets ?? {}).filter(([, amount]) => amount > 0);
+      let inLines = 0;
+      for (const [line, amount] of lines) {
+        const { home, sub } = place(sourceCategory, line);
+        plannedHere.set(home.id, (plannedHere.get(home.id) ?? 0) + amount);
+        const subs = linesHere.get(home.id) ?? {};
+        subs[sub ?? line] = (subs[sub ?? line] ?? 0) + amount;
+        linesHere.set(home.id, subs);
+        inLines += amount;
       }
+      // Planned but not split into lines: stays with the category it matches.
+      const rest = sourceCategory.planned - inLines;
+      const same = sameAs(sourceCategory);
+      if (rest > 0.005 && same) plannedHere.set(same.id, (plannedHere.get(same.id) ?? 0) + rest);
+    }
+    for (const [id, planned] of plannedHere) {
+      const c = categories.find((x) => x.id === id);
+      if (!c) continue;
+      put({ ...c, planned: Math.round(planned * 100) / 100, subcategoryBudgets: { ...(c.subcategoryBudgets ?? {}), ...(linesHere.get(id) ?? {}) } });
     }
     months = months.map((m) => (m.id === from.id ? { ...m, categories, transactions, updatedAt: Date.now() } : m));
   }
