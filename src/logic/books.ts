@@ -1,4 +1,4 @@
-import { matchingCategory } from './sameCategory';
+import { categoryWithSubcategory, matchingCategory, sameLabel, samePayment } from './sameCategory';
 import { createId, getMonthId, type AppPreferences, type Category, type MonthRecord } from '../../budgetModel';
 
 export type BudgetKind = 'monthly' | 'trip';
@@ -89,7 +89,7 @@ export type MergeMode = 'replace' | 'add';
  * Merges another budget's months into `target`. Months only in the source are added as they are. A month in both is
  * either replaced by the source's version, or gets the source's payments that it doesn't have yet: matched to its
  * categories by key, name or likeness (a missing category is added), skipping ones already there (same import id, or same
- * day, amount and category). Budgets of months in both are kept in "add" mode.
+ * day and amount with the same category, subcategory or note). Budgets of months in both are kept in "add" mode.
  */
 export function mergeBookMonths(target: MonthRecord[], source: MonthRecord[], mode: MergeMode) {
   const identity = (c: Category) => (c.key ? `#${c.key}` : c.name.trim().toLowerCase());
@@ -112,26 +112,27 @@ export function mergeBookMonths(target: MonthRecord[], source: MonthRecord[], mo
     const transactions = [...existing.transactions];
     // Same key or name first; else the category most like it ("Fixed and Recurring" is "Recurring").
     const byIdentity = (c: Category) => categories.find((x) => identity(x) === identity(c)) ?? matchingCategory(categories, c);
-    for (const tx of from.transactions) {
+    for (let tx of from.transactions) {
       const sourceCategory = from.categories.find((c) => c.id === tx.categoryId);
       let categoryId = tx.categoryId;
       if (sourceCategory) {
-        let match = byIdentity(sourceCategory);
+        // A payment goes where its subcategory already lives (a sheet's mixed "Planned expenses" spreads out), else
+        // to the category most like its own.
+        let match = categoryWithSubcategory(categories, tx.subcategory) ?? byIdentity(sourceCategory);
         if (!match) {
           match = { ...sourceCategory, id: categories.some((c) => c.id === sourceCategory.id) ? createId('cat') : sourceCategory.id };
           categories = [...categories, match];
         }
-        if (tx.subcategory && !match.subcategories.some((s) => s.toLowerCase() === tx.subcategory!.toLowerCase())) {
+        // "Basicfit Gym Membership" goes under an existing "Gym" rather than becoming its own subcategory.
+        const alike = tx.subcategory ? match.subcategories.find((s) => sameLabel(s, tx.subcategory)) : undefined;
+        if (alike) tx = { ...tx, subcategory: alike };
+        if (tx.subcategory && !alike) {
           const withSub = { ...match, subcategories: [...match.subcategories, tx.subcategory] };
           categories = categories.map((c) => (c.id === withSub.id ? withSub : c));
         }
         categoryId = match.id;
       }
-      const day = tx.happenedAt.slice(0, 10);
-      const duplicate = transactions.some((x) =>
-        (tx.importId && x.importId === tx.importId) ||
-        (x.happenedAt.slice(0, 10) === day && Math.abs(x.amount - tx.amount) < 0.005 && x.categoryId === categoryId && x.kind === tx.kind),
-      );
+      const duplicate = transactions.some((x) => samePayment(x, { ...tx, categoryId }));
       if (duplicate) { skipped += 1; continue; }
       transactions.push({ ...tx, id: transactions.some((x) => x.id === tx.id) ? createId('txn') : tx.id, categoryId });
       added += 1;

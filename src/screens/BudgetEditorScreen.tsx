@@ -37,7 +37,7 @@ import { TemplateSheet } from './TemplateSheet';
 import { tr, trn } from '../i18n';
 import { usualSpending } from '../logic/smart';
 import { appLocale } from '../logic/locale';
-import { combineCategories, duplicateCategories } from '../logic/sameCategory';
+import { combineCategories, duplicateCategories, duplicatePayments } from '../logic/sameCategory';
 
 const bucketLabel = (bucket: CategoryBucket) =>
   bucket === 'needs' ? tr('Needs') : bucket === 'wants' ? tr('Wants') : tr('Savings');
@@ -62,13 +62,15 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
   const [deleteOpen, setDeleteOpen] = useState(false);
   // Categories folded into another while editing: dropped id -> kept id. Their payments move on save.
   const [moves, setMoves] = useState<Record<string, string>>({});
+  // Payments counted twice, removed on save.
+  const [removed, setRemoved] = useState<string[]>([]);
 
   if (!month) return null;
 
   const incomeValue = toAmount(income);
   const assigned = cats.reduce((sum, c) => sum + toAmount(c.planned), 0);
   const diff = Math.round((incomeValue - assigned) * 100) / 100;
-  const dirty = snapshot(incomeValue, cats) !== original;
+  const dirty = snapshot(incomeValue, cats) !== original || removed.length > 0;
 
   const back = () => (dirty ? setDiscardOpen(true) : onBack());
 
@@ -88,10 +90,12 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
     for (let i = 0; moves[to] && i < 10; i += 1) to = moves[to];
     return to;
   };
-  const transactions = Object.keys(moves).length
-    ? month.transactions.map((tx) => (moves[tx.categoryId] ? { ...tx, categoryId: movedTo(tx.categoryId) } : tx))
-    : month.transactions;
+  const transactions = (removed.length ? month.transactions.filter((tx) => !removed.includes(tx.id)) : month.transactions).map((tx) =>
+    moves[tx.categoryId] ? { ...tx, categoryId: movedTo(tx.categoryId) } : tx,
+  );
   const duplicates = isTrip ? [] : duplicateCategories({ categories: cats.map(toCategory), transactions });
+  const doubles = duplicatePayments({ categories: cats.map(toCategory), transactions });
+  const catName = (id: string) => cats.find((c) => c.id === id)?.name ?? '';
 
   const combine = (keepId: string, dropId: string) => {
     const combined = combineCategories({ categories: cats.map(toCategory), transactions }, keepId, dropId);
@@ -195,6 +199,36 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
               {tr('{spent} of {planned} assigned', { spent: currency(assigned, currencyCode), planned: currency(incomeValue, currencyCode) })}
             </Text>
           </View>
+
+          {doubles.length > 0 && (
+            <View style={[styles.duplicates, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
+              <Text style={[t.bodyStrong, { color: p.text }]}>
+                {trn(doubles.length, '{n} payment is counted twice', '{n} payments are counted twice')}
+              </Text>
+              <Text style={[t.caption, { color: p.textSecondary, marginTop: 2, marginBottom: space.sm }]}>
+                {tr('Same day, amount and name as another payment this month.')}
+              </Text>
+              {doubles.map((tx) => (
+                <View key={tx.id} style={styles.duplicateRow}>
+                  <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>
+                    {tx.subcategory || tx.note || catName(tx.categoryId)}
+                    <Text style={{ color: p.textTertiary }}>{` · ${catName(tx.categoryId)}`}</Text>
+                  </Text>
+                  <Text style={[t.body, { color: p.text }]}>{currency(tx.amount, currencyCode)}</Text>
+                </View>
+              ))}
+              <Pressable
+                onPress={() => {
+                  setRemoved((current) => [...current, ...doubles.map((tx) => tx.id)]);
+                  triggerHaptic('success');
+                }}
+                style={styles.combineAll}
+                accessibilityRole="button"
+              >
+                <Text style={[t.bodyStrong, { color: p.accent }]}>{trn(doubles.length, 'Remove the copy', 'Remove the copies')}</Text>
+              </Pressable>
+            </View>
+          )}
 
           {duplicates.length > 0 && (
             <View style={[styles.duplicates, { backgroundColor: p.elevated, borderColor: p.hairline }]}>

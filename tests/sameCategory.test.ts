@@ -48,3 +48,22 @@ test('duplicates already in a month can be found and combined', () => {
   assert.deepEqual(combined.categories[0].subcategories, ['Gym', 'Netflix']);
   assert.deepEqual(combined.transactions.map((t) => [t.categoryId, t.subcategory]), [['r', 'Gym'], ['r', undefined]]);
 });
+
+test('a mixed sheet category spreads by subcategory, and a payment logged twice is caught', async () => {
+  const { duplicatePayments } = await import('../src/logic/sameCategory');
+  const yearly = month(
+    [cat('e', 'Events', 270, ['Christmas and New Year'], 'events'), cat('t', 'Travel', 370, ['India trip fund', 'Future getaways'], 'travel'), cat('l', 'Lifestyle and Flex', 400, ['Haircuts'], 'lifestyle-flex')],
+    [{ ...tx('i', 't', 200, 'India trip fund'), importId: 'x1' }, { ...tx('h', 'l', 22.5, 'Haircuts'), importId: 'x2' }],
+  );
+  const sheet = month(
+    [cat('p', 'Planned Expenses & Gifts', 960, ['Christmas and New Year', 'India trip fund', 'Future Getaways/Long trips']), cat('w', 'Health & Wellness', 260, ['Haircut', 'Massage'])],
+    [tx('a', 'p', 200, 'India trip fund'), tx('b', 'p', 50, 'Future Getaways/Long trips'), tx('c', 'w', 22.5, 'Haircut'), tx('d', 'w', 170, 'Massage')],
+  );
+  const { months, skipped } = mergeBookMonths([yearly], [sheet], 'add');
+  assert.equal(skipped, 2, 'the trip fund and the haircut were already there');
+  const placed = Object.fromEntries(months[0].transactions.map((t) => [t.id, t.categoryId]));
+  assert.equal(placed.b, 't', 'future getaways goes to Travel');
+  assert.deepEqual(duplicatePayments(months[0]), []);
+  const doubled = { ...yearly, transactions: [...yearly.transactions, tx('dup', 'e', 200, 'India trip fund'), tx('other', 'e', 200, 'Christmas and New Year')] };
+  assert.deepEqual(duplicatePayments(doubled).map((t) => t.id), ['dup']);
+});

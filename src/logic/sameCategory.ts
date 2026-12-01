@@ -125,3 +125,51 @@ export function combineCategories<M extends Pick<MonthRecord, 'categories' | 'tr
     ),
   };
 }
+
+/** "Future Getaways/Long trips" and "Future getaways" alike; "Haircut" and "Haircuts" the same. */
+export function sameLabel(a?: string, b?: string): boolean {
+  if (!a || !b) return false;
+  const x = words(a);
+  const y = words(b);
+  return sameWords(x, y) || within(x, y) || within(y, x);
+}
+
+/** The category that already has a subcategory like `subcategory` (so a mixed sheet category's payment lands where it belongs). */
+export function categoryWithSubcategory<T extends Pick<Category, 'subcategories'>>(categories: T[], subcategory?: string): T | undefined {
+  if (!subcategory) return undefined;
+  const exact = categories.filter((c) => c.subcategories.some((s) => sameWords(words(s), words(subcategory))));
+  if (exact.length === 1) return exact[0];
+  if (exact.length > 1) return undefined;
+  const near = categories.filter((c) => c.subcategories.some((s) => sameLabel(s, subcategory)));
+  return near.length === 1 ? near[0] : undefined;
+}
+
+type Payment = MonthRecord['transactions'][number];
+const labels = (tx: Payment) => [tx.subcategory, tx.note].filter((x): x is string => !!x && x.trim().length > 0);
+
+/** The same payment twice: same day and amount, and the same subcategory or note (in any category). */
+export function samePayment(a: Payment, b: Payment): boolean {
+  if (a.id === b.id || (a.kind ?? 'expense') !== (b.kind ?? 'expense')) return false;
+  if (a.importId && b.importId) return a.importId === b.importId;
+  if (a.happenedAt.slice(0, 10) !== b.happenedAt.slice(0, 10) || Math.abs(a.amount - b.amount) >= 0.005) return false;
+  if (a.categoryId === b.categoryId && (!labels(a).length || !labels(b).length)) return true;
+  return labels(a).some((x) => labels(b).some((y) => sameLabel(x, y)));
+}
+
+/**
+ * Payments in a month that look counted twice, as the copy to remove. The one kept is the one from a yearly file
+ * (it has an import id), else the one whose category has its subcategory.
+ */
+export function duplicatePayments(month: Pick<MonthRecord, 'categories' | 'transactions'>): Payment[] {
+  const txs = month.transactions;
+  const fits = (tx: Payment) => !!month.categories.find((c) => c.id === tx.categoryId)?.subcategories.some((s) => sameWords(words(s), words(tx.subcategory ?? '')));
+  const rank = (tx: Payment) => (tx.importId ? 2 : 0) + (fits(tx) ? 1 : 0);
+  const removed = new Set<string>();
+  for (let i = 0; i < txs.length; i += 1) {
+    for (let j = i + 1; j < txs.length; j += 1) {
+      if (removed.has(txs[i].id) || removed.has(txs[j].id) || !samePayment(txs[i], txs[j])) continue;
+      removed.add(rank(txs[i]) >= rank(txs[j]) ? txs[j].id : txs[i].id);
+    }
+  }
+  return txs.filter((tx) => removed.has(tx.id));
+}
