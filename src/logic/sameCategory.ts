@@ -95,10 +95,11 @@ export function duplicateCategories(month: Pick<MonthRecord, 'categories' | 'tra
 }
 
 /**
- * Folds `dropId` into `keepId`: its payments move over, subcategories are joined, and the budget is the larger of
- * the two (both were plans for the same thing, so adding them up would count it twice).
+ * Folds `dropId` into `keepId`: its payments move over and subcategories are joined. For a duplicate the budget
+ * is the larger of the two (both planned the same thing); for two different categories put together, the sum.
  */
-export function combineCategories<M extends Pick<MonthRecord, 'categories' | 'transactions'>>(month: M, keepId: string, dropId: string): M {
+export type CombineBudgets = 'larger' | 'sum';
+export function combineCategories<M extends Pick<MonthRecord, 'categories' | 'transactions'>>(month: M, keepId: string, dropId: string, budgets_: CombineBudgets = 'larger'): M {
   const keep = month.categories.find((c) => c.id === keepId);
   const drop = month.categories.find((c) => c.id === dropId);
   if (!keep || !drop || keep.id === drop.id) return month;
@@ -107,11 +108,11 @@ export function combineCategories<M extends Pick<MonthRecord, 'categories' | 'tr
   const budgets: Record<string, number> = { ...(keep.subcategoryBudgets ?? {}) };
   for (const [name, amount] of Object.entries(drop.subcategoryBudgets ?? {})) {
     const existing = subcategories.find((x) => x.toLowerCase() === name.toLowerCase()) ?? subcategories.find((x) => sameLabel(x, name)) ?? name;
-    budgets[existing] = Math.max(budgets[existing] ?? 0, amount);
+    budgets[existing] = budgets_ === 'sum' ? Math.round(((budgets[existing] ?? 0) + amount) * 100) / 100 : Math.max(budgets[existing] ?? 0, amount);
   }
   const merged: Category = {
     ...keep,
-    planned: Math.max(keep.planned, drop.planned),
+    planned: budgets_ === 'sum' ? Math.round((keep.planned + drop.planned) * 100) / 100 : Math.max(keep.planned, drop.planned),
     subcategories,
     subcategoryBudgets: budgets,
     ...(keep.goalId || drop.goalId ? { goalId: keep.goalId ?? drop.goalId } : {}),
@@ -180,7 +181,7 @@ const identityOf = (c: Pick<Category, 'key' | 'name'>) => (c.key ? `#${c.key}` :
  * Applies a combine made in one month to every other month, so history and year comparisons see one category:
  * where both exist they are combined, and where only the dropped one exists it takes the kept one's name and key.
  */
-export function combineInAllMonths<M extends MonthRecord>(months: M[], keep: Category, drop: Category, exceptMonthId: string): { months: M[]; changed: number } {
+export function combineInAllMonths<M extends MonthRecord>(months: M[], keep: Category, drop: Category, exceptMonthId: string, budgets: CombineBudgets = 'larger'): { months: M[]; changed: number } {
   const keepId = identityOf(keep);
   const dropId = identityOf(drop);
   if (keepId === dropId) return { months, changed: 0 };
@@ -191,7 +192,10 @@ export function combineInAllMonths<M extends MonthRecord>(months: M[], keep: Cat
     if (!d) return m;
     const k = m.categories.find((c) => identityOf(c) === keepId);
     changed += 1;
-    if (k) return { ...combineCategories(m, k.id, d.id), updatedAt: Date.now() };
+    if (k) {
+      const combined = combineCategories(m, k.id, d.id, budgets);
+      return { ...combined, categories: combined.categories.map((c) => (c.id === k.id ? { ...c, name: keep.name } : c)), updatedAt: Date.now() };
+    }
     const renamed: Category = { ...d, name: keep.name, bucket: keep.bucket, themeId: keep.themeId, ...(keep.key ? { key: keep.key } : {}) };
     if (!keep.key) delete renamed.key;
     return { ...m, categories: m.categories.map((c) => (c.id === d.id ? renamed : c)), updatedAt: Date.now() };

@@ -63,6 +63,8 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
   const [deleteOpen, setDeleteOpen] = useState(false);
   // Categories folded into another while editing: dropped id -> kept id. Their payments move on save.
   const [moves, setMoves] = useState<Record<string, string>>({});
+  // Categories put together on purpose (their budgets add up), rather than duplicates.
+  const [summed, setSummed] = useState<string[]>([]);
   // Payments counted twice, removed on save.
   const [removed, setRemoved] = useState<string[]>([]);
 
@@ -98,12 +100,16 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
   const doubles = duplicatePayments({ categories: cats.map(toCategory), transactions });
   const catName = (id: string) => cats.find((c) => c.id === id)?.name ?? '';
 
-  const combine = (keepId: string, dropId: string) => {
-    const combined = combineCategories({ categories: cats.map(toCategory), transactions }, keepId, dropId);
-    const kept = combined.categories.find((c) => c.id === keepId);
-    if (!kept) return;
+  /** `together`: two different categories made one (budgets add up, both names kept), not a duplicate. */
+  const combine = (keepId: string, dropId: string, together = false) => {
+    const combined = combineCategories({ categories: cats.map(toCategory), transactions }, keepId, dropId, together ? 'sum' : 'larger');
+    const found = combined.categories.find((c) => c.id === keepId);
+    const dropName = cats.find((c) => c.id === dropId)?.name ?? '';
+    if (!found) return;
+    const kept = together && !found.name.toLowerCase().includes(dropName.toLowerCase()) ? { ...found, name: `${found.name} & ${dropName}` } : found;
     setCats((current) => current.filter((c) => c.id !== dropId).map((c) => (c.id === keepId ? toDraft(kept) : c)));
     setMoves((current) => ({ ...current, [dropId]: keepId }));
+    if (together) setSummed((current) => [...current, dropId]);
     setEditing(null);
     triggerHaptic('success');
   };
@@ -132,7 +138,7 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
       const drop = month.categories.find((c) => c.id === dropId);
       const kept = cats.find((c) => c.id === movedTo(keepId));
       if (!drop || !kept) continue;
-      const r = combineInAllMonths(next, toCategory(kept), drop, month.id);
+      const r = combineInAllMonths(next, toCategory(kept), drop, month.id, summed.includes(dropId) ? 'sum' : 'larger');
       next = r.months;
       others += r.changed;
     }
@@ -368,7 +374,7 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
         currencyCode={currencyCode}
         onSave={saveCategory}
         others={cats.filter((c) => c.id !== editing?.id && !editing?.isNew).map((c) => ({ id: c.id, name: c.name }))}
-        onCombine={(intoId) => editing && combine(intoId, editing.id)}
+        onCombine={(intoId) => editing && combine(intoId, editing.id, true)}
         onDelete={(id) => {
           setCats((current) => current.filter((c) => c.id !== id));
           setEditing(null);

@@ -263,6 +263,7 @@ export const de: Dictionary = {
   "Categories": "Kategorien",
   "Subcategories": "Unterkategorien",
   "Subcategory": "Unterkategorie",
+  "usually {amount}": "meist {amount}",
   "Also combined in {n} other month": "Auch in {n} anderen Monat zusammengeführt",
   "Also combined in {n} other months": "Auch in {n} anderen Monaten zusammengeführt",
   "Removed {n} payment counted twice": "{n} doppelt gezählte Zahlung entfernt",

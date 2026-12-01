@@ -14,6 +14,7 @@ import { cleanAmountInput, toAmount } from './CategorySheet';
 import { SwipeToDelete } from '../ui/SwipeToDelete';
 import { deleteWithUndo } from '../ui/deleteWithUndo';
 import { tr } from '../i18n';
+import { usualSubcategory } from '../logic/smart';
 
 /** Whose goal link is being changed: the whole category's (`null`) or one subcategory's. */
 type Scope = { sub: string | null };
@@ -299,9 +300,12 @@ export function CategoryScreen({
 
         {groups.map((g) => {
           const expanded = open === g.name;
-          // Without its own budget, the bar shows the subcategory's share of the category's plan.
-          const subRatio = g.budget > 0 ? g.spent / g.budget : category.planned > 0 ? g.spent / category.planned : 0;
-          const done = g.budget > 0 && Math.abs(g.spent - g.budget) < 0.005;
+          // Without its own budget, the bar measures against what it usually takes (a fund topped up each month
+          // fills up), else shows its share of the category's plan.
+          const usual = g.budget > 0 ? null : usualSubcategory(months, g.name, monthId);
+          const target = g.budget > 0 ? g.budget : usual ?? 0;
+          const subRatio = target > 0 ? g.spent / target : category.planned > 0 ? g.spent / category.planned : 0;
+          const done = target > 0 && Math.abs(g.spent - target) < (g.budget > 0 ? 0.005 : 0.5);
           const subOver = g.budget > 0 && g.spent > g.budget + 0.005;
           const linked = category.subcategoryGoals?.[g.name];
           return (
@@ -324,7 +328,12 @@ export function CategoryScreen({
                         ? tr('{spent} of {planned}', { spent: money(g.spent), planned: money(g.budget) })
                         : tr('{amount} spent', { amount: money(g.spent) })}
                     </Text>
-                    {g.budget <= 0 && (
+                    {g.budget <= 0 && usual !== null && (
+                      <Text style={[t.caption, { color: done ? p.positive : p.textSecondary, fontWeight: done ? '600' : '400' }]}>
+                        {done ? tr('Done') : tr('usually {amount}', { amount: money(usual) })}
+                      </Text>
+                    )}
+                    {g.budget <= 0 && usual === null && (
                       <Pressable
                         onPress={() => {
                           // Most often the budget is what was paid (a bill or membership): set that, and open the
@@ -348,7 +357,7 @@ export function CategoryScreen({
                       </Text>
                     )}
                   </View>
-                  <ProgressBar ratio={subRatio} color={g.budget <= 0 ? p.textTertiary : done ? p.positive : toneColor(p, subRatio)} height={7} />
+                  <ProgressBar ratio={subRatio} color={target <= 0 ? p.textTertiary : done ? p.positive : g.budget > 0 ? toneColor(p, subRatio) : p.textSecondary} height={7} />
                 </View>
               </Pressable>
               {expanded && (

@@ -110,6 +110,22 @@ export function usualSpending(months: MonthRecord[], category: Pick<Category, 'n
 }
 
 /**
+ * What a subcategory usually takes in a month (median of the last months it had spending), wherever it was filed,
+ * so a subcategory without its own budget still has something to measure against. Null with under 2 months.
+ */
+export function usualSubcategory(months: MonthRecord[], subcategory: string, beforeMonthId: string, count = 6): number | null {
+  const name = subcategory.trim().toLowerCase();
+  const amounts = [...months]
+    .filter((m) => compareMonthIds(m.id, beforeMonthId) < 0)
+    .sort((a, b) => compareMonthIds(b.id, a.id))
+    .map((m) => m.transactions.filter((tx) => tx.kind !== 'income' && tx.subcategory?.trim().toLowerCase() === name).reduce((sum, tx) => sum + tx.amount, 0))
+    .filter((spent) => spent > 0)
+    .slice(0, count);
+  if (amounts.length < 2) return null;
+  return Math.round(median(amounts) * 100) / 100;
+}
+
+/**
  * Where a category ends the month at its current pace, once enough of the month has passed to tell.
  * Null early in the month, or when nothing is spent.
  *

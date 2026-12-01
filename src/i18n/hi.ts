@@ -263,6 +263,7 @@ export const hi: Dictionary = {
   "Categories": "श्रेणियाँ",
   "Subcategories": "उप-श्रेणियाँ",
   "Subcategory": "उपश्रेणी",
+  "usually {amount}": "आमतौर पर {amount}",
   "Also combined in {n} other month": "{n} और महीने में भी मिलाया",
   "Also combined in {n} other months": "{n} और महीनों में भी मिलाया",
   "Removed {n} payment counted twice": "दो बार गिना गया {n} भुगतान हटाया",
