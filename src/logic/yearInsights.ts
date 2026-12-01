@@ -156,7 +156,8 @@ export type CategoryYear = {
   unknownSpent: number;
   months: { monthId: string; planned: number; spent: number }[];
   /** Each item's year, with its payments (newest first). */
-  subcategories: { name: string; planned: number; spent: number; payments: { id: string; date: string; note: string; amount: number; detail?: string }[] }[];
+  /** `unplannedSpent`: spending in months where the subcategory had no plan of its own (not comparable with `planned`). */
+  subcategories: { name: string; planned: number; spent: number; unplannedSpent: number; payments: { id: string; date: string; note: string; amount: number; detail?: string }[] }[];
   lastYear: { planned: number; spent: number };
 };
 
@@ -189,7 +190,7 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
   };
   const sub = (r: CategoryYear, name: string) => {
     let s = r.subcategories.find((x) => key(x.name) === key(name));
-    if (!s) r.subcategories.push((s = { name, planned: 0, spent: 0, payments: [] }));
+    if (!s) r.subcategories.push((s = { name, planned: 0, spent: 0, unplannedSpent: 0, payments: [] }));
     return s;
   };
   for (const month of [...months].sort((a, b) => compareMonthIds(a.id, b.id))) {
@@ -221,6 +222,7 @@ export function categoryYears(months: MonthRecord[], year: number, upTo: string)
         if (tx.categoryId === c.id && tx.kind !== 'income') {
           const s = sub(r, tx.subcategory ?? '');
           s.spent += tx.amount;
+          if (!((tx.subcategory && c.subcategoryBudgets?.[tx.subcategory]) ?? 0)) s.unplannedSpent += tx.amount;
           s.payments.push({ id: tx.id, date: tx.happenedAt, note: transactionLabel(tx), amount: tx.amount, ...(tx.raw?.detail ? { detail: tx.raw.detail } : {}) });
         }
       }

@@ -198,3 +198,16 @@ test('Home shows pinned categories first and leaves out empty leftovers', async 
     transactions: [tx('1', 'e', 270), tx('2', 'f', 334), tx('3', 'h', 238.44), tx('4', 'l', 120)] };
   assert.deepEqual(homeCategories(busy, []).map((c) => c.name), ['Health', 'Lifestyle', 'Events', 'Family Support'], 'over budget first, finished last');
 });
+
+test('a subcategory planned in one month is not compared against the whole year', async () => {
+  const { categoryYears } = await import('../src/logic/yearInsights');
+  const cat = (subcategoryBudgets?: Record<string, number>) => ({ id: 'r', key: 'recurring', name: 'Recurring', planned: 900, subcategories: ['Transport'], ...(subcategoryBudgets ? { subcategoryBudgets } : {}), bucket: 'needs' as const, themeId: 'citrus' as const, recurring: false });
+  const tx = (id: string, amount: number, day: string) => ({ id, categoryId: 'r', amount, note: 'Stib', subcategory: 'Transport', happenedAt: `${day}T12:00:00Z`, recurring: false });
+  const months = [
+    { id: '2026-11', currencyCode: 'EUR', monthlyLimit: '0', updatedAt: 0, categories: [cat()], transactions: [tx('a', 49, '2026-11-02')] },
+    { id: '2026-12', currencyCode: 'EUR', monthlyLimit: '0', updatedAt: 0, categories: [cat({ Transport: 56 })], transactions: [tx('b', 56, '2026-12-01')] },
+  ];
+  const [row] = categoryYears(months, 2026, '2026-12');
+  const transport = row.subcategories.find((s) => s.name === 'Transport')!;
+  assert.deepEqual([transport.spent, transport.planned, transport.unplannedSpent], [105, 56, 49]);
+});

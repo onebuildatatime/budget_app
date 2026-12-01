@@ -263,6 +263,13 @@ export const hi: Dictionary = {
   "Categories": "श्रेणियाँ",
   "Subcategories": "उप-श्रेणियाँ",
   "Subcategory": "उपश्रेणी",
+  "Each month has its own plan. Tap one to open it, or swipe it left to delete it.": "हर महीने का अपना प्लान है। खोलने के लिए टैप करें, हटाने के लिए बाईं ओर स्वाइप करें।",
+  "{n} planned month removed": "{n} योजना वाला महीना हटाया",
+  "{n} planned months removed": "{n} योजना वाले महीने हटाए",
+  "{n} month planned ahead, nothing logged yet": "{n} महीना पहले से तय, अभी कुछ दर्ज नहीं",
+  "{n} months planned ahead, nothing logged yet": "{n} महीने पहले से तय, अभी कुछ दर्ज नहीं",
+  "Plan {year} ahead": "{year} की योजना बनाएँ",
+  "Each month starts as a copy of your {month} budget ({amount}), so it fits your income. Adjust any month later.": "हर महीना आपके {month} के बजट ({amount}) की कॉपी से शुरू होता है, ताकि आपकी आमदनी में फ़िट हो। बाद में कोई भी महीना बदलें।",
   "Too early in the month to tell": "महीने में अभी कहना जल्दी है",
   "{amount} so far · {before} by this day last month": "अब तक {amount} · पिछले महीने इस दिन तक {before}",
   "How full is each envelope?": "हर लिफ़ाफ़ा कितना भरा है?",
@@ -395,8 +402,6 @@ export const hi: Dictionary = {
   "Your half of shared payments": "साझा भुगतानों में आपका आधा",
   "{n} payments, {amount} in total": "{n} भुगतान, कुल {amount}",
   "Repaid to others": "दूसरों को लौटाया",
-  "Plan {year} from your history": "अपने इतिहास से {year} की योजना",
-  "Each category gets what it usually took in that month: lighter in quiet months, more when you usually spend more. About {amount} for the year.": "हर श्रेणी को उस महीने का सामान्य खर्च मिलता है: शांत महीनों में कम, ज़्यादा खर्च वाले महीनों में ज़्यादा। साल के लिए लगभग {amount}।",
   "from {n} year": "{n} साल से",
   "from {n} years": "{n} साल से",
   "{n} time in 12 months": "12 महीनों में {n} बार",
@@ -782,7 +787,6 @@ export const hi: Dictionary = {
 
   // Months
   "New month": "नया महीना",
-  "Each month has its own plan. Tap one to open it.": "हर महीने का अपना प्लान है। खोलने के लिए किसी पर टैप करें।",
   "This month": "यह महीना",
   "{spent} spent of {planned}": "{planned} में से {spent} खर्च",
 

@@ -357,32 +357,6 @@ export function favourites(months: MonthRecord[], upToMonth: string, count = 6) 
   return [...seen.values()].filter((f) => f.times >= 3).sort((a, b) => b.times - a.times).slice(0, count);
 }
 
-/**
- * Next year's months planned from history: each category's budget is what it usually took in that calendar month
- * (median over earlier years), else its usual monthly amount. Categories come from the latest planned month.
- */
-export function yearPlanFromHistory(months: MonthRecord[], year: number) {
-  const latest = [...months].filter((m) => m.categories.length).sort((a, b) => b.id.localeCompare(a.id))[0];
-  if (!latest) return [];
-  return Array.from({ length: 12 }, (_, i) => {
-    const id = `${year}-${String(i + 1).padStart(2, '0')}`;
-    const categories = latest.categories.map((c) => {
-      const identity = categoryIdentity(c);
-      const sameMonth = months
-        .filter((m) => m.id.slice(5) === id.slice(5) && m.id < id)
-        .map((m) => {
-          const mc = m.categories.find((x) => categoryIdentity(x) === identity);
-          return mc ? sum(m.transactions.filter((t) => t.kind !== 'income' && t.categoryId === mc.id).map((t) => t.amount)) : null;
-        })
-        .filter((x): x is number => x !== null);
-      const usual = usualSpending(months, c, id, 12);
-      const planned = sameMonth.length ? Math.round(median(sameMonth)) : usual ? usual.typical : c.planned;
-      return { identity, name: c.name, planned };
-    });
-    return { monthId: id, categories };
-  });
-}
-
 /** The weekly summary's text for `monthId`: what's left overall and the category closest to running out. */
 export function weeklySummaryText(month: MonthRecord | undefined, today: Date, money: (n: number) => string, t: (key: string, values?: Record<string, string | number>) => string) {
   if (!month || !month.categories.length) return null;

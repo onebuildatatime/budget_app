@@ -29,7 +29,7 @@ test('a category usually takes the median of its last months, ', () => {
   assert.equal(usualSpending(history, { name: 'Lifestyle and Flex' }, '2026-02'), null, 'one month is not a habit');
 });
 
-import { recurringPayments, unusualPayments, yearOverYear, goalReachedBy, favourites, yearPlanFromHistory, weeklySummaryText } from '../src/logic/smart';
+import { recurringPayments, unusualPayments, yearOverYear, goalReachedBy, favourites, weeklySummaryText } from '../src/logic/smart';
 import { appendCsvTransactions } from '../src/logic/csvImport';
 
 const months12 = () => Array.from({ length: 6 }, (_, i) => {
@@ -49,16 +49,13 @@ test('a payment far above its usual is unusual; a repeated one is not', () => {
   assert.deepEqual(unusual.map((u) => u.note), ['Bed and sofa']);
 });
 
-test('year over year, goals, favourites, a year plan and the weekly text', () => {
+test('year over year, goals, favourites and the weekly text', () => {
   const last = [month('2025-01', 100), month('2025-02', 100)];
   const now = [month('2026-01', 300), month('2026-02', 200)];
   assert.deepEqual(yearOverYear([...last, ...now], 2026, '2026-02').map((y) => [y.name, y.change]), [['Lifestyle and Flex', 150]]);
   assert.equal(goalReachedBy(300, 100, new Date(2026, 0, 15))?.getMonth(), 3);
   assert.equal(goalReachedBy(300, 0), null);
   assert.ok(favourites(months12(), '2026-06').some((f) => f.note === 'Basicfit' && f.amount === 29.99));
-  const plan = yearPlanFromHistory([...last, ...now], 2027);
-  assert.equal(plan.length, 12);
-  assert.equal(plan[0].categories.find((c) => c.name === 'Lifestyle and Flex')?.planned, 200, 'January: the median of the Januaries');
   const text = weeklySummaryText(now[1], new Date(2026, 1, 20), (n) => `€${n}`, (k, v) => k.replace(/\{(\w+)\}/g, (_, x) => String(v?.[x])));
   assert.equal(text, '€1000 left with 9 days to go. Lifestyle and Flex: €100 left.');
 });

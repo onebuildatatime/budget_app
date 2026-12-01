@@ -955,7 +955,9 @@ function CategoryYearSheet({ row, year, money, p, onClose }: { row: CategoryYear
 /** An item's year: what it took (of its budget, when one was set), and its payments when opened. */
 function YearItem({ item, total, money, p }: { item: CategoryYear['subcategories'][number]; total: number; money: (n: number) => string; p: Palette }) {
   const [open, setOpen] = useState(false);
-  const over = item.planned > 0 && item.spent > item.planned + 0.005;
+  // A plan only counts when every month with spending had one (a single month's plan isn't a year's budget).
+  const planned = item.unplannedSpent < 0.005 ? item.planned : 0;
+  const over = planned > 0 && item.spent > planned + 0.005;
   const date = (iso: string) => new Date(iso).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' });
   // A third level when the lines carry one (a trip's Transport, Stay, Food…), biggest first.
   const details = useMemo(() => {
@@ -981,18 +983,18 @@ function YearItem({ item, total, money, p }: { item: CategoryYear['subcategories
         </View>
         <View style={styles.line}>
           <Text style={[t.caption, { color: over ? p.negative : p.accent, flex: 1, fontWeight: '600' }]}>
-            {item.planned > 0 ? tr('{spent} of {planned} spent', { spent: money(item.spent), planned: money(item.planned) }) : tr('{amount} spent', { amount: money(item.spent) })}
+            {planned > 0 ? tr('{spent} of {planned} spent', { spent: money(item.spent), planned: money(planned) }) : tr('{amount} spent', { amount: money(item.spent) })}
           </Text>
-          {item.planned === 0 && total > 0 && (
+          {planned === 0 && total > 0 && (
             <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{percent} of the category', { percent: `${Math.round((item.spent / total) * 100)}%` })}</Text>
           )}
-          {item.planned > 0 && (
+          {planned > 0 && (
             <Text style={[t.caption, { color: over ? p.negative : p.accent, fontWeight: '600' }]}>
-              {over ? tr('{amount} over', { amount: money(item.spent - item.planned) }) : tr('{amount} remaining', { amount: money(item.planned - item.spent) })}
+              {over ? tr('{amount} over', { amount: money(item.spent - planned) }) : tr('{amount} remaining', { amount: money(planned - item.spent) })}
             </Text>
           )}
         </View>
-        <ProgressBar ratio={item.planned > 0 ? Math.min(1, item.spent / item.planned) : total > 0 ? item.spent / total : 0} color={over ? p.negative : p.accent} height={6} />
+        <ProgressBar ratio={planned > 0 ? Math.min(1, item.spent / planned) : total > 0 ? item.spent / total : 0} color={over ? p.negative : p.accent} height={6} />
       </Pressable>
       {!open && details.length > 1 && (
         <Text style={[t.caption, { color: p.textSecondary, marginTop: 4 }]} numberOfLines={2}>

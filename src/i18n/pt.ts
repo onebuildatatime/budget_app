@@ -264,6 +264,13 @@ export const pt: Dictionary = {
   "Categories": "Categorias",
   "Subcategories": "Subcategorias",
   "Subcategory": "Subcategoria",
+  "Each month has its own plan. Tap one to open it, or swipe it left to delete it.": "Cada mês tem o seu plano. Toque para abrir ou deslize para a esquerda para apagar.",
+  "{n} planned month removed": "{n} mês planeado removido",
+  "{n} planned months removed": "{n} meses planeados removidos",
+  "{n} month planned ahead, nothing logged yet": "{n} mês planeado, ainda sem registos",
+  "{n} months planned ahead, nothing logged yet": "{n} meses planeados, ainda sem registos",
+  "Plan {year} ahead": "Planear {year}",
+  "Each month starts as a copy of your {month} budget ({amount}), so it fits your income. Adjust any month later.": "Cada mês começa como cópia do seu orçamento de {month} ({amount}), por isso cabe no seu rendimento. Ajuste qualquer mês depois.",
   "Too early in the month to tell": "Ainda é cedo no mês",
   "{amount} so far · {before} by this day last month": "{amount} até agora · {before} até este dia no mês passado",
   "How full is each envelope?": "Como está cada envelope?",
@@ -396,8 +403,6 @@ export const pt: Dictionary = {
   "Your half of shared payments": "Sua metade dos pagamentos compartilhados",
   "{n} payments, {amount} in total": "{n} pagamentos, {amount} no total",
   "Repaid to others": "Devolvido a outros",
-  "Plan {year} from your history": "Planejar {year} pelo seu histórico",
-  "Each category gets what it usually took in that month: lighter in quiet months, more when you usually spend more. About {amount} for the year.": "Cada categoria recebe o que costumava gastar naquele mês: menos em meses calmos, mais quando você costuma gastar mais. Cerca de {amount} no ano.",
   "from {n} year": "de {n} ano",
   "from {n} years": "de {n} anos",
   "{n} time in 12 months": "{n} vez em 12 meses",
@@ -783,7 +788,6 @@ export const pt: Dictionary = {
 
   // Months
   "New month": "Novo mês",
-  "Each month has its own plan. Tap one to open it.": "Cada mês tem seu próprio plano. Toque em um para abrir.",
   "This month": "Este mês",
   "{spent} spent of {planned}": "{spent} gastos de {planned}",
 

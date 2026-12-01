@@ -4,7 +4,6 @@ import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { addMonths, compareMonthIds, currency, getMonthLabel, getTotalPlanned, type Category, type MonthRecord } from '../../budgetModel';
 import { copyMonth } from '../logic/rollover';
-import { categoryIdentity } from '../logic/yearInsights';
 import {
   goalReachedBy,
   recurringPayments,
@@ -16,7 +15,6 @@ import {
   usualIncome,
   usualSpending,
   yearOverYear,
-  yearPlanFromHistory,
 } from '../logic/smart';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
@@ -242,34 +240,33 @@ function monthReview(months: MonthRecord[], monthId: string) {
 function YearPlanCard({ year, p }: { year: number; p: Palette }) {
   const months = useBudgetStore((s) => s.months);
   const code = useBudgetStore((s) => s.preferences.currencyCode);
-  const plan = useMemo(() => yearPlanFromHistory(months, year), [months, year]);
-  const empty = plan.filter((m) => {
-    const existing = months.find((x) => x.id === m.monthId);
+  // The budget to start from: the latest month with real spending, which is the plan you actually live by.
+  const source = useMemo(
+    () => [...months].filter((m) => m.categories.length && m.transactions.length).sort((a, b) => compareMonthIds(b.id, a.id))[0],
+    [months],
+  );
+  const empty = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`).filter((id) => {
+    const existing = months.find((x) => x.id === id);
     return !existing || (existing.categories.length === 0 && existing.transactions.length === 0);
   });
-  if (!plan.length || !empty.length) return null; // nothing left to plan
-  const total = plan.reduce((s, m) => s + m.categories.reduce((a, c) => a + c.planned, 0), 0);
+  if (!source || !empty.length) return null; // nothing left to plan
+  const each = getTotalPlanned(source);
   const apply = () => {
     const state = useBudgetStore.getState();
-    const source = [...state.months].filter((m) => m.categories.length).sort((a, b) => compareMonthIds(b.id, a.id))[0];
-    if (!source) return;
+    const before = state.months;
     let next = state.months;
-    let created = 0;
-    for (const m of empty) {
-      const copy = copyMonth(source, m.monthId, false, state.goals);
-      const amounts = new Map(m.categories.map((c) => [c.identity, c.planned]));
-      const planned = { ...copy, recurringPending: true, categories: copy.categories.map((c) => ({ ...c, planned: amounts.get(categoryIdentity(c)) ?? c.planned })) };
-      next = [...next.filter((x) => x.id !== m.monthId), planned];
-      created += 1;
-    }
+    for (const id of empty) next = [...next.filter((x) => x.id !== id), { ...copyMonth(source, id, false, state.goals), recurringPending: true }];
     state.updateState({ months: [...next].sort((a, b) => compareMonthIds(a.id, b.id)) });
     triggerHaptic('success');
-    useToast.getState().show(trn(created, '{n} month planned', '{n} months planned'), 'success');
+    useToast.getState().show(trn(empty.length, '{n} month planned', '{n} months planned'), 'success', {
+      label: tr('Undo'),
+      run: () => useBudgetStore.getState().updateState({ months: before }),
+    });
   };
   return (
-    <Card p={p} icon="layers" title={tr('Plan {year} from your history', { year })}>
+    <Card p={p} icon="layers" title={tr('Plan {year} ahead', { year })}>
       <Text style={[t.caption, { color: p.textSecondary }]}>
-        {tr('Each category gets what it usually took in that month: lighter in quiet months, more when you usually spend more. About {amount} for the year.', { amount: currency(total, code) })}
+        {tr('Each month starts as a copy of your {month} budget ({amount}), so it fits your income. Adjust any month later.', { month: getMonthLabel(source.id, appLocale()), amount: currency(each, code) })}
       </Text>
       <Pressable
         onPress={apply}
