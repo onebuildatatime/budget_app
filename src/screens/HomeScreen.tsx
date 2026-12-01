@@ -19,6 +19,8 @@ import { MonthSwitcher } from '../ui/MonthSwitcher';
 import { BudgetPill } from '../ui/BudgetPill';
 import { appLocale } from '../logic/locale';
 import { tr, trn } from '../i18n';
+import { dailyPlan } from '../logic/daily';
+import { TodayHome } from './TodayHome';
 import { CategoryRows, HomeHero, type HeroData } from './HomeLayouts';
 import { looks } from '../ui/looks';
 import { categoryIdentity, homeCategories } from '../logic/yearInsights';
@@ -114,8 +116,24 @@ export function HomeScreen({
     );
   }
 
+  // Forest & Lime shows the Today layout while today is inside the budget's dates.
   const period = trip ? tripPeriod(trip) : monthPeriod(monthId);
   const layout = (looks[look] ?? looks.circle).home;
+  if (layout.hero === 'today' && month.categories.length > 0 && dailyPlan(month, period)) {
+    return (
+      <TodayHome
+        month={month}
+        period={period}
+        currencyCode={currencyCode}
+        pill={<BudgetPill onPress={onOpenSwitcher} />}
+        switcher={trip ? undefined : <MonthSwitcher monthId={monthId} onChange={onMonthChange} onOpenList={onOpenBudgets} />}
+        tripName={trip ? book?.name : undefined}
+        onOpenCategory={onOpenCategory}
+        onPinCategory={togglePin}
+        onEditBudget={onEditBudget}
+      />
+    );
+  }
 
   const summaries = getCategorySummaries(month);
   const planned = getTotalPlanned(month);
@@ -158,9 +176,9 @@ export function HomeScreen({
     progress: daysLeft === null ? null : (totalDays - daysLeft + 1) / totalDays,
     notes: [
       ...(trip && book?.conversion && planned > 0 ? [`≈ ${currency(Math.abs(left) * book.conversion.rate, book.conversion.currencyCode)}`] : []),
-      ...(planned > 0 ? [tr('Based on assigned categories')] : []),
+      ...(planned > 0 && layout.hero === 'ring' ? [tr('Based on assigned categories')] : []),
       ...(planned > 0 && tripNote ? [tripNote] : []),
-      ...(daysLeft !== null && left > 0 ? [tr('About {amount} a day', { amount: currency(left / daysLeft, currencyCode) })] : []),
+      ...(daysLeft !== null && left > 0 && layout.hero !== 'pace' ? [tr('About {amount} a day', { amount: currency(left / daysLeft, currencyCode) })] : []),
     ],
     currencyCode,
   };
@@ -170,7 +188,7 @@ export function HomeScreen({
       <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} showsVerticalScrollIndicator={false}>
         {top}
 
-        <HomeHero data={hero} />
+        <HomeHero layout={layout.hero === 'today' ? 'ring' : layout.hero} data={hero} />
 
         <HomeSection title={tr('Categories')} right={<View style={{ flexDirection: 'row', gap: space.lg }}>{summaries.length > 4 && <Link label={showAllCategories ? tr('Show less') : tr('See all')} onPress={() => setShowAllCategories(!showAllCategories)} />}<Link label={tr('Edit')} onPress={onEditBudget} /></View>} />
         {summaries.length > 0 && (

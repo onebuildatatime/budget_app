@@ -5,7 +5,7 @@ import { currency, type CategorySummary } from '../../budgetModel';
 import type { HomeLayout } from '../ui/looks';
 import { usePalette, type as t, space, toneColor, type Palette } from '../ui/theme';
 import { ProgressBar } from '../ui/primitives';
-import { tr } from '../i18n';
+import { tr, trn } from '../i18n';
 
 export type HeroData = {
   /** "Left to spend", "Left for this trip", "Over budget"… */
@@ -56,7 +56,7 @@ export function Ring({ size, width, progress, color, track, start = 0 }: { size:
   );
 }
 
-export function HomeHero({ data }: { data: HeroData }) {
+export function HomeHero({ layout, data }: { layout: HomeLayout['hero']; data: HeroData }) {
   const p = usePalette();
   const money = (n: number) => currency(n, data.currencyCode);
   const amountColor = data.negative ? p.heroNegative : p.heroAmount;
@@ -66,19 +66,163 @@ export function HomeHero({ data }: { data: HeroData }) {
   ));
   const hasBudget = data.planned > 0;
 
+  if (layout === 'ring') {
+    return (
+      <View style={[styles.card, { backgroundColor: p.hero, borderColor: p.heroBorder }]}>
+        <View style={styles.row}>
+          <RingLabel data={data} size={116} p={p} color={barColor} />
+          <View style={[styles.divider, { backgroundColor: p.heroBorder }]} />
+          <View style={{ flex: 1 }}>
+            <Text style={[t.number, styles.amountL, { color: amountColor }]} adjustsFontSizeToFit numberOfLines={1}>{money(data.amount)}</Text>
+            <Text style={[t.body, { color: p.onHero }]}>{data.label}</Text>
+            {hasBudget && <Text style={[t.caption, { color: p.onHeroMuted, marginTop: space.xs }]}>{tr('{spent} of {planned} planned', { spent: money(data.spent), planned: money(data.planned) })}</Text>}
+          </View>
+        </View>
+        {notes}
+        <MoneyRow data={data} p={p} money={money} />
+      </View>
+    );
+  }
+
+  if (layout === 'pace') {
+    const expected = data.progress !== null ? data.planned * data.progress : null;
+    const under = expected !== null ? expected - data.spent : null;
+    return (
+      <View style={[styles.card, { backgroundColor: p.hero, borderColor: p.heroBorder }]}>
+        <View style={styles.between}>
+          <Text style={[t.overline, { color: p.onHeroMuted }]}>{data.label}</Text>
+          {data.daysLeft !== null && <Text style={[t.caption, { color: p.onHeroMuted }]}>{trn(data.daysLeft, '{n} day left', '{n} days left')}</Text>}
+        </View>
+        <View style={[styles.between, { alignItems: 'flex-end', marginTop: space.xs }]}>
+          <Text style={[t.number, styles.amountXL, { color: amountColor, flexShrink: 1 }]} adjustsFontSizeToFit numberOfLines={1}>{money(data.amount)}</Text>
+          {data.daysLeft !== null && !data.negative && (
+            <View style={[styles.chip, { backgroundColor: p.fill }]}>
+              <Text style={[t.bodyStrong, { color: p.text, fontSize: 14 }]}>{tr('{amount} a day', { amount: money(data.amount / data.daysLeft) })}</Text>
+            </View>
+          )}
+        </View>
+        {hasBudget && (
+          <View style={{ marginTop: space.lg }}>
+            <View>
+              <ProgressBar ratio={data.ratio} color={barColor} height={12} track={p.heroTrack} />
+              {data.progress !== null && <View style={[styles.marker, { left: `${data.progress * 100}%`, backgroundColor: p.onHero, height: 22, top: -5 }]} />}
+            </View>
+            <View style={[styles.between, { marginTop: space.sm }]}>
+              <Text style={[t.caption, { color: p.onHeroMuted }]}>{tr('{amount} spent', { amount: money(data.spent) })}</Text>
+              {data.progress !== null && <Text style={[t.caption, { color: p.onHero, fontWeight: '600' }]}>{tr('Today')}</Text>}
+              <Text style={[t.caption, { color: p.onHeroMuted }]}>{money(data.planned)}</Text>
+            </View>
+          </View>
+        )}
+        {under !== null && hasBudget && (
+          <View style={[styles.status, { backgroundColor: under >= 0 ? withAlpha(p.positive, 0.14) : withAlpha(p.warning, 0.16) }]}>
+            <Feather name={under >= 0 ? 'check-circle' : 'alert-circle'} size={18} color={under >= 0 ? p.positive : p.warning} />
+            <Text style={[t.caption, { color: p.onHero, flex: 1 }]}>
+              <Text style={{ fontWeight: '700', color: under >= 0 ? p.positive : p.warning }}>
+                {under >= 0 ? tr('{amount} under pace.', { amount: money(under) }) : tr('{amount} ahead of pace.', { amount: money(-under) })}
+              </Text>{' '}
+              {under >= 0 ? tr('Keep this up and you’ll have money left at the end.') : tr('Slow down a little to make it to the end.')}
+            </Text>
+          </View>
+        )}
+        {notes}
+        {data.income !== undefined && (
+          <View style={[styles.tiles, { marginTop: space.md }]}>
+            <View style={[styles.tile, { backgroundColor: p.fill }]}>
+              <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Income')}</Text>
+              <Text style={[t.number, styles.tileAmount, { color: p.text }]}>{money(data.income)}</Text>
+            </View>
+            <View style={[styles.tile, { backgroundColor: p.fill, borderColor: p.accent, borderWidth: 1, borderStyle: 'dashed' }]}>
+              <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Not assigned yet')}</Text>
+              <Text style={[t.number, styles.tileAmount, { color: p.text }]}>{money(data.unassigned ?? 0)}</Text>
+            </View>
+          </View>
+        )}
+      </View>
+    );
+  }
+
+  if (layout === 'ringStats') {
+    return (
+      <View style={styles.bare}>
+        <View style={styles.row}>
+          <RingLabel data={data} size={124} p={p} color={p.accent} />
+          <View style={[styles.divider, { backgroundColor: p.hairline }]} />
+          <View style={{ flex: 1 }}>
+            <Text style={[t.body, { color: p.textSecondary }]}>{data.label}</Text>
+            <Text style={[t.number, styles.amountL, { color: data.negative ? p.negative : p.text }]} adjustsFontSizeToFit numberOfLines={1}>{money(data.amount)}</Text>
+            {hasBudget && <Text style={[t.body, { color: p.textSecondary }]}>{tr('{spent} of {planned}', { spent: money(data.spent), planned: money(data.planned) })}</Text>}
+          </View>
+        </View>
+        {data.notes.map((note) => <Text key={note} style={[t.caption, { color: p.textSecondary, marginTop: 2 }]}>{note}</Text>)}
+        <Stats
+          p={p}
+          boxed
+          items={[
+            ...(data.income !== undefined ? [{ label: tr('Income'), value: money(data.income) }] : []),
+            { label: tr('Planned'), value: money(data.planned) },
+            ...(data.unassigned !== undefined ? [{ label: tr('Unassigned'), value: money(data.unassigned) }] : [{ label: tr('Spent'), value: money(data.spent) }]),
+          ]}
+        />
+      </View>
+    );
+  }
+
+  if (layout === 'split') {
+    const spentShare = Math.max(0, Math.min(1, data.ratio));
+    return (
+      <View style={styles.bare}>
+        <Stats
+          p={p}
+          large
+          items={[
+            { label: tr('Planned'), value: money(data.planned) },
+            { label: tr('Spent'), value: money(data.spent), color: p.accent },
+            { label: data.negative ? tr('Over') : tr('Left'), value: money(Math.abs(data.planned - data.spent)), color: data.negative ? p.negative : p.positive },
+          ]}
+        />
+        {hasBudget && (
+          <View style={[styles.split, { backgroundColor: p.positive }]}>
+            <View style={[styles.splitPart, { flex: spentShare, paddingHorizontal: spentShare >= 0.2 ? space.md : 0, backgroundColor: p.accent }]}>
+              {spentShare >= 0.2 && <Text style={[t.bodyStrong, { color: p.onAccent, fontSize: 14 }]} numberOfLines={1}>{spentShare >= 0.4 ? tr('{percent} spent', { percent: pct(spentShare) }) : pct(spentShare)}</Text>}
+            </View>
+            {spentShare < 1 && (
+              <View style={[styles.splitPart, { flex: 1 - spentShare, alignItems: 'flex-end', paddingHorizontal: space.md }]}>
+                {spentShare <= 0.8 && <Text style={[t.bodyStrong, { color: p.bg, fontSize: 14 }]} numberOfLines={1}>{spentShare <= 0.6 ? tr('{percent} remaining', { percent: pct(1 - spentShare) }) : pct(1 - spentShare)}</Text>}
+              </View>
+            )}
+          </View>
+        )}
+        {data.notes.map((note) => <Text key={note} style={[t.caption, { color: p.textSecondary, marginTop: 2 }]}>{note}</Text>)}
+        <MoneyRow data={data} p={p} money={money} boxed />
+      </View>
+    );
+  }
+
+  // Gauge: a half ring with the amount inside it.
+  const size = 260;
   return (
-    <View style={[styles.card, { backgroundColor: p.hero, borderColor: p.heroBorder }]}>
-      <View style={styles.row}>
-        <RingLabel data={data} size={116} p={p} color={barColor} />
-        <View style={[styles.divider, { backgroundColor: p.heroBorder }]} />
-        <View style={{ flex: 1 }}>
-          <Text style={[t.number, styles.amountL, { color: amountColor }]} adjustsFontSizeToFit numberOfLines={1}>{money(data.amount)}</Text>
-          <Text style={[t.body, { color: p.onHero }]}>{data.label}</Text>
-          {hasBudget && <Text style={[t.caption, { color: p.onHeroMuted, marginTop: space.xs }]}>{tr('{spent} of {planned} planned', { spent: money(data.spent), planned: money(data.planned) })}</Text>}
+    <View style={styles.bare}>
+      <View style={{ alignItems: 'center' }}>
+        <View style={{ width: size, height: size / 2 + 14, overflow: 'hidden' }}>
+          <Ring size={size} width={16} progress={Math.min(data.ratio, 1) / 2} color={barColor} track={withAlpha(p.text, 0.12)} start={-90} />
+        </View>
+        <View style={styles.gaugeText}>
+          {hasBudget && <Text style={[t.body, { color: p.textSecondary }]}>{tr('{percent} spent', { percent: pct(data.ratio) })}</Text>}
+          <Text style={[t.number, styles.amountL, { color: data.negative ? p.negative : p.text }]} adjustsFontSizeToFit numberOfLines={1}>{money(data.amount)}</Text>
+          <Text style={[t.body, { color: p.textSecondary }]}>{data.label}</Text>
         </View>
       </View>
-      {notes}
-      <MoneyRow data={data} p={p} money={money} />
+      {data.notes.map((note) => <Text key={note} style={[t.caption, { color: p.textSecondary, marginTop: 2, textAlign: 'center' }]}>{note}</Text>)}
+      <Stats
+        p={p}
+        items={[
+          { label: tr('Planned'), value: money(data.planned) },
+          { label: tr('Spent'), value: money(data.spent), color: p.accent },
+          ...(data.income !== undefined ? [{ label: tr('Income'), value: money(data.income) }] : []),
+          ...(data.unassigned !== undefined ? [{ label: tr('Unassigned'), value: money(data.unassigned) }] : []),
+        ]}
+      />
     </View>
   );
 }
@@ -112,6 +256,21 @@ function MoneyRow({ data, p, money, boxed = false }: { data: HeroData; p: Palett
         <Text style={[t.caption, { color: muted }]}>{tr('Unassigned')}</Text>
         <Text style={[t.bodyStrong, { color }]}>{money(data.unassigned ?? 0)}</Text>
       </View>
+    </View>
+  );
+}
+
+function Stats({ items, p, boxed = false, large = false }: { items: { label: string; value: string; color?: string }[]; p: Palette; boxed?: boolean; large?: boolean }) {
+  return (
+    <View style={[styles.stats, boxed && [styles.box, { borderColor: p.hairline }]]}>
+      {items.map((item, i) => (
+        <View key={item.label} style={[styles.stat, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: p.hairline }]}>
+          <Text style={[t.caption, { color: p.textSecondary }]} numberOfLines={1}>{item.label}</Text>
+          <Text style={[large ? [t.number, styles.statLarge] : t.numberMedium, { color: item.color ?? p.text }]} adjustsFontSizeToFit numberOfLines={1}>
+            {item.value}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }

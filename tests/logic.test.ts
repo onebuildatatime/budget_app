@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  createEmptyMonth,
   createInitialBudgetState,
   type Category,
   type Goal,
@@ -14,6 +15,7 @@ import { applyGoalContribution, goalIdFor, keepOpenGoalLinks, monthlyNeeded, rel
 import { buildBackup, parseBackup, transactionsCsv } from '../src/logic/backup';
 import { buildTemplateCategories, buildTripCategories, monthlyTemplates, tripTemplates } from '../src/budgetTemplate';
 import { daysLeftInPeriod, formatTripRange, monthPeriod, tripLength } from '../src/logic/period';
+import { dailyPlan } from '../src/logic/daily';
 
 const category = (o: Partial<Category> = {}): Category => ({
   id: 'cat-1',
@@ -213,6 +215,31 @@ test('templates assign exactly the whole amount', () => {
     for (const tpl of monthlyTemplates) assert.equal(sum(buildTemplateCategories(amount, tpl.id)), amount, tpl.id);
     for (const tpl of tripTemplates) assert.equal(sum(buildTripCategories(amount, tpl.id)), amount, tpl.id);
   }
+});
+
+test('daily plan sets bills and saving aside and spreads the rest over the days left', () => {
+  const cat = (id: string, planned: number, bucket: 'needs' | 'wants' | 'savings', recurring = false) =>
+    ({ id, name: id, planned, subcategories: [], bucket, themeId: 'sun' as const, recurring });
+  const tx = (categoryId: string, amount: number, day: number) =>
+    ({ id: `${categoryId}${day}`, categoryId, amount, note: '', happenedAt: new Date(2026, 10, day, 12).toISOString(), recurring: false });
+  const month = {
+    ...createEmptyMonth('2026-11', '2100', 'EUR'),
+    categories: [cat('rent', 1000, 'needs', true), cat('food', 300, 'needs'), cat('fun', 300, 'wants'), cat('save', 200, 'savings')],
+    transactions: [tx('rent', 1000, 1), tx('food', 30, 1), tx('fun', 10, 2), tx('food', 5, 3)],
+  };
+  const plan = dailyPlan(month, monthPeriod('2026-11'), new Date(2026, 10, 3, 9))!;
+  assert.equal(plan.daysLeft, 28);
+  assert.equal(plan.baseAllowance, 20);
+  assert.equal(plan.allowanceToday, 20);
+  assert.equal(plan.safeToday, 15);
+  assert.deepEqual(plan.days.slice(0, 4), [30, 10, 5, null]);
+  assert.equal(plan.daysUnder, 1);
+  assert.equal(plan.flexibleLeft, 555);
+  assert.equal(plan.setAside, 200);
+  assert.equal(plan.forecast, 0);
+  assert.deepEqual(plan.envelopes.map((e) => [e.category.id, e.left]), [['food', 265], ['fun', 290]]);
+  assert.deepEqual(plan.bills.map((b) => b.category.id), ['rent', 'save']);
+  assert.equal(dailyPlan(month, monthPeriod('2026-11'), new Date(2026, 11, 1)), null);
 });
 
 test('period helpers', () => {

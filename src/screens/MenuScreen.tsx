@@ -17,6 +17,7 @@ import { cloudSupported } from '../logic/cloud';
 import { disableSync, enableSync } from '../logic/sync';
 import { languages, systemLanguage, tr, trn, type LanguageChoice } from '../i18n';
 import { usePalette, type as t, space } from '../ui/theme';
+import { LookPicker } from '../ui/LookPicker';
 import { Screen, LargeTitle, SectionLabel, Divider, Button } from '../ui/primitives';
 import { Sheet } from '../ui/Sheet';
 import { type ImportedFile } from '../logic/csvImport';
@@ -279,6 +280,11 @@ export function MenuScreen({
           }
         />
 
+        <SectionLabel>{tr('Appearance')}</SectionLabel>
+        <LookPicker />
+        <Text style={[t.caption, { color: p.textTertiary, paddingHorizontal: space.xl }]}>
+          {tr("Looks with a light version follow your phone's light or dark setting.")}
+        </Text>
       </ScrollView>
 
       <Sheet visible={sheet === 'backup'} onClose={() => setSheet(null)}>

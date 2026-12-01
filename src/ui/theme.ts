@@ -4,6 +4,12 @@ import { looks, paletteFor, type LookId, type Palette } from './looks';
 
 export { lookOrder, looks, paletteFor, type HomeLayout, type LookId, type Palette } from './looks';
 
+/** Which tab bar and budget switcher the current look uses. */
+export function useChrome() {
+  const lookId = useBudgetStore((s) => s.settings.look);
+  return (looks[lookId] ?? looks.circle).home.chrome;
+}
+
 export function usePalette(): Palette {
   const scheme = useColorScheme();
   const lookId = useBudgetStore((s) => s.settings.look);
