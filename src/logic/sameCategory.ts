@@ -21,7 +21,7 @@ const subs = (c: Pick<Category, 'subcategories'>) => new Set(c.subcategories.map
 type Comparable = Pick<Category, 'name' | 'subcategories'> & { key?: string };
 
 const sameWords = (a: string[], b: string[]) => a.length > 0 && a.length === b.length && a.every((w) => b.includes(w));
-const within = (small: string[], big: string[]) => small.length > 0 && small.join('').length >= 4 && small.every((w) => big.includes(w));
+const within = (small: string[], big: string[]) => small.length > 0 && small.join('').length >= 3 && small.every((w) => big.includes(w));
 
 /** 0 when unrelated; 45 or more when they look like the same category (100 is certain). */
 export function categoryLikeness(a: Comparable, b: Comparable): number {
@@ -103,10 +103,10 @@ export function combineCategories<M extends Pick<MonthRecord, 'categories' | 'tr
   const drop = month.categories.find((c) => c.id === dropId);
   if (!keep || !drop || keep.id === drop.id) return month;
   const subcategories = [...keep.subcategories];
-  for (const s of drop.subcategories) if (!subcategories.some((x) => x.toLowerCase() === s.toLowerCase())) subcategories.push(s);
+  for (const s of drop.subcategories) if (!subcategories.some((x) => x.toLowerCase() === s.toLowerCase() || sameLabel(x, s))) subcategories.push(s);
   const budgets: Record<string, number> = { ...(keep.subcategoryBudgets ?? {}) };
   for (const [name, amount] of Object.entries(drop.subcategoryBudgets ?? {})) {
-    const existing = Object.keys(budgets).find((x) => x.toLowerCase() === name.toLowerCase()) ?? name;
+    const existing = subcategories.find((x) => x.toLowerCase() === name.toLowerCase()) ?? subcategories.find((x) => sameLabel(x, name)) ?? name;
     budgets[existing] = Math.max(budgets[existing] ?? 0, amount);
   }
   const merged: Category = {
@@ -116,7 +116,7 @@ export function combineCategories<M extends Pick<MonthRecord, 'categories' | 'tr
     subcategoryBudgets: budgets,
     ...(keep.goalId || drop.goalId ? { goalId: keep.goalId ?? drop.goalId } : {}),
   };
-  const canonicalSub = (s?: string) => (s ? subcategories.find((x) => x.toLowerCase() === s.toLowerCase()) ?? s : s);
+  const canonicalSub = (s?: string) => (s ? subcategories.find((x) => x.toLowerCase() === s.toLowerCase()) ?? subcategories.find((x) => sameLabel(x, s)) ?? s : s);
   return {
     ...month,
     categories: month.categories.filter((c) => c.id !== drop.id).map((c) => (c.id === keep.id ? merged : c)),

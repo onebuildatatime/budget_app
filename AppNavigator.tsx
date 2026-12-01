@@ -28,6 +28,7 @@ import { CurrencySheet } from './src/screens/CurrencySheet';
 import { BudgetSwitcherSheet } from './src/screens/BudgetSwitcherSheet';
 import { TabBar, type TabName } from './src/ui/TabBar';
 import { usePalette } from './src/ui/theme';
+import { startAutoTidy } from './src/ui/autoTidy';
 import { ToastHost, useToast } from './src/ui/Toast';
 import { type ImportedFile } from './src/logic/csvImport';
 import { pickImportFiles } from './src/logic/importFile';
@@ -113,6 +114,9 @@ export function AppNavigator() {
       refreshWeeklySummary();
     }
   }, [hydrated, onboarded]);
+
+  // Payments counted twice and duplicate categories are cleaned up by themselves, on launch and after changes.
+  useEffect(() => (hydrated && onboarded ? startAutoTidy() : undefined), [hydrated, onboarded]);
 
   // Pick up changes made on the user's other devices when the app opens.
   useEffect(() => {

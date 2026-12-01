@@ -50,6 +50,8 @@ export type AppSettings = {
   weeklySummary: boolean;
   /** "At this pace ~€X over" on Home's categories. Off unless asked for. */
   paceWarnings: boolean;
+  /** Clean-ups the user undid (see logic/tidy), never made again. */
+  tidySkip: string[];
   /** The day a budget month starts (payday); 1 for calendar months. */
   monthStartDay: number;
   /** The look and feel picked in Appearance. Per device. */
@@ -73,6 +75,7 @@ const defaultSettings: AppSettings = {
   pinnedCategories: [],
   weeklySummary: false,
   paceWarnings: false,
+  tidySkip: [],
   monthStartDay: 1,
   look: 'circle',
   icloud: { enabled: false },
