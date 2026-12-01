@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { MonthSignature, YearSignature, categoryColors } from './LookCharts';
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
@@ -209,6 +210,8 @@ function MonthView({
         )}
       </View>
 
+      {!trip && <MonthSignature month={month} months={months} p={p} money={money} />}
+
       {shares.length > 0 && (
         <>
           <SectionLabel>{tr('Where the money went')}</SectionLabel>
@@ -309,21 +312,9 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
   const selected = categories.find((c) => c.id === openCategory) ?? null;
   const flow = useMemo(() => yearFlow(allMonths, year), [allMonths, year]);
   const split = useMemo(() => monthsByCategory(allMonths, year, 7), [allMonths, year]);
-  const spending = categories.filter((c) => c.spent > 0);
-  // One colour per category for good: the look's chart colours go to the categories with the most spending over
-  // all your history, so a category keeps its colour from year to year. The rest share a neutral grey.
-  const colors = useMemo(() => {
-    const total = new Map<string, number>();
-    for (const m of allMonths) {
-      const names = new Map(m.categories.map((c) => [c.id, c.name]));
-      for (const tx of m.transactions) {
-        const name = tx.kind === 'income' ? undefined : names.get(tx.categoryId);
-        if (name) total.set(name, (total.get(name) ?? 0) + tx.amount);
-      }
-    }
-    const ranked = [...total.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
-    return new Map(ranked.slice(0, p.series.length).map((name, i) => [name, p.series[i]]));
-  }, [allMonths, p.series]);
+  // One colour per category for good, shared with the look's own charts.
+  const colors = useMemo(() => categoryColors(allMonths, p.series), [allMonths, p.series]);
+  const look = useBudgetStore((s) => s.settings.look);
   const budgeted = categories.reduce((sum, c) => sum + c.planned, 0);
   const left = budgeted - totals.spent;
 
@@ -353,6 +344,8 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
         </Text>
       </View>
 
+      <YearSignature year={year} months={months} categories={categories} allMonths={allMonths} p={p} money={money} />
+
       {categories.length > 0 && (
         <>
           <SectionLabel>{tr('Where the money went')}</SectionLabel>
@@ -362,7 +355,7 @@ function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; mon
         </>
       )}
 
-      {split.names.length > 0 && (
+      {split.names.length > 0 && look !== 'copper' && (
         <>
           <SectionLabel>{tr('Each month by category')}</SectionLabel>
           <MonthsByCategory split={split} colors={colors} money={money} p={p} />

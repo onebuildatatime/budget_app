@@ -1,4 +1,6 @@
 import React from 'react';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { arcPath } from '../ui/arcs';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { currency, type CategorySummary } from '../../budgetModel';
@@ -30,29 +32,21 @@ export type HeroData = {
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 /** A progress ring drawn with plain views: two half-rings, each rotated into view inside a half-width mask. */
-export function Ring({ size, width, progress, color, track, start = 0 }: { size: number; width: number; progress: number; color: string; track: string; start?: number }) {
-  const angle = Math.max(0, Math.min(1, progress)) * 360;
-  const ring = { width: size, height: size, borderRadius: size / 2, borderWidth: width };
-  // A half ring (the left or right half of a full ring), clipped by a half-width mask.
-  const halfRing = (side: 'left' | 'right') => (
-    <View style={[styles.mask, { width: size / 2, height: size, left: side === 'left' ? 0 : size / 2 }]}>
-      <View style={[ring, { borderColor: color, position: 'absolute', left: side === 'left' ? 0 : -size / 2 }]} />
-    </View>
-  );
-  // Each window shows one half of the circle; the opposite half ring is rotated into it by the angle to fill.
-  const window = (side: 'left' | 'right', rotate: number) => (
-    <View style={[styles.mask, { width: size / 2, height: size, left: side === 'left' ? 0 : size / 2 }]}>
-      <View style={{ position: 'absolute', width: size, height: size, left: side === 'left' ? 0 : -size / 2, transform: [{ rotate: `${rotate}deg` }] }}>
-        {halfRing(side === 'left' ? 'right' : 'left')}
-      </View>
-    </View>
-  );
+export function Ring({ size, width, progress, color, track, start = 0, sweep = 360 }: { size: number; width: number; progress: number; color: string; track: string; start?: number; sweep?: number }) {
+  // Drawn as real arcs: a track over `sweep` degrees from `start` (clockwise from 12 o'clock), and the fill over
+  // `progress` of it, with rounded ends.
+  const r = (size - width) / 2;
+  const c = size / 2;
+  const fill = Math.max(0, Math.min(1, progress)) * sweep;
   return (
-    <View style={{ width: size, height: size, transform: [{ rotate: `${start}deg` }] }}>
-      <View style={[ring, { borderColor: track, position: 'absolute' }]} />
-      {angle > 0 && window('right', Math.min(angle, 180))}
-      {angle > 180 && window('left', angle - 180)}
-    </View>
+    <Svg width={size} height={size}>
+      {sweep >= 360 ? (
+        <Circle cx={c} cy={c} r={r} stroke={track} strokeWidth={width} fill="none" />
+      ) : (
+        <Path d={arcPath(c, c, r, start, start + sweep)} stroke={track} strokeWidth={width} strokeLinecap="round" fill="none" />
+      )}
+      {fill > 0.5 && <Path d={arcPath(c, c, r, start, start + fill)} stroke={color} strokeWidth={width} strokeLinecap="round" fill="none" />}
+    </Svg>
   );
 }
 
@@ -205,7 +199,7 @@ export function HomeHero({ layout, data }: { layout: HomeLayout['hero']; data: H
     <View style={styles.bare}>
       <View style={{ alignItems: 'center' }}>
         <View style={{ width: size, height: size / 2 + 14, overflow: 'hidden' }}>
-          <Ring size={size} width={16} progress={Math.min(data.ratio, 1) / 2} color={barColor} track={withAlpha(p.text, 0.12)} start={-90} />
+          <Ring size={size} width={16} progress={Math.min(data.ratio, 1)} color={barColor} track={withAlpha(p.text, 0.12)} start={-90} sweep={180} />
         </View>
         <View style={styles.gaugeText}>
           {hasBudget && <Text style={[t.body, { color: p.textSecondary }]}>{tr('{percent} spent', { percent: pct(data.ratio) })}</Text>}
@@ -388,7 +382,6 @@ export function withAlpha(color: string, alpha: number) {
 }
 
 const styles = StyleSheet.create({
-  mask: { position: 'absolute', top: 0, overflow: 'hidden' },
   card: { marginHorizontal: space.lg, marginTop: space.lg, padding: space.xl, borderWidth: 1, borderRadius: 24, gap: space.xs },
   bare: { marginHorizontal: space.xl, marginTop: space.lg, gap: space.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.lg },

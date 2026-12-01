@@ -28,6 +28,35 @@ export type DailyPlan = {
 };
 
 /**
+ * Whether a payment of `month` was planned rather than day-to-day spending: a quarter or more of its category's
+ * budget, or exactly its subcategory's planned amount (rent, a transfer home, the month's big shop).
+ */
+export function plannedPayment(month: MonthRecord) {
+  const byId = new Map(month.categories.map((c) => [c.id, c]));
+  return (tx: MonthRecord['transactions'][number]) => {
+    const c = byId.get(tx.categoryId);
+    if (!c || c.planned <= 0) return false;
+    const line = tx.subcategory ? c.subcategoryBudgets?.[tx.subcategory] : undefined;
+    return tx.amount >= c.planned * 0.25 || (line !== undefined && line > 0 && Math.abs(tx.amount - line) < 0.005);
+  };
+}
+
+/** Day-to-day spending for each day of `period`: what's left after bills, saving and planned payments. */
+export function everydaySpending(month: MonthRecord, period: Period): { date: Date; spent: number }[] {
+  const planned = plannedPayment(month);
+  const fixed = new Set(month.categories.filter((c) => c.recurring || c.bucket === 'savings').map((c) => c.id));
+  const total = daysBetween(period.start, period.end) + 1;
+  const days = Array.from({ length: total }, (_, i) => ({ date: addDays(period.start, i), spent: 0 }));
+  const index = new Map(days.map((d, i) => [toDateKey(d.date), i]));
+  for (const tx of month.transactions) {
+    if (tx.kind === 'income' || fixed.has(tx.categoryId) || planned(tx)) continue;
+    const i = index.get(toDateKey(new Date(tx.happenedAt)));
+    if (i !== undefined) days[i].spent = Math.round((days[i].spent + tx.amount) * 100) / 100;
+  }
+  return days;
+}
+
+/**
  * Splits a budget into fixed bills, saving and day-to-day money, and spreads what's left of the day-to-day money
  * over the remaining days. Returns null when today is outside the period.
  */
@@ -52,13 +81,7 @@ export function dailyPlan(month: MonthRecord, period: Period, today = new Date()
   // A planned payment isn't day-to-day spending: a quarter or more of its envelope, or exactly its subcategory's
   // plan (rent, a transfer home, the month's big shop). It comes off the envelope money like a bill, and stays out
   // of the daily chart, so a month that starts with planned payments doesn't look like a spree.
-  const byId = new Map(month.categories.map((c) => [c.id, c]));
-  const planned = (tx: (typeof expenses)[number]) => {
-    const c = byId.get(tx.categoryId);
-    if (!c || c.planned <= 0) return false;
-    const line = tx.subcategory ? c.subcategoryBudgets?.[tx.subcategory] : undefined;
-    return tx.amount >= c.planned * 0.25 || (line !== undefined && line > 0 && Math.abs(tx.amount - line) < 0.005);
-  };
+  const planned = plannedPayment(month);
   const inEnvelopes = expenses.filter((tx) => !fixedIds.has(tx.categoryId));
   const plannedPaid = inEnvelopes.filter(planned).reduce((sum, tx) => sum + tx.amount, 0);
   // Spending that isn't a bill, saving or planned payment: anything else in an envelope or not in a category.
