@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useChrome, usePalette } from './theme';
+import { usePalette } from './theme';
 import { tr } from '../i18n';
 
 export type TabName = 'Home' | 'Spend' | 'Goals' | 'Menu';
@@ -14,8 +14,8 @@ const tabs: { name: TabName; icon: keyof typeof Feather.glyphMap }[] = [
   { name: 'Menu', icon: 'menu' },
 ];
 
-const tabLabel = (name: TabName, today: boolean) =>
-  name === 'Home' ? (today ? tr('Today') : tr('Home')) : name === 'Spend' ? tr('Insights') : name === 'Goals' ? tr('Goals') : tr('Menu');
+const tabLabel = (name: TabName) =>
+  name === 'Home' ? tr('Home') : name === 'Spend' ? tr('Insights') : name === 'Goals' ? tr('Goals') : tr('Menu');
 
 export function TabBar({
   current,
@@ -28,12 +28,9 @@ export function TabBar({
 }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  // The Today design: a white bar, dark labels and a rounded-square add button.
-  const today = useChrome() === 'today';
-
   const renderTab = (tab: (typeof tabs)[number]) => {
     const active = tab.name === current;
-    const color = today ? (active ? p.text : p.textSecondary) : active ? p.accent : p.textTertiary;
+    const color = active ? p.accent : p.textTertiary;
     return (
       <Pressable
         key={tab.name}
@@ -43,7 +40,7 @@ export function TabBar({
         accessibilityState={{ selected: active }}
       >
         <Feather name={tab.icon} size={22} color={color} />
-        <Text style={[styles.label, { color }, today && active && { fontWeight: '700' }]}>{tabLabel(tab.name, today)}</Text>
+        <Text style={[styles.label, { color }]}>{tabLabel(tab.name)}</Text>
       </Pressable>
     );
   };
@@ -53,7 +50,7 @@ export function TabBar({
       style={[
         styles.bar,
         {
-          backgroundColor: today ? p.elevated : p.bg,
+          backgroundColor: p.bg,
           borderTopColor: p.hairline,
           paddingBottom: Math.max(insets.bottom, 8),
         },
@@ -65,9 +62,9 @@ export function TabBar({
           onPress={onAdd}
           accessibilityRole="button"
           accessibilityLabel={tr('Add transaction')}
-          style={({ pressed }) => [styles.add, today && styles.squareAdd, { backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]}
+          style={({ pressed }) => [styles.add, { backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]}
         >
-          <Feather name="plus" size={today ? 26 : 24} color={p.onAccent} />
+          <Feather name="plus" size={24} color={p.onAccent} />
         </Pressable>
       </View>
       {tabs.slice(2).map(renderTab)}
@@ -98,10 +95,5 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  squareAdd: {
-    width: 58,
-    height: 58,
-    borderRadius: 20,
   },
 });

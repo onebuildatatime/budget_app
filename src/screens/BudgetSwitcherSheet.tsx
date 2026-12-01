@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, getBudgetMonths, type BudgetBook } from '../store/useBudgetStore';
-import { featuredCurrencyCodes, getMonthId, getMonthLabel } from '../../budgetModel';
+import { featuredCurrencyCodes, getMonthLabel } from '../../budgetModel';
 import { mergeBookMonths, type MergeMode } from '../logic/books';
 import { appLocale } from '../logic/locale';
 import { useToast } from '../ui/Toast';

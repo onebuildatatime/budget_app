@@ -12,7 +12,7 @@ import { buildBackup } from './src/logic/backup';
 import { writeAutoBackup } from './src/logic/files';
 import { toDateKey, budgetMonthFor } from './src/logic/period';
 import { parseAddLink, type ExpenseDraft } from './src/logic/links';
-import { addMonths, currency, getMonthId, type Transaction } from './budgetModel';
+import { addMonths, currency, type Transaction } from './budgetModel';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
 import { GoalsScreen } from './src/screens/GoalsScreen';

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { currencyOptions, getMonthId, getMonthLabel, isValidMonthId } from '../../budgetModel';
+import { currencyOptions, getMonthLabel, isValidMonthId } from '../../budgetModel';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { addMissingCsvMonths, applyCsvImport, applyWorksheetMonths, type ImportedFile, createCsvStarterBudget, createWorksheetBudget, csvStarterMonths, inferCsvDateOrder, prepareCsvImport, worksheetBudgetMonth, suggestCsvMapping, type CsvDateOrder, type CsvDecimal, type CsvField, type CsvTable } from '../logic/csvImport';
 import { guessCurrency } from './BudgetWizard';
@@ -67,9 +67,6 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
     const starter = csvStarterMonths(table, mapping, currency, dateOrder, isWorksheet ? targetMonth : undefined);
     return newBudget ? starter : isTrip ? months : [...months, ...starter.filter((candidate) => !months.some((month) => month.id === candidate.id))];
   }, [newBudget, isTrip, table, mapping, months, currency, dateOrder, isWorksheet, targetMonth]);
-  const rows = useMemo(() => {
-    try { if (planOnly && isWorksheet) return isValidMonthId(targetMonth) ? [] : null; return prepareCsvImport(table, mapping, importMonths, currency, positiveIsIncome, dateOrder, decimal, isWorksheet ? targetMonth : undefined); } catch { return null; }
-  }, [table, mapping, importMonths, currency, positiveIsIncome, dateOrder, decimal, isWorksheet, targetMonth, planOnly]);
   /** Checks the choices, then imports straight away. */
   const importNow = () => {
     try {

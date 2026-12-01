@@ -2,7 +2,7 @@ import React, { useEffect, useState, type ReactNode } from 'react';
 import { View, Text, ScrollView, Pressable, Switch, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
-import { currency, currencyOptions, getMonthId, getMonthLabel } from '../../budgetModel';
+import { currency, currencyOptions, getMonthLabel } from '../../budgetModel';
 import { buildBackup, parseBackup, transactionsCsv, type BackupData } from '../logic/backup';
 import { materializeBooks } from '../logic/books';
 import { exportYearFile } from '../logic/yearFile';
@@ -17,7 +17,6 @@ import { cloudSupported } from '../logic/cloud';
 import { disableSync, enableSync } from '../logic/sync';
 import { languages, systemLanguage, tr, trn, type LanguageChoice } from '../i18n';
 import { usePalette, type as t, space } from '../ui/theme';
-import { LookPicker } from '../ui/LookPicker';
 import { Screen, LargeTitle, SectionLabel, Divider, Button } from '../ui/primitives';
 import { Sheet } from '../ui/Sheet';
 import { type ImportedFile } from '../logic/csvImport';
@@ -48,7 +47,6 @@ export function MenuScreen({
   const budgetCount = useBudgetStore((s) => s.budgets.length);
   const accountCount = useBudgetStore((s) => s.accounts.length);
   const preferences = useBudgetStore((s) => s.preferences);
-  const updateState = useBudgetStore((s) => s.updateState);
   const restoreBackup = useBudgetStore((s) => s.restoreBackup);
   const settings = useBudgetStore((s) => s.settings);
   const updateSettings = useBudgetStore((s) => s.updateSettings);
@@ -281,11 +279,6 @@ export function MenuScreen({
           }
         />
 
-        <SectionLabel>{tr('Appearance')}</SectionLabel>
-        <LookPicker />
-        <Text style={[t.caption, { color: p.textTertiary, paddingHorizontal: space.xl }]}>
-          {tr("Looks with a light version follow your phone's light or dark setting.")}
-        </Text>
       </ScrollView>
 
       <Sheet visible={sheet === 'backup'} onClose={() => setSheet(null)}>
@@ -392,9 +385,6 @@ const syncTime = (at: number) => {
     ? date.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })
     : date.toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' });
 };
-
-const timeLabel = (hour: number, minute: number) =>
-  new Date(2026, 0, 1, hour, minute).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' });
 
 function SwitchRow({
   icon,

@@ -3,7 +3,6 @@ import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBudgetStore } from '../store/useBudgetStore';
-import { getMonthId } from '../../budgetModel';
 import { parseBackup } from '../logic/backup';
 import { pickTextFile } from '../logic/files';
 import { triggerHaptic } from '../utils/haptics';

@@ -5,7 +5,6 @@ import { useBudgetStore } from '../store/useBudgetStore';
 import {
   compareMonthIds,
   currency,
-  getMonthId,
   getMonthLabel,
   getTotalPlanned,
   getTotalSpent,
