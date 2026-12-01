@@ -6,13 +6,12 @@ import { rollForward } from './src/logic/rollover';
 import { applyGoalContribution } from './src/logic/goals';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { LockScreen } from './src/screens/LockScreen';
-import { isNative, scheduleDailyReminder, scheduleWeeklySummary } from './src/logic/device';
+import { cancelDailyReminder, isNative, scheduleWeeklySummary } from './src/logic/device';
 import { weeklySummaryText } from './src/logic/smart';
 import { buildBackup } from './src/logic/backup';
 import { writeAutoBackup } from './src/logic/files';
 import { toDateKey, budgetMonthFor } from './src/logic/period';
 import { parseAddLink, type ExpenseDraft } from './src/logic/links';
-import { TrendsScreen } from './src/screens/TrendsScreen';
 import { addMonths, currency, getMonthId, type Transaction } from './budgetModel';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { InsightsScreen } from './src/screens/InsightsScreen';
@@ -43,7 +42,7 @@ type Route =
   | { name: 'Budgets' }
   | { name: 'Category'; categoryId: string }
   | { name: 'Accounts' }
-  | { name: 'Trends' };
+  ;
 
 export function AppNavigator() {
   const p = usePalette();
@@ -123,12 +122,10 @@ export function AppNavigator() {
     if (hydrated && onboarded && syncEnabled) syncNow();
   }, [hydrated, onboarded, syncEnabled]);
 
-  // Re-arm the daily reminder on launch (e.g. after restoring a backup) and when the language changes.
+  // The daily reminder was removed: stop one still scheduled from an earlier version.
   useEffect(() => {
-    if (!hydrated) return;
-    const { reminder } = useBudgetStore.getState().settings;
-    if (reminder.enabled) scheduleDailyReminder(reminder.hour, reminder.minute).catch(() => undefined);
-  }, [hydrated, language]);
+    if (hydrated) cancelDailyReminder().catch(() => undefined);
+  }, [hydrated]);
 
   // Installs from before onboarding existed already have data: never show them the welcome screen.
   useEffect(() => {
@@ -254,8 +251,6 @@ export function AppNavigator() {
     );
   } else if (route?.name === 'Accounts') {
     screen = <AccountsScreen onBack={pop} />;
-  } else if (route?.name === 'Trends') {
-    screen = <TrendsScreen monthId={monthId} onBack={pop} onOpenMonth={openMonth} />;
   }
 
   return (
@@ -296,7 +291,6 @@ export function AppNavigator() {
                 onNewBudget={openNewBudget}
                 onOpenAccounts={() => push({ name: 'Accounts' })}
                 onOpenCurrency={() => setCurrencyOpen(true)}
-                onOpenTrends={() => push({ name: 'Trends' })}
                 onNewBook={() => setSwitcherOpen('new')}
               />
             )}

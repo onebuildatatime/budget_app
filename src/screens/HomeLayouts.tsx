@@ -2,8 +2,6 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { currency, type CategorySummary } from '../../budgetModel';
-import { paceForecast } from '../logic/smart';
-import { useBudgetStore } from '../store/useBudgetStore';
 import type { HomeLayout } from '../ui/looks';
 import { usePalette, type as t, space, toneColor, type Palette } from '../ui/theme';
 import { ProgressBar } from '../ui/primitives';
@@ -321,14 +319,11 @@ export function CategoryRows({
 }) {
   const p = usePalette();
   const money = (n: number) => currency(n, currencyCode);
-  const paceWarnings = useBudgetStore((s) => s.settings.paceWarnings);
   const rows = summaries.map((s, index) => {
     const noBudget = s.category.planned <= 0;
     const over = !noBudget && s.left < 0;
     const ahead = layout.paceMarker && progress !== null && !over && s.ratio > progress + 0.15;
     // Where this category ends the month at its current pace, when that's clearly over its budget.
-    const pace = paceWarnings && !over ? paceForecast(s.spent, s.category.planned, progress, s.transactions.filter((x) => x.kind !== 'income').map((x) => x.amount)) : null;
-    const paceOver = pace && pace.over > Math.max(5, s.category.planned * 0.05) ? pace.over : 0;
     const leftLabel = noBudget ? tr('No budget set yet') : over ? tr('{amount} over', { amount: money(-s.left) }) : tr('{amount} left', { amount: money(s.left) });
     const tint = iconTints(p)[index % 3];
     return (
@@ -370,9 +365,7 @@ export function CategoryRows({
           </View>
           <View style={styles.between}>
             <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{spent} of {planned}', { spent: money(s.spent), planned: money(s.category.planned) })}</Text>
-            {paceOver > 0 ? (
-              <Text style={[t.caption, { color: p.warning, fontWeight: '600' }]}>{tr('At this pace ~{amount} over', { amount: money(paceOver) })}</Text>
-            ) : ahead ? (
+            {ahead ? (
               <Text style={[t.caption, { color: p.warning, fontWeight: '600' }]}>{tr('Ahead of pace')}</Text>
             ) : null}
           </View>

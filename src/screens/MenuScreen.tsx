@@ -9,7 +9,7 @@ import { exportYearFile } from '../logic/yearFile';
 import { pickTextFile, shareTextFile } from '../logic/files';
 import { formatTripRange, toDateKey, budgetMonthFor, monthPeriod, suggestedStartDay } from '../logic/period';
 import { triggerHaptic } from '../utils/haptics';
-import { biometricLabel, canUseLock, cancelDailyReminder, cancelWeeklySummary, isNative, scheduleDailyReminder, scheduleWeeklySummary, unlock } from '../logic/device';
+import { biometricLabel, canUseLock, cancelWeeklySummary, isNative, scheduleWeeklySummary, unlock } from '../logic/device';
 import { weeklySummaryText } from '../logic/smart';
 import { appLocale } from '../logic/locale';
 import { fromDateKey } from '../logic/period';
@@ -23,7 +23,6 @@ import { Sheet } from '../ui/Sheet';
 import { type ImportedFile } from '../logic/csvImport';
 import { pickImportFiles } from '../logic/importFile';
 import { ImportSheet } from './CsvImportSheet';
-import { PlanWithAiSheet } from './PlanWithAiSheet';
 
 type Notice = { tone: 'ok' | 'error'; text: string } | null;
 
@@ -36,7 +35,6 @@ export function MenuScreen({
   onNewBook,
   onOpenAccounts,
   onOpenCurrency,
-  onOpenTrends,
 }: {
   monthId: string;
   onOpenBudgets: () => void;
@@ -46,7 +44,6 @@ export function MenuScreen({
   onNewBook: () => void;
   onOpenAccounts: () => void;
   onOpenCurrency: () => void;
-  onOpenTrends: () => void;
 }) {
   const p = usePalette();
   const book = useActiveBook();
@@ -61,7 +58,6 @@ export function MenuScreen({
   const updateSettings = useBudgetStore((s) => s.updateSettings);
   const [lockLabel, setLockLabel] = useState('Face ID');
   const [languageOpen, setLanguageOpen] = useState(false);
-  const [planOpen, setPlanOpen] = useState(false);
   const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
@@ -123,14 +119,6 @@ export function MenuScreen({
       if (files) setImportFiles(files);
     });
 
-  const changeReminderTime = (deltaMinutes: number) =>
-    run(async () => {
-      const total = (settings.reminder.hour * 60 + settings.reminder.minute + deltaMinutes + 24 * 60) % (24 * 60);
-      const reminder = { enabled: true, hour: Math.floor(total / 60), minute: total % 60 };
-      updateSettings({ reminder });
-      await scheduleDailyReminder(reminder.hour, reminder.minute);
-    });
-
   const pendingStats = pending && {
     budgets: pending.budgets.length,
     months: pending.budgets.reduce((n, b) => n + b.months.length, 0),
@@ -173,8 +161,6 @@ export function MenuScreen({
             <Divider inset={space.xl + 32} />
           </>
         )}
-        <Row icon="bar-chart-2" label={tr('Trends')} onPress={onOpenTrends} />
-        <Divider inset={space.xl + 32} />
         {!isTrip && (
           <>
             <Row icon="plus-circle" label={tr('Set up another month')} onPress={onNewBudget} />
@@ -234,8 +220,6 @@ export function MenuScreen({
         <Row icon="layers" label={tr('Export yearly file')} detail={tr('This budget with plans, income and sources, to import again')} onPress={exportYear} />
         <Divider inset={space.xl + 32} />
         <Row icon="download" label={tr('Import from file')} onPress={chooseCsv} />
-        <Divider inset={space.xl + 32} />
-        <Row icon="message-circle" label={tr('Plan with AI')} detail={tr('Make a budget with ChatGPT or Claude, then import it')} onPress={() => setPlanOpen(true)} />
         {notice && (
           <View style={[styles.notice, { backgroundColor: p.fill }]}>
             <Feather
@@ -268,13 +252,6 @@ export function MenuScreen({
           </Text>
         )}
         <SwitchRow
-          icon="trending-up"
-          label={tr('Pace warnings')}
-          detail={tr('On Home, when a category is heading over its budget')}
-          value={settings.paceWarnings}
-          onChange={(on) => updateSettings({ paceWarnings: on })}
-        />
-        <SwitchRow
           icon="calendar"
           label={tr('Weekly summary')}
           detail={tr("Sundays at 18:00: what's left this month")}
@@ -295,52 +272,6 @@ export function MenuScreen({
             })
           }
         />
-        <SwitchRow
-          icon="bell"
-          label={tr('Daily reminder')}
-          detail={
-            settings.reminder.enabled
-              ? tr('Every day at {time}', { time: timeLabel(settings.reminder.hour, settings.reminder.minute) })
-              : tr('A nudge to log what you spent')
-          }
-          value={settings.reminder.enabled}
-          disabled={!isNative}
-          onChange={(on) =>
-            run(async () => {
-              if (!on) {
-                await cancelDailyReminder();
-                updateSettings({ reminder: { ...settings.reminder, enabled: false } });
-                return;
-              }
-              const ok = await scheduleDailyReminder(settings.reminder.hour, settings.reminder.minute);
-              if (!ok) throw new Error(tr('Allow notifications for Budget Buddy in your phone settings to get reminders.'));
-              updateSettings({ reminder: { ...settings.reminder, enabled: true } });
-            })
-          }
-        />
-        {settings.reminder.enabled && (
-          <View style={styles.timeRow}>
-            <Pressable
-              accessibilityLabel={tr('Earlier')}
-              hitSlop={10}
-              onPress={() => changeReminderTime(-30)}
-              style={[styles.timeButton, { backgroundColor: p.fill }]}
-            >
-              <Feather name="minus" size={16} color={p.text} />
-            </Pressable>
-            <Text style={[t.bodyStrong, { color: p.text, minWidth: 90, textAlign: 'center' }]}>
-              {timeLabel(settings.reminder.hour, settings.reminder.minute)}
-            </Text>
-            <Pressable
-              accessibilityLabel={tr('Later')}
-              hitSlop={10}
-              onPress={() => changeReminderTime(30)}
-              style={[styles.timeButton, { backgroundColor: p.fill }]}
-            >
-              <Feather name="plus" size={16} color={p.text} />
-            </Pressable>
-          </View>
-        )}
         <Divider inset={space.xl + 32} />
         <SwitchRow
           icon="lock"
@@ -448,7 +379,6 @@ export function MenuScreen({
           })}
         </View>
       </Sheet>
-      <PlanWithAiSheet visible={planOpen} monthId={monthId} onClose={() => setPlanOpen(false)} />
     </Screen>
   );
 }

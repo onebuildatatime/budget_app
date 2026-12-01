@@ -38,7 +38,6 @@ type NewBook = {
 };
 
 export type AppSettings = {
-  reminder: { enabled: boolean; hour: number; minute: number };
   lock: boolean;
   autoBackup: boolean;
   lastAutoBackup?: string;
@@ -49,8 +48,6 @@ export type AppSettings = {
   pinnedCategories: string[];
   /** A Sunday evening notification with what's left this month. */
   weeklySummary: boolean;
-  /** "At this pace ~€X over" on Home's categories. Off unless asked for. */
-  paceWarnings: boolean;
   /** Clean-ups the user undid (see logic/tidy), never made again. */
   tidySkip: string[];
   /** The day a budget month starts (payday); 1 for calendar months. */
@@ -68,14 +65,12 @@ export type AppSettings = {
 };
 
 const defaultSettings: AppSettings = {
-  reminder: { enabled: false, hour: 20, minute: 0 },
   lock: false,
   autoBackup: true,
   language: 'system',
   spendGroups: {},
   pinnedCategories: [],
   weeklySummary: false,
-  paceWarnings: false,
   tidySkip: [],
   monthStartDay: 1,
   look: 'circle',

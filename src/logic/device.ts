@@ -17,21 +17,6 @@ if (isNative) {
   });
 }
 
-/** Schedules the daily "log your spending" reminder. Returns false if notifications aren't allowed. */
-export async function scheduleDailyReminder(hour: number, minute: number): Promise<boolean> {
-  if (!isNative) return false;
-  const current = await Notifications.getPermissionsAsync();
-  const permission = current.granted ? current : await Notifications.requestPermissionsAsync();
-  if (!permission.granted) return false;
-  await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => undefined);
-  await Notifications.scheduleNotificationAsync({
-    identifier: REMINDER_ID,
-    content: { title: 'Budget Buddy', body: t('Anything to log today? It only takes a few taps.') },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute },
-  });
-  return true;
-}
-
 const WEEKLY_ID = 'weekly-summary';
 
 /** Schedules (or refreshes) the Sunday 18:00 summary with `body`. Returns false if notifications aren't allowed. */
@@ -54,6 +39,7 @@ export async function cancelWeeklySummary() {
   await Notifications.cancelScheduledNotificationAsync(WEEKLY_ID).catch(() => undefined);
 }
 
+/** Removes the daily reminder an earlier version may have scheduled. */
 export async function cancelDailyReminder() {
   if (!isNative) return;
   await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => undefined);

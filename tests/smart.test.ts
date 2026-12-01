@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { learnCategories, suggestCategory, usualSpending, paceForecast, noteKey } from '../src/logic/smart';
+import { learnCategories, suggestCategory, usualSpending, noteKey } from '../src/logic/smart';
 import type { MonthRecord } from '../budgetModel';
 
 const cat = (id: string, name: string, planned: number, subcategories: string[] = []) => ({ id, name, planned, subcategories, bucket: 'wants' as const, themeId: 'citrus' as const, recurring: false });
@@ -22,15 +22,11 @@ test('a note is filed where it usually goes', () => {
   assert.equal(noteKey('Café  Émirdag!'), 'cafe emirdag');
 });
 
-test('a category usually takes the median of its last months, and the pace tells where it ends', () => {
+test('a category usually takes the median of its last months, ', () => {
   const history = [month('2026-01', 280), month('2026-02', 420), month('2026-03', 390), month('2026-04', 0)];
   const usual = usualSpending(history, { name: 'Lifestyle and Flex' }, '2026-04');
   assert.deepEqual(usual, { typical: 390, months: 3, over: 2, under: 0 });
   assert.equal(usualSpending(history, { name: 'Lifestyle and Flex' }, '2026-02'), null, 'one month is not a habit');
-  assert.deepEqual(paceForecast(150, 300, 0.4), { projected: 375, over: 75 });
-  assert.equal(paceForecast(150, 300, 0.1), null, 'too early to tell');
-  assert.equal(paceForecast(334, 334, 0.3, [334]), null, 'a transfer paid once has no pace');
-  assert.deepEqual(paceForecast(240, 400, 0.4, [200, 20, 20]), { projected: 300, over: -100 }, 'only the everyday part is projected');
 });
 
 import { recurringPayments, unusualPayments, yearOverYear, goalReachedBy, favourites, yearPlanFromHistory, weeklySummaryText } from '../src/logic/smart';
