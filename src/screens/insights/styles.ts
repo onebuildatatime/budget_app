@@ -3,6 +3,7 @@ import { space } from '../../ui/theme';
 
 /** Styles shared by the Insights tabs. */
 export const styles = StyleSheet.create({
+  sectionNote: { paddingHorizontal: space.xl, marginTop: -space.xs, marginBottom: space.xs },
   controls: { paddingHorizontal: space.xl, paddingBottom: space.sm },
   switcher: { alignSelf: 'flex-start', marginLeft: space.md, marginBottom: space.sm },
   card: { marginHorizontal: space.lg, padding: space.lg, borderRadius: 22, borderWidth: 1, gap: 4 },

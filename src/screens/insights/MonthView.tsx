@@ -136,6 +136,7 @@ export function MonthView({
       {shares.length > 0 && (
         <>
           <SectionLabel>{tr('Where the money went')}</SectionLabel>
+          <Text style={[t.caption, styles.sectionNote, { color: p.textTertiary }]}>{tr('Percent of everything spent this month')}</Text>
           {shares.slice(0, 8).map((s) => {
             const id = categoryIds.get(s.name);
             return (
