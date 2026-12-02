@@ -102,7 +102,7 @@ function categoryTotals(month: MonthRecord) {
 // ---------------------------------------------------------------------------------------------------------------
 // Month
 
-export function MonthSignature({ month, months, p, money }: { month: MonthRecord; months: MonthRecord[]; p: Palette; money: Money }) {
+export const MonthSignature = React.memo(function MonthSignature({ month, months, p, money }: { month: MonthRecord; months: MonthRecord[]; p: Palette; money: Money }) {
   const look = useBudgetStore((s) => s.settings.look) as LookId;
   const colors = React.useMemo(() => categoryColors(months, p.series), [months, p.series]);
   switch (look) {
@@ -119,7 +119,7 @@ export function MonthSignature({ month, months, p, money }: { month: MonthRecord
     default:
       return <NestedRings month={month} colors={colors} p={p} money={money} />;
   }
-}
+});
 
 /** Circle: each category a ring, filling toward its budget. */
 function NestedRings({ month, colors, p, money }: { month: MonthRecord; colors: Map<string, string>; p: Palette; money: Money }) {
@@ -405,7 +405,7 @@ function MonthHeatmap({ month, p, money }: { month: MonthRecord; p: Palette; mon
 // ---------------------------------------------------------------------------------------------------------------
 // Year
 
-export function YearSignature({ year, months, categories, allMonths, p, money }: { year: number; months: YearMonth[]; categories: CategoryYear[]; allMonths: MonthRecord[]; p: Palette; money: Money }) {
+export const YearSignature = React.memo(function YearSignature({ year, months, categories, allMonths, p, money }: { year: number; months: YearMonth[]; categories: CategoryYear[]; allMonths: MonthRecord[]; p: Palette; money: Money }) {
   const look = useBudgetStore((s) => s.settings.look) as LookId;
   const colors = React.useMemo(() => categoryColors(allMonths, p.series), [allMonths, p.series]);
   const known = months.filter((m) => m.exists);
@@ -424,7 +424,7 @@ export function YearSignature({ year, months, categories, allMonths, p, money }:
     default:
       return <YearRing year={year} months={months} p={p} money={money} />;
   }
-}
+});
 
 /** Circle: the year as a ring of months, each filling toward its budget. */
 function YearRing({ year, months, p, money }: { year: number; months: YearMonth[]; p: Palette; money: Money }) {
