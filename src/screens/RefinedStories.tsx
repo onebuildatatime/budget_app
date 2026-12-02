@@ -9,7 +9,7 @@ import type { CategoryYear, YearMonth } from '../logic/yearInsights';
 import { appLocale } from '../logic/locale';
 import { space, type Palette } from '../ui/theme';
 import { tr, trn } from '../i18n';
-import { categoryTotals, type Money } from './chartKit';
+import { ChartCard, categoryTotals, rowsSummary, useChartWidth, type Money } from './chartKit';
 
 /**
  * Refined's Insights: no charts, a story. The month (and the year) as a short deck of cards to swipe through, one
@@ -29,13 +29,13 @@ export function RefinedMonth({ month, months, p, money }: { month: MonthRecord; 
     const s = monthStory(month, previous);
     const out: Story[] = [];
     const names = new Map(month.categories.map((c) => [c.id, c.name]));
-    out.push({ key: 'spent', icon: 'shopping-bag', label: tr('So far'), big: money(s.spent), line: tr('spent in {month}', { month: monthName(month.id) }), sub: s.planned > 0 ? tr('of {amount} planned', { amount: money(s.planned) }) : undefined, tone: 'plain', art: { kind: 'coins', share: s.planned > 0 ? s.spent / s.planned : 0.6 } });
+    out.push({ key: 'spent', icon: 'shopping-bag', label: tr('So far'), big: money(s.spent), line: tr('spent in {month}', { month: monthName(month.id) }), sub: s.planned > 0 ? tr('of {amount} planned', { amount: money(s.planned) }) : undefined, tone: 'plain' });
     if (s.planned > 0) {
       if (s.left >= 0) {
         const days = s.daysLeft ?? 0;
-        out.push({ key: 'left', icon: 'feather', label: tr('Still to spend'), big: money(s.left), line: days > 0 ? trn(days, 'for {n} more day', 'for {n} more days') : tr('left from this month'), sub: days > 0 ? tr('about {amount} a day', { amount: money(s.left / days) }) : undefined, art: { kind: 'scale', spent: s.spent, budget: s.planned } });
+        out.push({ key: 'left', icon: 'feather', label: tr('Still to spend'), big: money(s.left), line: days > 0 ? trn(days, 'for {n} more day', 'for {n} more days') : tr('left from this month'), sub: days > 0 ? tr('about {amount} a day', { amount: money(s.left / days) }) : undefined });
       } else {
-        out.push({ key: 'left', icon: 'alert-triangle', label: tr('Over budget'), big: money(-s.left), line: tr('more than you planned this month'), tone: 'over', art: { kind: 'scale', spent: s.spent, budget: s.planned } });
+        out.push({ key: 'left', icon: 'alert-triangle', label: tr('Over budget'), big: money(-s.left), line: tr('more than you planned this month'), tone: 'over' });
       }
     }
     if (s.over.length) {
@@ -56,7 +56,16 @@ export function RefinedMonth({ month, months, p, money }: { month: MonthRecord; 
     }
     return out;
   }, [month, months, money]);
-  return <Deck title={tr('Your {month} in a few cards', { month: monthName(month.id) })} stories={stories} p={p} />;
+  const rows = categoryTotals(month).filter((c) => c.planned > 0 || c.spent > 0).sort((a, b) => b.planned - a.planned).slice(0, 8);
+  const spent = month.transactions.filter((x) => x.kind !== 'income').reduce((s2, x) => s2 + x.amount, 0);
+  const planned = month.categories.reduce((s2, c) => s2 + c.planned, 0);
+  return (
+    <>
+      <BalanceChart spent={spent} budget={planned} p={p} money={money} />
+      <CoinStacks id="month" rows={rows} title={tr('Your money in piles of coins')} caption={tr('Each category is a pile as high as what you spent. The dashed mark is its budget; coins above it are red.')} p={p} money={money} />
+      <Deck title={tr('Your {month} in a few cards', { month: monthName(month.id) })} stories={stories} p={p} />
+    </>
+  );
 }
 
 export function RefinedYear({ year, months, categories, allMonths, p, money }: { year: number; months: YearMonth[]; categories: CategoryYear[]; allMonths: MonthRecord[]; p: Palette; money: Money }) {
@@ -66,11 +75,11 @@ export function RefinedYear({ year, months, categories, allMonths, p, money }: {
     if (!known.length) return out;
     const spent = known.reduce((s, m) => s + m.spent, 0);
     const planned = categories.reduce((s, c) => s + c.planned, 0);
-    out.push({ key: 'spent', icon: 'calendar', label: String(year), big: money(spent), line: tr('spent in {year}', { year }), sub: planned > 0 ? tr('of {amount} budgeted', { amount: money(planned) }) : undefined, tone: 'plain', art: { kind: 'coins', share: planned > 0 ? spent / planned : 0.6 } });
+    out.push({ key: 'spent', icon: 'calendar', label: String(year), big: money(spent), line: tr('spent in {year}', { year }), sub: planned > 0 ? tr('of {amount} budgeted', { amount: money(planned) }) : undefined, tone: 'plain' });
     const ys = yearStory(categories);
     if (Math.abs(ys.gap) >= 1) {
       const names = ys.drivers.map((d) => `${d.name} (${d.by > 0 ? '+' : '−'}${money(Math.abs(d.by))})`).join(tr(' and '));
-      out.push({ key: 'gap', icon: ys.gap > 0 ? 'alert-triangle' : 'smile', label: ys.gap > 0 ? tr('Over budget') : tr('Under budget'), big: money(Math.abs(ys.gap)), line: ys.gap > 0 ? tr('over budget so far') : tr('under budget so far'), sub: names ? tr('mostly {names}', { names }) : undefined, tone: ys.gap > 0 ? 'over' : 'good', art: { kind: 'scale', spent: spent, budget: spent - ys.gap } });
+      out.push({ key: 'gap', icon: ys.gap > 0 ? 'alert-triangle' : 'smile', label: ys.gap > 0 ? tr('Over budget') : tr('Under budget'), big: money(Math.abs(ys.gap)), line: ys.gap > 0 ? tr('over budget so far') : tr('under budget so far'), sub: names ? tr('mostly {names}', { names }) : undefined, tone: ys.gap > 0 ? 'over' : 'good' });
     }
     const finished = known.filter((m) => m.monthId < `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`);
     const pool = finished.length ? finished : known;
@@ -95,7 +104,16 @@ export function RefinedYear({ year, months, categories, allMonths, p, money }: {
     return out;
   }, [year, months, categories, allMonths, money]);
   if (!stories.length) return null;
-  return <Deck title={tr('Your {year} in a few cards', { year })} stories={stories} p={p} />;
+  const monthRows = months
+    .filter((m) => m.exists && (m.spent > 0 || m.planned > 0))
+    .map((m) => ({ id: m.monthId, name: new Date(Number(m.monthId.slice(0, 4)), Number(m.monthId.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'short' }), planned: m.planned, spent: m.spent }));
+  return (
+    <>
+      <YearScales rows={monthRows} p={p} money={money} />
+      <CoinStacks id="year" values={false} rows={monthRows} title={tr('Each month in coins')} caption={tr('One pile per month, as high as what you spent. The dashed mark is that month’s budget; coins above it are red.')} p={p} money={money} />
+      <Deck title={tr('Your {year} in a few cards', { year })} stories={stories} p={p} />
+    </>
+  );
 }
 
 /** The deck: cards side by side, one per swipe, with the next one peeking in and dots for where you are. */
@@ -162,6 +180,145 @@ function Card({ story, width, p, n, of }: { story: Story; width: number; p: Pale
       </View>
       {!story.art && <Feather name={story.icon} size={64} color={ink} style={styles.icon} />}
     </View>
+  );
+}
+
+/** The big scale: the month's budget against everything spent, with the verdict written under it. */
+function BalanceChart({ spent, budget, p, money }: { spent: number; budget: number; p: Palette; money: Money }) {
+  const w = useChartWidth();
+  if (budget <= 0 && spent <= 0) return null;
+  const over = budget > 0 && isOver(spent, budget);
+  const size = Math.min(w, 300);
+  return (
+    <ChartCard
+      title={tr('Weighing what you spent')}
+      caption={tr('Your budget sits on one pan and what you’ve spent on the other. It tips toward the heavier side.')}
+      summary={rowsSummary([{ name: tr('Spent'), spent, planned: budget }], money)}
+      p={p}
+    >
+      <View style={{ alignItems: 'center' }}>
+        <Balance id="big" spent={spent} budget={budget} p={p} size={size} />
+        <View style={[styles.pans, { width: size }]}>
+          <View style={styles.panLabel}>
+            <Text style={[styles.panAmount, { color: p.text }]}>{money(budget)}</Text>
+            <Text style={[styles.panWord, { color: p.textSecondary }]}>{tr('budget')}</Text>
+          </View>
+          <View style={styles.panLabel}>
+            <Text style={[styles.panAmount, { color: over ? p.negative : p.text }]}>{money(spent)}</Text>
+            <Text style={[styles.panWord, { color: p.textSecondary }]}>{tr('spent')}</Text>
+          </View>
+        </View>
+      </View>
+      <Text style={[styles.verdict, { color: over ? p.negative : p.text }]}>
+        {over ? tr('Tipped over · {amount} past the budget', { amount: money(spent - budget) }) : tr('Still in balance · {amount} to spare', { amount: money(Math.max(0, budget - spent)) })}
+      </Text>
+    </ChartCard>
+  );
+}
+
+/** The year as twelve small scales, each tipped the way its month went. */
+function YearScales({ rows, p, money }: { rows: { id: string; name: string; planned: number; spent: number }[]; p: Palette; money: Money }) {
+  const w = useChartWidth();
+  if (!rows.length) return null;
+  const perRow = 4;
+  const cell = Math.floor((w - (perRow - 1) * space.sm) / perRow) - 1;
+  const overCount = rows.filter((r) => r.planned > 0 && isOver(r.spent, r.planned)).length;
+  return (
+    <ChartCard
+      title={tr('Twelve months on the scales')}
+      caption={tr('{n} of {total} months tipped over budget', { n: overCount, total: rows.length })}
+      summary={rowsSummary(rows, money)}
+      p={p}
+    >
+      <View style={[styles.grid, { columnGap: space.sm }]}>
+        {rows.map((r) => {
+          const over = r.planned > 0 && isOver(r.spent, r.planned);
+          return (
+            <View key={r.id} style={{ width: cell, alignItems: 'center' }}>
+              <Balance id={r.id} spent={r.spent} budget={r.planned} p={p} size={Math.min(cell, 78)} />
+              <Text style={[styles.cellName, { color: p.textSecondary }]}>{r.name}</Text>
+              <Text style={[styles.cellValue, { color: over ? p.negative : p.text }]} numberOfLines={1} adjustsFontSizeToFit>
+                {over ? `+${money(r.spent - r.planned)}` : r.planned > 0 ? tr('{amount} left', { amount: money(r.planned - r.spent) }) : money(r.spent)}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+    </ChartCard>
+  );
+}
+
+/** A friendly coin value, so the tallest pile has about twenty coins. */
+const coinValue = (max: number) => [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000].find((v) => max / v <= 22) ?? 5000;
+
+/** One pile of gold coins per row, as high as what was spent, with a dashed mark at the budget; coins above it are red. */
+function CoinStacks({ id, rows, title, caption, p, money, values = true }: { id: string; rows: { name: string; planned: number; spent: number }[]; title: string; caption: string; p: Palette; money: Money; values?: boolean }) {
+  const w = useChartWidth();
+  if (!rows.length) return null;
+  const per = coinValue(Math.max(1, ...rows.map((r) => Math.max(r.spent, r.planned))));
+  const slot = w / rows.length;
+  const rx = Math.min(16, slot / 2 - 3);
+  const ry = rx * 0.32;
+  const thick = Math.max(3.2, rx * 0.3);
+  const tallest = Math.max(...rows.map((r) => Math.max(Math.round(r.spent / per), r.planned / per)));
+  const h = Math.ceil(tallest * thick + ry * 2 + 14);
+  const g = (name: string) => `${name}-${id}`;
+  return (
+    <ChartCard title={title} caption={`${caption} ${tr('Each coin is {amount}.', { amount: money(per) })}`} summary={rowsSummary(rows, money)} p={p}>
+      <Svg width={w} height={h}>
+        <Defs>
+          <LinearGradient id={g('side')} x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor={GOLD.edge} />
+            <Stop offset="0.45" stopColor={GOLD.mid} />
+            <Stop offset="1" stopColor={GOLD.rim} />
+          </LinearGradient>
+          <RadialGradient id={g('face')} cx="40%" cy="35%" r="70%">
+            <Stop offset="0" stopColor={GOLD.shine} />
+            <Stop offset="0.5" stopColor={GOLD.face} />
+            <Stop offset="1" stopColor={GOLD.mid} />
+          </RadialGradient>
+        </Defs>
+        {rows.map((r, i) => {
+          const x = i * slot + slot / 2;
+          const base = h - ry - 2;
+          const coins = Math.max(r.spent > 0 ? 1 : 0, Math.round(r.spent / per));
+          const within = r.planned > 0 ? Math.floor(r.planned / per + 0.5) : coins;
+          const mark = base - (r.planned / per) * thick - ry;
+          return (
+            <G key={r.name}>
+              <Ellipse cx={x} cy={base + 1} rx={rx + 3} ry={ry + 1} fill={p.text} fillOpacity={0.07} />
+              {Array.from({ length: coins }, (_, k) => {
+                const over = r.planned > 0 && k >= within && isOver(r.spent, r.planned);
+                const y = base - k * thick;
+                const cx = x + ((k * 7) % 3) - 1;
+                return (
+                  <G key={k}>
+                    <Path d={`M ${cx - rx} ${y - thick} L ${cx - rx} ${y} A ${rx} ${ry} 0 0 0 ${cx + rx} ${y} L ${cx + rx} ${y - thick} Z`} fill={over ? '#9A3D35' : `url(#${g('side')})`} />
+                    <Ellipse cx={cx} cy={y - thick} rx={rx} ry={ry} fill={over ? '#D9675C' : `url(#${g('face')})`} stroke={over ? '#7E2F29' : GOLD.rim} strokeWidth={0.7} />
+                  </G>
+                );
+              })}
+              {r.planned > 0 && <Line x1={x - rx - 4} x2={x + rx + 4} y1={mark} y2={mark} stroke={p.textSecondary} strokeWidth={1.2} strokeDasharray="3 3" />}
+            </G>
+          );
+        })}
+      </Svg>
+      <View style={styles.coinLabels}>
+        {rows.map((r) => {
+          const over = r.planned > 0 && isOver(r.spent, r.planned);
+          return (
+            <View key={r.name} style={{ width: slot, alignItems: 'center' }}>
+              {values && (
+                <Text style={[styles.cellValue, { color: over ? p.negative : p.text }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                  {over ? `+${money(r.spent - r.planned)}` : money(r.spent)}
+                </Text>
+              )}
+              <Text style={[styles.coinName, { color: over && !values ? p.negative : p.textSecondary }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{r.name}</Text>
+            </View>
+          );
+        })}
+      </View>
+    </ChartCard>
   );
 }
 
@@ -235,8 +392,9 @@ function Coins({ id, share, p }: { id: string; share: number; p: Palette }) {
  * A brass balance: the budget as a gold bar on the left pan, what's been spent as coins on the right. While
  * spending is under budget the budget side sits lower; spend past it and the scale tips the other way.
  */
-function Balance({ id, spent, budget, p }: { id: string; spent: number; budget: number; p: Palette }) {
-  const w = 124;
+function Balance({ id, spent, budget, p, size = 124 }: { id: string; spent: number; budget: number; p: Palette; size?: number }) {
+  // Wide enough for the pans at full tilt.
+  const w = 156;
   const h = 132;
   const cx = w / 2;
   const pivotY = 26;
@@ -261,7 +419,7 @@ function Balance({ id, spent, budget, p }: { id: string; spent: number; budget: 
   );
   const over = ratio > 1.02;
   return (
-    <Svg width={w} height={h}>
+    <Svg width={size} height={(size * h) / w} viewBox={`0 0 ${w} ${h}`}>
       <Defs>
         <LinearGradient id={g('brass')} x1="0" y1="0" x2="1" y2="0">
           <Stop offset="0" stopColor={BRASS.dark} />
@@ -310,6 +468,16 @@ const styles = StyleSheet.create({
   line: { fontSize: 18, lineHeight: 24, fontWeight: '500', marginTop: 4 },
   sub: { fontSize: 14, lineHeight: 19, marginTop: 6, opacity: 0.9 },
   icon: { position: 'absolute', right: -6, bottom: -8, opacity: 0.1 },
+  pans: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -4 },
+  panLabel: { width: '40%', alignItems: 'center' },
+  panAmount: { fontSize: 17, fontWeight: '700' },
+  panWord: { fontSize: 13 },
+  verdict: { fontSize: 17, fontWeight: '700', textAlign: 'center', marginTop: space.md },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md },
+  cellName: { fontSize: 11, marginTop: 2 },
+  cellValue: { fontSize: 12, fontWeight: '700' },
+  coinName: { fontSize: 10, lineHeight: 12, textAlign: 'center', marginTop: 1, paddingHorizontal: 1 },
+  coinLabels: { flexDirection: 'row', marginTop: 4 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 5, marginTop: space.sm },
   dot: { height: 6, borderRadius: 3 },
 });
