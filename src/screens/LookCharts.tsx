@@ -12,7 +12,7 @@ import { arcPath, fade, polar } from '../ui/arcs';
 import { type as t, space, type LookId, type Palette } from '../ui/theme';
 import { tr } from '../i18n';
 import { MidnightMonth, MidnightYear } from './MidnightCharts';
-import { RefinedMonth, RefinedYear } from './RefinedStories';
+import { RefinedMonth, RefinedYear } from './RefinedCharts';
 import { ChartCard, Key, categoryColors, categoryTotals, monthLetter, monthShort, pct, rowsSummary, useChartWidth, type Money } from './chartKit';
 
 export { categoryColors } from './chartKit';
@@ -35,7 +35,7 @@ export const MonthSignature = React.memo(function MonthSignature({ month, months
   const colors = React.useMemo(() => categoryColors(months, p.series), [months, p.series]);
   switch (look) {
     case 'refined':
-      return <RefinedMonth month={month} months={months} p={p} money={money} />;
+      return <RefinedMonth month={month} p={p} money={money} />;
     case 'copper':
       return <MonthColumns month={month} months={months} colors={colors} p={p} money={money} />;
     case 'midnight':
@@ -245,7 +245,7 @@ export const YearSignature = React.memo(function YearSignature({ year, months, c
   if (!known.length) return null;
   switch (look) {
     case 'refined':
-      return <RefinedYear year={year} months={months} categories={categories} allMonths={allMonths} p={p} money={money} />;
+      return <RefinedYear months={months} p={p} money={money} />;
     case 'copper':
       return <YearColumns year={year} allMonths={allMonths} colors={colors} p={p} money={money} />;
     case 'midnight':
