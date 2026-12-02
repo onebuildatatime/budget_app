@@ -263,6 +263,7 @@ export const hi: Dictionary = {
   "Categories": "श्रेणियाँ",
   "Subcategories": "उप-श्रेणियाँ",
   "Subcategory": "उपश्रेणी",
+  "Guessed from {n} similar payments. Tap another to change.": "{n} मिलते-जुलते भुगतानों से अनुमान। बदलने के लिए दूसरी चुनें।",
   "{from} is now part of {to}": "{from} अब {to} का हिस्सा है",
   "Fewer categories": "कम श्रेणियाँ",
   "{name} was only used in {n} month of the last 12. Fold it into {into}?": "{name} पिछले 12 में से सिर्फ़ {n} महीने में इस्तेमाल हुई। इसे {into} में मिला दें?",

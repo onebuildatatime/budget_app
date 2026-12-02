@@ -263,6 +263,7 @@ export const es: Dictionary = {
   "Categories": "Categorías",
   "Subcategories": "Subcategorías",
   "Subcategory": "Subcategoría",
+  "Guessed from {n} similar payments. Tap another to change.": "Deducido de {n} pagos parecidos. Toca otra para cambiarla.",
   "{from} is now part of {to}": "{from} ahora forma parte de {to}",
   "Fewer categories": "Menos categorías",
   "{name} was only used in {n} month of the last 12. Fold it into {into}?": "{name} solo se usó en {n} mes de los últimos 12. ¿Unirla a {into}?",

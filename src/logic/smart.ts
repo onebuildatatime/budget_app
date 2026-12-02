@@ -372,3 +372,48 @@ export function weeklySummaryText(month: MonthRecord | undefined, today: Date, m
   const overall = t('{left} left with {days} days to go.', { left: money(planned - spent), days });
   return tight ? `${overall} ${t('{name}: {left} left.', { name: tight.name, left: money(tight.left) })}` : overall;
 }
+
+export type AmountGuess = { categoryId: string; subcategory?: string; count: number };
+
+/**
+ * The category an amount probably belongs to, before any note is typed: payments within 10% (at least €1) of it in
+ * the last six months, counted per category, with same-weekday ones counting a bit more. A guess only when at
+ * least 3 alike payments exist and two thirds of them went to one category.
+ */
+export function guessByAmount(months: MonthRecord[], month: MonthRecord, amount: number, date: Date): AmountGuess | null {
+  if (!(amount > 0)) return null;
+  const from = addMonthId(month.id, -6);
+  const near = Math.max(1, amount * 0.1);
+  const weekday = date.getDay();
+  const votes = new Map<string, { weight: number; count: number; subs: Map<string, number> }>();
+  let total = 0;
+  for (const l of expenseLines(months.filter((m) => m.id >= from && m.id <= month.id))) {
+    if (!l.identity || Math.abs(l.amount - amount) > near) continue;
+    const weight = new Date(l.date).getDay() === weekday ? 1.5 : 1;
+    const v = votes.get(l.identity) ?? { weight: 0, count: 0, subs: new Map() };
+    v.weight += weight;
+    v.count += 1;
+    if (l.subcategory) v.subs.set(l.subcategory, (v.subs.get(l.subcategory) ?? 0) + 1);
+    votes.set(l.identity, v);
+    total += weight;
+  }
+  const [identity, best] = [...votes.entries()].sort((a, b) => b[1].weight - a[1].weight)[0] ?? [];
+  if (!best || best.count < 3 || best.weight / total < 2 / 3) return null;
+  const category = month.categories.find((c) => categoryIdentity(c) === identity);
+  if (!category) return null;
+  // The subcategory too when nearly all of them shared one.
+  const [sub, subCount] = [...best.subs.entries()].sort((a, b) => b[1] - a[1])[0] ?? [];
+  const subcategory = sub && subCount! / best.count >= 0.8 ? category.subcategories.find((s) => s.toLowerCase() === sub.toLowerCase()) : undefined;
+  return { categoryId: category.id, ...(subcategory ? { subcategory } : {}), count: best.count };
+}
+
+/** The month's categories, most used in the last three months first (ties keep the budget's order). */
+export function categoriesByUse(months: MonthRecord[], month: MonthRecord): Category[] {
+  const from = addMonthId(month.id, -2);
+  const uses = new Map<string, number>();
+  for (const l of expenseLines(months.filter((m) => m.id >= from && m.id <= month.id))) if (l.identity) uses.set(l.identity, (uses.get(l.identity) ?? 0) + 1);
+  return month.categories
+    .map((c, i) => ({ c, i, n: uses.get(categoryIdentity(c)) ?? 0 }))
+    .sort((a, b) => b.n - a.n || a.i - b.i)
+    .map((x) => x.c);
+}

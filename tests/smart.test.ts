@@ -90,3 +90,23 @@ test('a budget month can start on payday', () => {
   ];
   assert.equal(suggestedStartDay(history), 23);
 });
+
+test('an amount alone suggests the category it usually goes to', async () => {
+  const { guessByAmount, categoriesByUse } = await import('../src/logic/smart');
+  const cats = [
+    { id: 'g', name: 'Groceries', planned: 400, subcategories: ['Lidl'], bucket: 'needs' as const, themeId: 'citrus' as const, recurring: false },
+    { id: 'f', name: 'Fun', planned: 100, subcategories: [], bucket: 'wants' as const, themeId: 'citrus' as const, recurring: false },
+  ];
+  const t = (id: string, c: string, amount: number, day: string, sub?: string) => ({ id, categoryId: c, amount, note: '', happenedAt: `${day}T12:00:00`, recurring: false, ...(sub ? { subcategory: sub } : {}) });
+  const oct = { id: '2026-10', currencyCode: 'EUR', monthlyLimit: '0', updatedAt: 0, categories: cats, transactions: [t('1', 'g', 42.1, '2026-10-03', 'Lidl'), t('2', 'g', 39.5, '2026-10-10', 'Lidl'), t('3', 'g', 44, '2026-10-17', 'Lidl'), t('4', 'f', 12, '2026-10-05'), t('5', 'f', 13, '2026-10-06')] };
+  const nov = { ...oct, id: '2026-11', transactions: [t('6', 'f', 11, '2026-11-02')] };
+  const g = guessByAmount([oct, nov], nov, 41, new Date(2026, 10, 7))!;
+  assert.equal(g.categoryId, 'g');
+  assert.equal(g.subcategory, 'Lidl');
+  assert.equal(guessByAmount([oct, nov], nov, 12, new Date(2026, 10, 7))!.categoryId, 'f');
+  assert.equal(guessByAmount([oct], oct, 12, new Date(2026, 10, 7)), null, 'two alike payments are not enough');
+  assert.equal(guessByAmount([oct, nov], nov, 250, new Date(2026, 10, 7)), null);
+  assert.deepEqual(categoriesByUse([oct, nov], nov).map((c) => c.id), ['g', 'f'], 'a tie keeps the budget order');
+  const busy = { ...nov, transactions: [...nov.transactions, t('7', 'f', 5, '2026-11-03')] };
+  assert.deepEqual(categoriesByUse([oct, busy], busy).map((c) => c.id), ['f', 'g']);
+});

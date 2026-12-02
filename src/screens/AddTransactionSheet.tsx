@@ -8,7 +8,7 @@ import { budgetAlert } from '../logic/alerts';
 import { useToast } from '../ui/Toast';
 import { clampToPeriod, addDays, isoForDay, monthPeriod, sameDay, tripPeriod } from '../logic/period';
 import { tagLabel, transactionTags } from '../logic/yearInsights';
-import { favourites, learnCategories, suggestCategory } from '../logic/smart';
+import { categoriesByUse, favourites, guessByAmount, learnCategories, suggestCategory } from '../logic/smart';
 import { categoryIdentity } from '../logic/yearInsights';
 import { createId, currency, INCOME_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID, type Transaction } from '../../budgetModel';
 import { triggerHaptic } from '../utils/haptics';
@@ -71,6 +71,8 @@ export function AddTransactionSheet({
   const [showDetails, setShowDetails] = useState(false);
   // The category was picked by hand: a suggestion never overrides it.
   const [picked, setPicked] = useState(false);
+  // The category came from the amount (similar payments before), so a new amount may change it again.
+  const [guessed, setGuessed] = useState<number | null>(null);
   const learned = useMemo(() => learnCategories(months), [months]);
   const quick = useMemo(() => {
     if (!month || trip) return [];
@@ -87,6 +89,7 @@ export function AddTransactionSheet({
     setConfirmDelete(false);
     setShowDatePicker(false);
     setPicked(!!transaction || !!draft?.categoryId);
+    setGuessed(null);
     setShowDetails(!!transaction && (!!transaction.note || !!transaction.recurring || !!transaction.subcategory || (accounts.length > 1 && !!transaction.accountId)));
     if (transaction) {
       setKind(transaction.kind === 'income' ? 'income' : 'expense');
@@ -122,10 +125,29 @@ export function AddTransactionSheet({
     setCategoryId(suggestion.categoryId);
     setSubcategory(suggestion.subcategory);
   };
-  // A sure match fills in the category while it's still untouched.
+  // A sure match fills in the category while it's still untouched (or only guessed from the amount).
   useEffect(() => {
-    if (suggestion?.sure && !picked && categoryId === UNCATEGORIZED_CATEGORY_ID) applySuggestion();
+    if (suggestion?.sure && !picked && (categoryId === UNCATEGORIZED_CATEGORY_ID || guessed !== null)) {
+      applySuggestion();
+      setGuessed(null);
+    }
   }, [suggestion?.categoryId, suggestion?.subcategory, suggestion?.sure]);
+  // Before any note: the category alike amounts usually went to, kept up to date as the amount is typed.
+  useEffect(() => {
+    if (!visible || editing || kind !== 'expense' || picked || !month || trip || (suggestion?.sure && note.trim())) return;
+    if (categoryId !== UNCATEGORIZED_CATEGORY_ID && guessed === null) return;
+    const guess = guessByAmount(months, month, parseFloat(amount), date);
+    if (guess) {
+      setCategoryId(guess.categoryId);
+      setSubcategory(guess.subcategory);
+      setGuessed(guess.count);
+    } else if (guessed !== null) {
+      setCategoryId(UNCATEGORIZED_CATEGORY_ID);
+      setSubcategory(undefined);
+      setGuessed(null);
+    }
+  }, [amount, date, kind, picked, visible, categoryId]);
+  const ordered = useMemo(() => (month ? categoriesByUse(months, month) : []), [months, month]);
   const atStart = date <= period.start;
   const atEnd = date >= period.end;
   const dateLabel = sameDay(date, new Date())
@@ -317,20 +339,29 @@ export function AddTransactionSheet({
 
         {kind === 'expense' && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-            <Chip label={tr('Uncategorised')} selected={categoryId === UNCATEGORIZED_CATEGORY_ID} onPress={() => { setPicked(true); setCategoryId(UNCATEGORIZED_CATEGORY_ID); setSubcategory(undefined); }} />
-            {month?.categories.map((c) => (
+            <Chip label={tr('Uncategorised')} selected={categoryId === UNCATEGORIZED_CATEGORY_ID} onPress={() => { setPicked(true); setGuessed(null); setCategoryId(UNCATEGORIZED_CATEGORY_ID); setSubcategory(undefined); }} />
+            {ordered.map((c) => (
               <Chip
                 key={c.id}
                 label={c.name}
                 selected={c.id === categoryId}
                 onPress={() => {
                   setPicked(true);
+                  setGuessed(null);
                   setCategoryId(c.id);
                   setSubcategory(undefined);
                 }}
               />
             ))}
           </ScrollView>
+        )}
+        {kind === 'expense' && guessed !== null && !picked && (
+          <View style={styles.guess}>
+            <Feather name="zap" size={13} color={p.accent} />
+            <Text style={[t.caption, { color: p.textSecondary, flex: 1 }]} numberOfLines={1}>
+              {tr('Guessed from {n} similar payments. Tap another to change.', { n: guessed })}
+            </Text>
+          </View>
         )}
 
         <Pressable onPress={() => setShowDetails((current) => !current)} accessibilityRole="button" accessibilityState={{ expanded: showDetails }} style={styles.detailsToggle}>
@@ -463,6 +494,7 @@ function ImportDetails({ raw }: { raw: NonNullable<Transaction['raw']> }) {
 }
 
 const styles = StyleSheet.create({
+  guess: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -space.xs, marginBottom: space.sm },
   suggestion: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: space.md, paddingVertical: space.sm },
   importBox: { borderRadius: 12, padding: space.md, gap: 6, marginTop: space.md },
   content: {
