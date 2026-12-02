@@ -1,7 +1,7 @@
 import React from 'react';
 import { isOver } from '../logic/over';
 import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 import { addMonths, getMonthLabel, type MonthRecord } from '../../budgetModel';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { everydaySpending } from '../logic/daily';
@@ -12,6 +12,7 @@ import { arcPath, fade, polar } from '../ui/arcs';
 import { type as t, space, type LookId, type Palette } from '../ui/theme';
 import { tr } from '../i18n';
 import { MidnightMonth, MidnightYear } from './MidnightCharts';
+import { RefinedMonth, RefinedYear } from './RefinedStories';
 import { ChartCard, Key, categoryColors, categoryTotals, monthLetter, monthShort, pct, rowsSummary, useChartWidth, type Money } from './chartKit';
 
 export { categoryColors } from './chartKit';
@@ -34,7 +35,7 @@ export const MonthSignature = React.memo(function MonthSignature({ month, months
   const colors = React.useMemo(() => categoryColors(months, p.series), [months, p.series]);
   switch (look) {
     case 'refined':
-      return <PaceLine month={month} p={p} money={money} />;
+      return <RefinedMonth month={month} months={months} p={p} money={money} />;
     case 'copper':
       return <MonthColumns month={month} months={months} colors={colors} p={p} money={money} />;
     case 'midnight':
@@ -89,60 +90,6 @@ function NestedRings({ month, colors, p, money }: { month: MonthRecord; colors: 
           {tr('Also: {list}', { list: rest.map((r) => `${r.name} ${state(r)}`).join(' · ') })}
         </Text>
       )}
-    </ChartCard>
-  );
-}
-
-/** Refined: money spent so far against the even path to the budget. */
-function PaceLine({ month, p, money }: { month: MonthRecord; p: Palette; money: Money }) {
-  const w = useChartWidth();
-  const h = 150;
-  const period = monthPeriod(month.id);
-  const planned = month.categories.reduce((s, c) => s + c.planned, 0);
-  const days = Math.round((period.end.getTime() - period.start.getTime()) / 86400000) + 1;
-  const byDay = new Array(days).fill(0);
-  const startKey = period.start.getTime();
-  for (const tx of month.transactions) {
-    if (tx.kind === 'income') continue;
-    const i = Math.floor((new Date(tx.happenedAt).getTime() - startKey) / 86400000);
-    if (i >= 0 && i < days) byDay[i] += tx.amount;
-  }
-  const todayIndex = Math.min(days - 1, Math.floor((Date.now() - startKey) / 86400000));
-  const last = todayIndex < 0 ? -1 : todayIndex;
-  const running: number[] = [];
-  byDay.forEach((v, i) => running.push((running[i - 1] ?? 0) + v));
-  const top = Math.max(planned, ...running.slice(0, last + 1), 1) * 1.08;
-  const x = (i: number) => (i / Math.max(days - 1, 1)) * w;
-  const y = (v: number) => h - (v / top) * h;
-  const points = running.slice(0, last + 1).map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`);
-  const spent = last >= 0 ? running[last] : 0;
-  const expected = planned * ((last + 1) / days);
-  const ahead = spent - expected;
-  return (
-    <ChartCard
-      title={tr('Ahead of plan or behind?')}
-      caption={last < 4 ? tr('Too early in the month to tell') : ahead > 0 ? tr('{amount} ahead of the even pace', { amount: money(ahead) }) : tr('{amount} behind the even pace', { amount: money(-ahead) })}
-      summary={tr('{spent} of {planned}', { spent: money(spent), planned: money(planned) })}
-      p={p}
-    >
-      <Svg width={w} height={h + 4}>
-        <Defs>
-          <LinearGradient id="pace" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={p.accent} stopOpacity={0.28} />
-            <Stop offset="1" stopColor={p.accent} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        {[0.25, 0.5, 0.75].map((f) => <Line key={f} x1={0} x2={w} y1={h * f} y2={h * f} stroke={p.hairline} strokeWidth={1} />)}
-        <Line x1={0} y1={y(0)} x2={w} y2={y(planned)} stroke={p.textTertiary} strokeWidth={1.5} strokeDasharray="5 5" />
-        {points.length > 1 && <Path d={`M ${points.join(' L ')} L ${x(last).toFixed(1)},${h} L 0,${h} Z`} fill="url(#pace)" />}
-        {points.length > 1 && <Path d={`M ${points.join(' L ')}`} stroke={p.accent} strokeWidth={2} fill="none" strokeLinejoin="round" />}
-        {last >= 0 && <Line x1={x(last)} x2={x(last)} y1={0} y2={h} stroke={p.textSecondary} strokeWidth={1} strokeDasharray="2 4" />}
-        {last >= 0 && <Circle cx={x(last)} cy={y(spent)} r={5} fill={p.accent} stroke={p.elevated} strokeWidth={2} />}
-      </Svg>
-      <View style={styles.legendRow}>
-        <Key color={p.accent} label={tr('Spent so far')} value={money(spent)} p={p} />
-        <Key color={p.textTertiary} label={tr('Even pace to budget')} value={money(planned)} p={p} />
-      </View>
     </ChartCard>
   );
 }
@@ -298,7 +245,7 @@ export const YearSignature = React.memo(function YearSignature({ year, months, c
   if (!known.length) return null;
   switch (look) {
     case 'refined':
-      return <RunningTotal months={months} p={p} money={money} />;
+      return <RefinedYear year={year} months={months} categories={categories} allMonths={allMonths} p={p} money={money} />;
     case 'copper':
       return <YearColumns year={year} allMonths={allMonths} colors={colors} p={p} money={money} />;
     case 'midnight':
@@ -356,57 +303,6 @@ function YearRing({ year, months, p, money }: { year: number; months: YearMonth[
           {planned > 0 && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{n} of {total} on budget', { n: onBudget, total: planned })}</Text>}
         </View>
         </View>
-      </View>
-    </ChartCard>
-  );
-}
-
-/** Refined: spending and budget adding up through the year. */
-function RunningTotal({ months, p, money }: { months: YearMonth[]; p: Palette; money: Money }) {
-  const w = useChartWidth();
-  const h = 150;
-  let s = 0;
-  let b = 0;
-  const pts = months.map((m) => {
-    s += m.exists ? m.spent : 0;
-    b += m.exists ? m.planned : 0;
-    return { id: m.monthId, s, b, exists: m.exists };
-  });
-  const lastIndex = Math.max(...pts.map((x, i) => (x.exists ? i : -1)));
-  const top = Math.max(1, ...pts.map((x) => Math.max(x.s, x.b))) * 1.06;
-  const x = (i: number) => (i / 11) * w;
-  const y = (v: number) => h - (v / top) * h;
-  const upTo = pts.slice(0, lastIndex + 1);
-  const spentLine = upTo.map((v, i) => `${x(i)},${y(v.s)}`).join(' L ');
-  const budgetLine = upTo.map((v, i) => `${x(i)},${y(v.b)}`).join(' L ');
-  const end = upTo[upTo.length - 1];
-  const gap = end ? end.s - end.b : 0;
-  return (
-    <ChartCard
-      title={tr('Spending against budget, all year')}
-      caption={end ? (gap > 0 ? tr('{amount} over budget so far', { amount: money(gap) }) : tr('{amount} under budget so far', { amount: money(-gap) })) : undefined}
-      summary={end ? tr('{spent} of {planned}', { spent: money(end.s), planned: money(end.b) }) : undefined}
-      p={p}
-    >
-      <Svg width={w} height={h + 4}>
-        {[0.25, 0.5, 0.75].map((f) => <Line key={f} x1={0} x2={w} y1={h * f} y2={h * f} stroke={p.hairline} strokeWidth={1} />)}
-        {upTo.length > 1 && (
-          <Path
-            d={`M ${spentLine} L ${[...upTo].reverse().map((v, k) => `${x(upTo.length - 1 - k)},${y(v.b)}`).join(' L ')} Z`}
-            fill={gap > 0 ? p.negative : p.positive}
-            fillOpacity={0.14}
-          />
-        )}
-        {upTo.length > 1 && <Path d={`M ${budgetLine}`} stroke={p.textTertiary} strokeWidth={1.5} strokeDasharray="5 5" fill="none" />}
-        {upTo.length > 1 && <Path d={`M ${spentLine}`} stroke={p.accent} strokeWidth={2} fill="none" strokeLinejoin="round" />}
-        {upTo.map((v, i) => <Circle key={v.id} cx={x(i)} cy={y(v.s)} r={3} fill={p.accent} />)}
-      </Svg>
-      <View style={[styles.axis, { justifyContent: 'space-between' }]}>
-        {months.map((m) => <Text key={m.monthId} style={[styles.tiny, { color: p.textTertiary }]}>{monthLetter(m.monthId)}</Text>)}
-      </View>
-      <View style={styles.legendRow}>
-        <Key color={p.accent} label={tr('Spent')} value={end ? money(end.s) : undefined} p={p} />
-        <Key color={p.textTertiary} label={tr('Budgeted')} value={end ? money(end.b) : undefined} p={p} />
       </View>
     </ChartCard>
   );
