@@ -39,9 +39,18 @@ function useChartWidth() {
   return Math.min(width, 520) - space.lg * 4;
 }
 
-function ChartCard({ title, caption, p, children }: { title: string; caption?: string; p: Palette; children: React.ReactNode }) {
+/**
+ * A chart's card. VoiceOver reads it as one element: the title, the caption and `summary`, the chart's numbers in
+ * words, so nothing in it depends on seeing the shapes or the colours.
+ */
+function ChartCard({ title, caption, summary, p, children }: { title: string; caption?: string; summary?: string; p: Palette; children: React.ReactNode }) {
   return (
-    <View style={[styles.card, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
+    <View
+      style={[styles.card, { backgroundColor: p.elevated, borderColor: p.hairline }]}
+      accessible
+      accessibilityRole="summary"
+      accessibilityLabel={[title, caption, summary].filter(Boolean).join('. ')}
+    >
       <Text style={[t.bodyStrong, { color: p.text }]}>{title}</Text>
       {caption ? <Text style={[t.caption, { color: p.textSecondary, marginTop: 2 }]}>{caption}</Text> : null}
       <View style={{ marginTop: space.md }}>{children}</View>
@@ -58,6 +67,21 @@ function Key({ color, label, value, p, fill = false }: { color: string; label: s
       {value ? <Text style={[t.caption, { color: p.textSecondary }]}>{value}</Text> : null}
     </View>
   );
+}
+
+/** Category or month rows in words: "Travel, €400 of €370, €30 over". */
+function rowsSummary(rows: { name: string; spent: number; planned: number }[], money: Money) {
+  return rows
+    .map((r) => {
+      const base = r.planned > 0 ? tr('{name}, {spent} of {planned}', { name: r.name, spent: money(r.spent), planned: money(r.planned) }) : `${r.name}, ${money(r.spent)}`;
+      return isOver(r.spent, r.planned) ? `${base}, ${tr('{amount} over', { amount: money(r.spent - r.planned) })}` : base;
+    })
+    .join('; ');
+}
+
+/** Stripes laid over an over-budget arc, so "over" shows without telling red apart. */
+function OverStripes({ d, width, p }: { d: string; width: number; p: Palette }) {
+  return <Path d={d} stroke={p.elevated} strokeOpacity={0.55} strokeWidth={width} strokeDasharray="2 3" fill="none" />;
 }
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -106,7 +130,7 @@ function NestedRings({ month, colors, p, money }: { month: MonthRecord; colors: 
   const gap = 4;
   const c = size / 2;
   return (
-    <ChartCard title={tr('How far into each budget?')} caption={tr('Each ring fills toward its category’s budget.')} p={p}>
+    <ChartCard title={tr('How far into each budget?')} caption={tr('Each ring fills toward its category’s budget.')} summary={rowsSummary(rows, money)} p={p}>
       <View style={styles.row}>
         <Svg width={size} height={size}>
           {rows.map((r, i) => {
@@ -117,6 +141,7 @@ function NestedRings({ month, colors, p, money }: { month: MonthRecord; colors: 
               <G key={r.name}>
                 <Circle cx={c} cy={c} r={radius} stroke={fade(color, 0.16)} strokeWidth={width} fill="none" />
                 {share > 0.003 && <Path d={arcPath(c, c, radius, 0, share * 360)} stroke={isOver(r.spent, r.planned) ? p.negative : color} strokeWidth={width} strokeLinecap="round" fill="none" />}
+                {isOver(r.spent, r.planned) && <OverStripes d={arcPath(c, c, radius, 0, 359.9)} width={width} p={p} />}
               </G>
             );
           })}
@@ -160,6 +185,7 @@ function PaceLine({ month, p, money }: { month: MonthRecord; p: Palette; money: 
     <ChartCard
       title={tr('Ahead of plan or behind?')}
       caption={last < 4 ? tr('Too early in the month to tell') : ahead > 0 ? tr('{amount} ahead of the even pace', { amount: money(ahead) }) : tr('{amount} behind the even pace', { amount: money(-ahead) })}
+      summary={tr('{spent} of {planned}', { spent: money(spent), planned: money(planned) })}
       p={p}
     >
       <Svg width={w} height={h + 4}>
@@ -200,7 +226,7 @@ function MonthColumns({ month, months, colors, p, money }: { month: MonthRecord;
   const h = 150;
   const colW = (w - 5 * 12) / 6;
   return (
-    <ChartCard title={tr('Which months ran hot?')} caption={tr('The last six months, split by category.')} p={p}>
+    <ChartCard title={tr('Which months ran hot?')} caption={tr('The last six months, split by category.')} summary={data.map((d) => `${getMonthLabel(d.id, appLocale())}, ${money(d.total)}`).join('; ')} p={p}>
       <Svg width={w} height={h}>
         {data.map((d, i) => {
           let yTop = h;
@@ -292,7 +318,7 @@ function CategoryGauges({ rows, title, p, money }: { rows: { name: string; plann
   const size = Math.min(cell, 140);
   const stroke = 12;
   return (
-    <ChartCard title={title} p={p}>
+    <ChartCard title={title} summary={rowsSummary(shown, money)} p={p}>
       <View style={styles.grid}>
         {shown.map((r) => {
           const ratio = r.spent / r.planned;
@@ -307,6 +333,7 @@ function CategoryGauges({ rows, title, p, money }: { rows: { name: string; plann
               <Svg width={size} height={size / 2 + stroke / 2 + 2}>
                 <Path d={arcPath(c, c, rad, -90, 90)} stroke={p.fill} strokeWidth={stroke} strokeLinecap="round" fill="none" />
                 {ratio > 0.003 && <Path d={arcPath(c, c, rad, -90, -90 + Math.min(1, ratio) * 180)} stroke={color} strokeWidth={stroke} strokeLinecap="round" fill="none" />}
+                {over && <OverStripes d={arcPath(c, c, rad, -90, 90)} width={stroke} p={p} />}
                 {(() => {
                   const [nx, ny] = polar(c, c, rad - stroke, -90 + Math.min(1, ratio) * 180);
                   return <Line x1={c} y1={c} x2={nx} y2={ny} stroke={p.text} strokeWidth={2} strokeLinecap="round" />;
@@ -340,6 +367,7 @@ function MonthHeatmap({ month, p, money }: { month: MonthRecord; p: Palette; mon
     <ChartCard
       title={tr('When do you spend?')}
       caption={busiest && busiest.spent > 0 ? tr('Busiest day: {day}, {amount}', { day: busiest.date.toLocaleDateString(appLocale(), { weekday: 'long', day: 'numeric' }), amount: money(busiest.spent) }) : undefined}
+      summary={tr('{n} days with everyday spending · {amount} a day on those days', { n: days.filter((d) => d.spent > 0).length, amount: money(days.reduce((s2, d) => s2 + d.spent, 0) / Math.max(1, days.filter((d) => d.spent > 0).length)) })}
       p={p}
     >
       <View style={[styles.axis, { gap, marginBottom: 4 }]}>
@@ -408,7 +436,12 @@ function YearRing({ year, months, p, money }: { year: number; months: YearMonth[
   const onBudget = months.filter((m) => m.exists && m.planned > 0 && !isOver(m.spent, m.planned)).length;
   const planned = months.filter((m) => m.exists && m.planned > 0).length;
   return (
-    <ChartCard title={tr('Your year, month by month')} caption={tr('Each segment fills toward that month’s budget; red means over.')} p={p}>
+    <ChartCard
+      title={tr('Your year, month by month')}
+      caption={tr('Each segment fills toward that month’s budget; striped red means over.')}
+      summary={rowsSummary(months.filter((m) => m.exists).map((m) => ({ name: getMonthLabel(m.monthId, appLocale()), spent: m.spent, planned: m.planned })), money)}
+      p={p}
+    >
       <View style={{ alignItems: 'center' }}>
         <View style={{ width: size, height: size }}>
         <Svg width={size} height={size}>
@@ -421,6 +454,7 @@ function YearRing({ year, months, p, money }: { year: number; months: YearMonth[
               <G key={m.monthId}>
                 <Path d={arcPath(c, c, r, from, to)} stroke={p.fill} strokeWidth={width} fill="none" />
                 {share > 0.01 && <Path d={arcPath(c, c, r, from, from + 25 * share)} stroke={over ? p.negative : m.planned > 0 ? p.accent : p.seriesOther} strokeWidth={width} fill="none" />}
+                {over && <OverStripes d={arcPath(c, c, r, from, to)} width={width} p={p} />}
               </G>
             );
           })}
@@ -462,7 +496,12 @@ function RunningTotal({ months, p, money }: { months: YearMonth[]; p: Palette; m
   const end = upTo[upTo.length - 1];
   const gap = end ? end.s - end.b : 0;
   return (
-    <ChartCard title={tr('Spending against budget, all year')} caption={end ? (gap > 0 ? tr('{amount} over budget so far', { amount: money(gap) }) : tr('{amount} under budget so far', { amount: money(-gap) })) : undefined} p={p}>
+    <ChartCard
+      title={tr('Spending against budget, all year')}
+      caption={end ? (gap > 0 ? tr('{amount} over budget so far', { amount: money(gap) }) : tr('{amount} under budget so far', { amount: money(-gap) })) : undefined}
+      summary={end ? tr('{spent} of {planned}', { spent: money(end.s), planned: money(end.b) }) : undefined}
+      p={p}
+    >
       <Svg width={w} height={h + 4}>
         {[0.25, 0.5, 0.75].map((f) => <Line key={f} x1={0} x2={w} y1={h * f} y2={h * f} stroke={p.hairline} strokeWidth={1} />)}
         {upTo.length > 1 && (
@@ -505,7 +544,12 @@ function YearColumns({ year, allMonths, colors, p, money }: { year: number; allM
   const colW = (w - 11 * gapX) / 12;
   const hottest = [...data].sort((a, b) => b.total - a.total)[0];
   return (
-    <ChartCard title={tr('Which months ran hot?')} caption={hottest && hottest.total > 0 ? tr('{month} cost the most: {amount}', { month: getMonthLabel(hottest.id, appLocale()), amount: money(hottest.total) }) : undefined} p={p}>
+    <ChartCard
+      title={tr('Which months ran hot?')}
+      caption={hottest && hottest.total > 0 ? tr('{month} cost the most: {amount}', { month: getMonthLabel(hottest.id, appLocale()), amount: money(hottest.total) }) : undefined}
+      summary={data.filter((d) => d.total > 0).map((d) => `${getMonthLabel(d.id, appLocale())}, ${money(d.total)}`).join('; ')}
+      p={p}
+    >
       <Svg width={w} height={h}>
         {data.map((d, i) => {
           let yTop = h;
@@ -553,7 +597,12 @@ function GlowMonths({ months, p, money }: { months: YearMonth[]; p: Palette; mon
   };
   const over = pts.filter((m) => isOver(m.spent, m.planned));
   return (
-    <ChartCard title={tr('Your spending, month by month')} caption={over.length ? trn(over.length, '{n} month went over budget', '{n} months went over budget') : tr('Every month stayed within budget')} p={p}>
+    <ChartCard
+      title={tr('Your spending, month by month')}
+      caption={over.length ? trn(over.length, '{n} month went over budget', '{n} months went over budget') : tr('Every month stayed within budget')}
+      summary={rowsSummary(pts.map((m) => ({ name: getMonthLabel(m.monthId, appLocale()), spent: m.spent, planned: m.planned })), money)}
+      p={p}
+    >
       <Svg width={w} height={h + 6}>
         <Path d={line('planned')} stroke={p.textTertiary} strokeWidth={1.5} strokeDasharray="4 6" fill="none" />
         <Path d={line('spent')} stroke={p.accent} strokeOpacity={0.14} strokeWidth={12} fill="none" strokeLinecap="round" />
@@ -589,7 +638,7 @@ function YearGauges({ months, categories, p, money }: { months: YearMonth[]; cat
   const [nx, ny] = polar(c, c, rad - stroke - 4, -90 + Math.min(1, ratio) * 180);
   return (
     <>
-      <ChartCard title={tr('The year’s budget')} p={p}>
+      <ChartCard title={tr('The year’s budget')} summary={rowsSummary([{ name: tr('Spent'), spent, planned }], money)} p={p}>
         <View style={{ alignItems: 'center' }}>
           <Svg width={size} height={size / 2 + stroke}>
             {[0, 0.25, 0.5, 0.75, 1].map((f) => {
@@ -599,11 +648,13 @@ function YearGauges({ months, categories, p, money }: { months: YearMonth[]; cat
             })}
             <Path d={arcPath(c, c, rad, -90, 90)} stroke={p.fill} strokeWidth={stroke} strokeLinecap="round" fill="none" />
             {ratio > 0.003 && <Path d={arcPath(c, c, rad, -90, -90 + Math.min(1, ratio) * 180)} stroke={color} strokeWidth={stroke} strokeLinecap="round" fill="none" />}
+            {isOver(spent, planned) && <OverStripes d={arcPath(c, c, rad, -90, 90)} width={stroke} p={p} />}
             <Line x1={c} y1={c} x2={nx} y2={ny} stroke={p.text} strokeWidth={3} strokeLinecap="round" />
             <Circle cx={c} cy={c} r={6} fill={p.text} />
           </Svg>
           <Text style={[t.number, { color: isOver(spent, planned) ? p.negative : p.text, fontSize: 24, marginTop: space.xs }]}>{pct(ratio)}</Text>
           <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{spent} of {planned}', { spent: money(spent), planned: money(planned) })}</Text>
+          {isOver(spent, planned) && <Text style={[t.caption, { color: p.negative, fontWeight: '600' }]}>{tr('{amount} over', { amount: money(spent - planned) })}</Text>}
         </View>
       </ChartCard>
       <CategoryGauges rows={categories.map((c2) => ({ name: c2.name, planned: c2.plannedToDate, spent: c2.spentPlanned }))} title={tr('Each category so far this year')} p={p} money={money} />
