@@ -1,6 +1,6 @@
 import React from 'react';
 import { isOver } from '../logic/over';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { addMonths, getMonthLabel, type MonthRecord } from '../../budgetModel';
 import { useBudgetStore } from '../store/useBudgetStore';
@@ -10,93 +10,20 @@ import type { CategoryYear, YearMonth } from '../logic/yearInsights';
 import { appLocale } from '../logic/locale';
 import { arcPath, fade, polar } from '../ui/arcs';
 import { type as t, space, type LookId, type Palette } from '../ui/theme';
-import { tr, trn } from '../i18n';
+import { tr } from '../i18n';
+import { MidnightMonth, MidnightYear } from './MidnightCharts';
+import { ChartCard, Key, categoryColors, categoryTotals, monthLetter, monthShort, pct, rowsSummary, useChartWidth, type Money } from './chartKit';
+
+export { categoryColors } from './chartKit';
 
 /**
  * Each look's own charts for Insights: the same numbers, drawn in the look's visual language. Every chart answers
  * one question, says it in its title, and writes the key figures as text (colour is never the only cue).
  */
 
-type Money = (n: number) => string;
-
-/** A colour per category for good: the look's chart colours go to the categories with the most spending over all
- * your history, so a category keeps its colour from month to month and year to year. */
-export function categoryColors(months: MonthRecord[], series: string[]): Map<string, string> {
-  const total = new Map<string, number>();
-  for (const m of months) {
-    const names = new Map(m.categories.map((c) => [c.id, c.name]));
-    for (const tx of m.transactions) {
-      const name = tx.kind === 'income' ? undefined : names.get(tx.categoryId);
-      if (name) total.set(name, (total.get(name) ?? 0) + tx.amount);
-    }
-  }
-  const ranked = [...total.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
-  return new Map(ranked.slice(0, series.length).map((name, i) => [name, series[i]]));
-}
-
-function useChartWidth() {
-  const { width } = useWindowDimensions();
-  return Math.min(width, 520) - space.lg * 4;
-}
-
-/**
- * A chart's card. VoiceOver reads it as one element: the title, the caption and `summary`, the chart's numbers in
- * words, so nothing in it depends on seeing the shapes or the colours.
- */
-function ChartCard({ title, caption, summary, p, children }: { title: string; caption?: string; summary?: string; p: Palette; children: React.ReactNode }) {
-  return (
-    <View
-      style={[styles.card, { backgroundColor: p.elevated, borderColor: p.hairline }]}
-      accessible
-      accessibilityRole="summary"
-      accessibilityLabel={[title, caption, summary].filter(Boolean).join('. ')}
-    >
-      <Text style={[t.bodyStrong, { color: p.text }]}>{title}</Text>
-      {caption ? <Text style={[t.caption, { color: p.textSecondary, marginTop: 2 }]}>{caption}</Text> : null}
-      <View style={{ marginTop: space.md }}>{children}</View>
-    </View>
-  );
-}
-
-/** A legend item. `fill`: stretch so the value sits at the right edge (in a list), rather than flowing in a row. */
-function Key({ color, label, value, p, fill = false }: { color: string; label: string; value?: string; p: Palette; fill?: boolean }) {
-  return (
-    <View style={[styles.key, fill && { alignSelf: 'stretch' }]}>
-      <View style={[styles.dot, { backgroundColor: color }]} />
-      <Text style={[t.caption, { color: p.text }, fill ? { flex: 1 } : { flexShrink: 1 }]} numberOfLines={1}>{label}</Text>
-      {value ? <Text style={[t.caption, { color: p.textSecondary }]}>{value}</Text> : null}
-    </View>
-  );
-}
-
-/** Category or month rows in words: "Travel, €400 of €370, €30 over". */
-function rowsSummary(rows: { name: string; spent: number; planned: number }[], money: Money) {
-  return rows
-    .map((r) => {
-      const base = r.planned > 0 ? tr('{name}, {spent} of {planned}', { name: r.name, spent: money(r.spent), planned: money(r.planned) }) : `${r.name}, ${money(r.spent)}`;
-      return isOver(r.spent, r.planned) ? `${base}, ${tr('{amount} over', { amount: money(r.spent - r.planned) })}` : base;
-    })
-    .join('; ');
-}
-
 /** Stripes laid over an over-budget arc, so "over" shows without telling red apart. */
 function OverStripes({ d, width, p }: { d: string; width: number; p: Palette }) {
   return <Path d={d} stroke={p.elevated} strokeOpacity={0.55} strokeWidth={width} strokeDasharray="2 3" fill="none" />;
-}
-
-const pct = (n: number) => `${Math.round(n * 100)}%`;
-const monthLetter = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'narrow' });
-const monthShort = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'short' });
-
-/** Spending per category in a month (expenses only), with its plan. */
-function categoryTotals(month: MonthRecord) {
-  return month.categories
-    .map((c) => ({
-      name: c.name,
-      planned: c.planned,
-      spent: month.transactions.filter((x) => x.kind !== 'income' && x.categoryId === c.id).reduce((s, x) => s + x.amount, 0),
-    }))
-    .filter((c) => c.planned > 0 || c.spent > 0);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -111,7 +38,7 @@ export const MonthSignature = React.memo(function MonthSignature({ month, months
     case 'copper':
       return <MonthColumns month={month} months={months} colors={colors} p={p} money={money} />;
     case 'midnight':
-      return <GlowDays month={month} months={months} p={p} money={money} />;
+      return <MidnightMonth month={month} colors={colors} p={p} money={money} />;
     case 'evergreen':
       return <CategoryGauges rows={categoryTotals(month)} title={tr('How full is each envelope?')} p={p} money={money} />;
     case 'forest':
@@ -268,57 +195,6 @@ function MonthColumns({ month, months, colors, p, money }: { month: MonthRecord;
   );
 }
 
-/** Midnight: everyday spending adding up through the month, glowing, against the same days last month. */
-function GlowDays({ month, months, p, money }: { month: MonthRecord; months: MonthRecord[]; p: Palette; money: Money }) {
-  const w = useChartWidth();
-  const h = 130;
-  const days = everydaySpending(month, monthPeriod(month.id));
-  const previous = months.find((m) => m.id === addMonths(month.id, -1));
-  const before = previous ? everydaySpending(previous, monthPeriod(previous.id)) : [];
-  const todayKey = toDateKey(new Date());
-  const lastIndex = Math.max(...days.map((d, i) => (toDateKey(d.date) <= todayKey ? i : -1)));
-  if (lastIndex < 0) return null;
-  const running = (list: { spent: number }[]) => list.reduce<number[]>((acc, d, i) => [...acc, (acc[i - 1] ?? 0) + d.spent], []);
-  const now = running(days).slice(0, lastIndex + 1);
-  const then = running(before);
-  const top = Math.max(1, ...now, ...then) * 1.1;
-  const n = Math.max(days.length, before.length, 2);
-  const x = (i: number) => 6 + (i / (n - 1)) * (w - 12);
-  const y = (v: number) => h - (v / top) * (h - 10);
-  const path = (values: number[]) => {
-    if (!values.length) return '';
-    let d = `M ${x(0)} ${y(values[0])}`;
-    for (let i = 1; i < values.length; i += 1) {
-      const mx = (x(i - 1) + x(i)) / 2;
-      d += ` C ${mx} ${y(values[i - 1])} ${mx} ${y(values[i])} ${x(i)} ${y(values[i])}`;
-    }
-    return d;
-  };
-  const spent = now[now.length - 1] ?? 0;
-  const sameDayBefore = then[Math.min(lastIndex, then.length - 1)];
-  const line = path(now);
-  return (
-    <ChartCard
-      title={tr('Your everyday spending')}
-      caption={sameDayBefore !== undefined ? tr('{amount} so far · {before} by this day last month', { amount: money(spent), before: money(sameDayBefore) }) : tr('{amount} so far, bills and planned payments left out', { amount: money(spent) })}
-      p={p}
-    >
-      <Svg width={w} height={h + 6}>
-        {then.length > 1 && <Path d={path(then)} stroke={p.textTertiary} strokeWidth={1.5} strokeDasharray="4 5" fill="none" />}
-        {now.length > 1 && <Path d={line} stroke={p.accent} strokeOpacity={0.14} strokeWidth={12} fill="none" strokeLinecap="round" strokeLinejoin="round" />}
-        {now.length > 1 && <Path d={line} stroke={p.accent} strokeOpacity={0.3} strokeWidth={6} fill="none" strokeLinecap="round" strokeLinejoin="round" />}
-        {now.length > 1 && <Path d={line} stroke={p.accent} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />}
-        <Circle cx={x(now.length - 1)} cy={y(spent)} r={10} fill={p.accent} fillOpacity={0.2} />
-        <Circle cx={x(now.length - 1)} cy={y(spent)} r={4.5} fill={p.accent} />
-      </Svg>
-      <View style={styles.legendRow}>
-        <Key color={p.accent} label={getMonthLabel(month.id, appLocale())} value={money(spent)} p={p} />
-        {previous && <Key color={p.textTertiary} label={getMonthLabel(previous.id, appLocale())} value={money(then[then.length - 1] ?? 0)} p={p} />}
-      </View>
-    </ChartCard>
-  );
-}
-
 /** Evergreen: a half gauge for each category. */
 function CategoryGauges({ rows, title, p, money }: { rows: { name: string; planned: number; spent: number }[]; title: string; p: Palette; money: Money }) {
   const shown = rows.filter((r) => r.planned > 0).sort((a, b) => b.planned - a.planned).slice(0, 8);
@@ -426,7 +302,7 @@ export const YearSignature = React.memo(function YearSignature({ year, months, c
     case 'copper':
       return <YearColumns year={year} allMonths={allMonths} colors={colors} p={p} money={money} />;
     case 'midnight':
-      return <GlowMonths months={months} p={p} money={money} />;
+      return <MidnightYear year={year} allMonths={allMonths} colors={colors} p={p} money={money} />;
     case 'evergreen':
       return <YearGauges months={months} categories={categories} p={p} money={money} />;
     case 'forest':
@@ -581,55 +457,6 @@ function YearColumns({ year, allMonths, colors, p, money }: { year: number; allM
       <View style={styles.legendWrap}>
         {named.map((name) => <Key key={name} color={colors.get(name)!} label={name} p={p} />)}
         <Key color={p.seriesOther} label={tr('Other')} p={p} />
-      </View>
-    </ChartCard>
-  );
-}
-
-/** Midnight: each month's spending as a glowing line over a dashed budget. */
-function GlowMonths({ months, p, money }: { months: YearMonth[]; p: Palette; money: Money }) {
-  const w = useChartWidth();
-  const h = 140;
-  const pts = months.map((m, i) => ({ ...m, i })).filter((m) => m.exists);
-  const top = Math.max(1, ...pts.map((m) => Math.max(m.spent, m.planned))) * 1.12;
-  const x = (i: number) => 8 + (i / 11) * (w - 16);
-  const y = (v: number) => h - (v / top) * (h - 8);
-  const line = (key: 'spent' | 'planned') => {
-    if (!pts.length) return '';
-    let d = `M ${x(pts[0].i)} ${y(pts[0][key])}`;
-    for (let k = 1; k < pts.length; k += 1) {
-      const a = pts[k - 1];
-      const b = pts[k];
-      const mx = (x(a.i) + x(b.i)) / 2;
-      d += ` C ${mx} ${y(a[key])} ${mx} ${y(b[key])} ${x(b.i)} ${y(b[key])}`;
-    }
-    return d;
-  };
-  const over = pts.filter((m) => isOver(m.spent, m.planned));
-  return (
-    <ChartCard
-      title={tr('Your spending, month by month')}
-      caption={over.length ? trn(over.length, '{n} month went over budget', '{n} months went over budget') : tr('Every month stayed within budget')}
-      summary={rowsSummary(pts.map((m) => ({ name: getMonthLabel(m.monthId, appLocale()), spent: m.spent, planned: m.planned })), money)}
-      p={p}
-    >
-      <Svg width={w} height={h + 6}>
-        <Path d={line('planned')} stroke={p.textTertiary} strokeWidth={1.5} strokeDasharray="4 6" fill="none" />
-        <Path d={line('spent')} stroke={p.accent} strokeOpacity={0.14} strokeWidth={12} fill="none" strokeLinecap="round" />
-        <Path d={line('spent')} stroke={p.accent} strokeOpacity={0.3} strokeWidth={6} fill="none" strokeLinecap="round" />
-        <Path d={line('spent')} stroke={p.accent} strokeWidth={2} fill="none" strokeLinecap="round" />
-        {pts.map((m) => {
-          const out = isOver(m.spent, m.planned);
-          return <Circle key={m.monthId} cx={x(m.i)} cy={y(m.spent)} r={out ? 5 : 3.5} fill={out ? p.negative : p.accent} stroke={p.elevated} strokeWidth={out ? 2 : 0} />;
-        })}
-      </Svg>
-      <View style={[styles.axis, { justifyContent: 'space-between', paddingHorizontal: 4 }]}>
-        {months.map((m) => <Text key={m.monthId} style={[styles.tiny, { color: p.textTertiary }]}>{monthLetter(m.monthId)}</Text>)}
-      </View>
-      <View style={styles.legendRow}>
-        <Key color={p.accent} label={tr('Spent')} p={p} />
-        <Key color={p.textTertiary} label={tr('Budget')} p={p} />
-        {over.length > 0 && <Key color={p.negative} label={tr('Over budget')} p={p} />}
       </View>
     </ChartCard>
   );
