@@ -302,7 +302,7 @@ export const YearSignature = React.memo(function YearSignature({ year, months, c
     case 'copper':
       return <YearColumns year={year} allMonths={allMonths} colors={colors} p={p} money={money} />;
     case 'midnight':
-      return <MidnightYear year={year} allMonths={allMonths} colors={colors} p={p} money={money} />;
+      return <MidnightYear year={year} months={months} allMonths={allMonths} p={p} money={money} />;
     case 'evergreen':
       return <YearGauges months={months} categories={categories} p={p} money={money} />;
     case 'forest':

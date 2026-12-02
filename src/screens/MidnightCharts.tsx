@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import type { MonthRecord } from '../../budgetModel';
+import type { YearMonth } from '../logic/yearInsights';
 import { isOver } from '../logic/over';
 import { everydaySpending } from '../logic/daily';
 import { monthPeriod, toDateKey } from '../logic/period';
@@ -13,7 +14,7 @@ import { ChartCard, Key, categoryTotals, monthLetter, pct, rowsSummary, useChart
 
 /**
  * Midnight's charts: the night sky and the city under it. The month is a skyline of budgets, a flow of the money
- * and a sky of payments; the year is an aurora of categories and the rhythm of the week.
+ * and a sky of payments; the year is a skyline of months and the rhythm of the week.
  */
 
 /** Lamplight in a window: warm against the navy, kept apart from the red of over-budget. */
@@ -32,10 +33,6 @@ function Stars({ width, height, p, density = 1400 }: { width: number; height: nu
   );
 }
 
-/** A smooth path through points (a curve through each midpoint). */
-const smooth = (pts: [number, number][]) =>
-  pts.map(([x, y], i) => (i === 0 ? `M ${x} ${y}` : ` C ${(pts[i - 1][0] + x) / 2} ${pts[i - 1][1]} ${(pts[i - 1][0] + x) / 2} ${y} ${x} ${y}`)).join('');
-
 export function MidnightMonth({ month, colors, p, money }: { month: MonthRecord; colors: Map<string, string>; p: Palette; money: Money }) {
   return (
     <>
@@ -46,10 +43,10 @@ export function MidnightMonth({ month, colors, p, money }: { month: MonthRecord;
   );
 }
 
-export function MidnightYear({ year, allMonths, colors, p, money }: { year: number; allMonths: MonthRecord[]; colors: Map<string, string>; p: Palette; money: Money }) {
+export function MidnightYear({ year, months, allMonths, p, money }: { year: number; months: YearMonth[]; allMonths: MonthRecord[]; p: Palette; money: Money }) {
   return (
     <>
-      <Aurora year={year} allMonths={allMonths} colors={colors} p={p} money={money} />
+      <YearSkyline months={months} p={p} money={money} />
       <WeeklyRhythm year={year} allMonths={allMonths} p={p} money={money} />
     </>
   );
@@ -288,67 +285,74 @@ function PaymentSky({ month, colors, p, money }: { month: MonthRecord; colors: M
 // ---------------------------------------------------------------------------------------------------------------
 // Year
 
-/** The year's categories as bands of light flowing through the months, swelling when a category cost more. */
-function Aurora({ year, allMonths, colors, p, money }: { year: number; allMonths: MonthRecord[]; colors: Map<string, string>; p: Palette; money: Money }) {
+/**
+ * The year as a skyline: each month a tower as tall as what was spent, under a dashed horizon at that month's
+ * budget. Windows below the horizon glow like lamps; anything above it glows red.
+ */
+function YearSkyline({ months, p, money }: { months: YearMonth[]; p: Palette; money: Money }) {
   const w = useChartWidth();
-  const ids = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
-  const last = Math.max(...ids.map((id, i) => (allMonths.some((m) => m.id === id && m.transactions.length) ? i : -1)));
-  if (last < 1) return null;
-  const shownIds = ids.slice(0, last + 1);
-  const named = [...colors.keys()];
-  const other = tr('Other');
-  const totalsBy = shownIds.map((id) => {
-    const m = allMonths.find((x) => x.id === id);
-    const totals = m ? categoryTotals(m) : [];
-    const values = new Map<string, number>();
-    for (const c of totals) {
-      const key = colors.has(c.name) ? c.name : other;
-      values.set(key, (values.get(key) ?? 0) + c.spent);
-    }
-    return values;
-  });
-  const bands = [...named, other].filter((name) => totalsBy.some((v) => (v.get(name) ?? 0) > 0));
-  const yearTotal = (name: string) => totalsBy.reduce((s, v) => s + (v.get(name) ?? 0), 0);
-  const h = 190;
-  const mid = h / 2;
-  const sums = totalsBy.map((v) => [...v.values()].reduce((s, x) => s + x, 0));
-  const scale = (h - 16) / Math.max(1, ...sums);
-  const X = (i: number) => 4 + (i / Math.max(1, shownIds.length - 1)) * (w - 8);
-  let tops = sums.map((s) => mid - (s * scale) / 2);
-  const paths = bands.map((name) => {
-    const top = tops.map((y, i) => [X(i), y] as [number, number]);
-    const bottom = tops.map((y, i) => [X(i), y + (totalsBy[i].get(name) ?? 0) * scale] as [number, number]);
-    tops = bottom.map(([, y]) => y);
-    const back = smooth([...bottom].reverse()).replace(/^M/, 'L');
-    return { name, d: `${smooth(top)} ${back} Z` };
-  });
-  const colorOf = (name: string) => (name === other ? p.seriesOther : colors.get(name) ?? p.seriesOther);
+  const known = months.filter((m) => m.exists && (m.spent > 0 || m.planned > 0));
+  if (!known.length) return null;
+  const ground = 186;
+  const top = 22;
+  const max = Math.max(1, ...known.map((m) => Math.max(m.spent, m.planned))) * 1.04;
+  const Y = (v: number) => ground - (v / max) * (ground - top);
+  const slot = w / 12;
+  const bw = Math.min(26, slot - 5);
+  const cols = bw >= 18 ? 2 : 1;
+  const ww = (bw - 6 - (cols - 1) * 2) / cols;
+  const over = known.filter((m) => m.planned > 0 && isOver(m.spent, m.planned));
+  const finished = known.filter((m) => m.planned > 0);
+  const priciest = [...known].sort((a, b) => b.spent - a.spent)[0];
+  const short = (n: number) => (n >= 1000 ? `+${(n / 1000).toFixed(1)}k` : `+${Math.round(n)}`);
+  // The horizon steps with each month's own budget.
+  const horizon = months
+    .map((m, i) => (m.exists && m.planned > 0 ? `M ${i * slot} ${Y(m.planned)} L ${(i + 1) * slot} ${Y(m.planned)}` : ''))
+    .join(' ');
   return (
     <ChartCard
-      title={tr('Your year as an aurora')}
-      caption={tr('Each band is a category, swelling in the months it cost more.')}
-      summary={bands.map((b) => `${b}, ${money(yearTotal(b))}`).join('; ')}
+      title={tr('Your year after dark')}
+      caption={
+        finished.length
+          ? `${tr('{n} of {total} months over budget', { n: over.length, total: finished.length })} · ${tr('{month} cost the most', { month: new Date(Number(priciest.monthId.slice(0, 4)), Number(priciest.monthId.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'long' }) })}`
+          : undefined
+      }
+      summary={rowsSummary(known.map((m) => ({ name: new Date(Number(m.monthId.slice(0, 4)), Number(m.monthId.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'long' }), spent: m.spent, planned: m.planned })), money)}
       p={p}
     >
       <View>
-        <Stars width={w} height={h} p={p} density={1100} />
-        <Svg width={w} height={h}>
-          <Defs>
-            {paths.map((b, i) => (
-              <LinearGradient key={b.name} id={`aur${i}`} x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={colorOf(b.name)} stopOpacity={0.95} />
-                <Stop offset="1" stopColor={colorOf(b.name)} stopOpacity={0.4} />
-              </LinearGradient>
-            ))}
-          </Defs>
-          {paths.map((b, i) => <Path key={b.name} d={b.d} fill={`url(#aur${i})`} stroke={colorOf(b.name)} strokeOpacity={0.5} strokeWidth={0.75} />)}
+        <Stars width={w} height={ground * 0.45} p={p} />
+        <Svg width={w} height={ground + 1}>
+          {months.map((m, i) => {
+            if (!m.exists || m.spent <= 0) return null;
+            const x = i * slot + (slot - bw) / 2;
+            const y = Y(m.spent);
+            const line = m.planned > 0 ? Y(m.planned) : -1;
+            const floors = Math.max(0, Math.floor((ground - y - 6) / 7));
+            const out = m.planned > 0 && isOver(m.spent, m.planned);
+            return (
+              <G key={m.monthId}>
+                <Rect x={x} y={y} width={bw} height={ground - y} rx={2} fill={NIGHT} stroke={p.hairline} strokeWidth={1} />
+                {Array.from({ length: floors * cols }, (_, k) => {
+                  const fy = ground - 8 - Math.floor(k / cols) * 7;
+                  const above = line >= 0 && fy + 2 < line && out;
+                  return <Rect key={k} x={x + 3 + (k % cols) * (ww + 2)} y={fy} width={ww} height={4} rx={1} fill={above ? p.negative : LAMP} fillOpacity={0.92} />;
+                })}
+                {out && <SvgText x={x + bw / 2} y={y - 5} textAnchor="middle" fill={p.negative} fontSize={9} fontWeight="700">{short(m.spent - m.planned)}</SvgText>}
+              </G>
+            );
+          })}
+          <Path d={horizon} stroke={p.textSecondary} strokeWidth={1.5} strokeDasharray="4 4" fill="none" />
+          <Line x1={0} x2={w} y1={ground + 0.5} y2={ground + 0.5} stroke={p.hairline} strokeWidth={1} />
         </Svg>
       </View>
-      <View style={[styles.axis, { justifyContent: 'space-between' }]}>
-        {shownIds.map((id) => <Text key={id} style={[styles.tiny, { color: p.textTertiary }]}>{monthLetter(id)}</Text>)}
+      <View style={[styles.axis, { justifyContent: 'space-around' }]}>
+        {months.map((m) => <Text key={m.monthId} style={[styles.tiny, { color: p.textTertiary, width: slot, textAlign: 'center' }]}>{monthLetter(m.monthId)}</Text>)}
       </View>
       <View style={styles.legend}>
-        {bands.map((b) => <Key key={b} color={colorOf(b)} label={b} value={money(yearTotal(b))} p={p} />)}
+        <Key color={LAMP} label={tr('Within budget')} p={p} />
+        <Key color={p.negative} label={tr('Over budget')} p={p} />
+        <Text style={[styles.tiny, { color: p.textTertiary }]}>{tr('Dashed line: that month’s budget')}</Text>
       </View>
     </ChartCard>
   );
