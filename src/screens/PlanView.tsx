@@ -18,6 +18,8 @@ import {
   yearOverYear,
 } from '../logic/smart';
 import { appLocale } from '../logic/locale';
+import { applyRebalance, rebalance, type Rebalance } from '../logic/rebalance';
+import { budgetMonthFor } from '../logic/period';
 import { triggerHaptic } from '../utils/haptics';
 import { useToast } from '../ui/Toast';
 import { type as t, space, type Palette } from '../ui/theme';
@@ -58,6 +60,15 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
       lastMonth,
     };
   }, [months, monthId, year]);
+  const skip = useBudgetStore((s) => s.settings.tidySkip);
+  const suggestions = useMemo(() => {
+    // Only for the month under way or ahead: the past keeps the plan it was lived by.
+    const plan = compareMonthIds(monthId, budgetMonthFor()) >= 0 ? rebalance(months, monthId) : null;
+    const planKey = plan && `rebalance:${monthId}:${[...plan.raise, ...plan.lower].map((m) => `${m.name}=${m.to}`).join(',') || plan.unmet.map((u) => u.name).join(',')}`;
+    return {
+      plan: plan && !skip?.includes(planKey!) ? { ...plan, key: planKey! } : null,
+    };
+  }, [months, monthId, skip]);
 
   const hasHistory = months.filter((m) => m.transactions.length > 0).length >= 3;
   if (!hasHistory) {
@@ -76,7 +87,8 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
-      {(!!data.review || data.unusual.length > 0 || incomeOff || changed.length > 0) && <Group title={tr('Needs attention')} p={p} />}
+      {(!!data.review || data.unusual.length > 0 || incomeOff || changed.length > 0 || !!suggestions.plan) && <Group title={tr('Needs attention')} p={p} />}
+      {suggestions.plan && <RebalanceCard plan={suggestions.plan} monthId={monthId} p={p} money={money} />}
       {income > 0 && planned > 0 && Math.abs(income - planned) >= 1 && (
         <Card p={p} icon="dollar-sign" title={tr('Income check')}>
           <Text style={[t.body, { color: planned > income ? p.warning : p.text }]}>
@@ -314,6 +326,59 @@ function YearPlanCard({ year, p }: { year: number; p: Palette }) {
   );
 }
 
+/** Dismissals of Plan's suggestions live with the tidy-up ones, so a "Not now" holds on every device. */
+const dismiss = (key: string) => {
+  const s = useBudgetStore.getState();
+  s.updateSettings({ tidySkip: [...(s.settings.tidySkip ?? []), key].slice(-500) });
+};
+
+/**
+ * Plans that are always too small, given money from plans that are always too big. One tap applies it to this
+ * month and the months planned ahead; the total stays the same, so it still fits the income.
+ */
+function RebalanceCard({ plan, monthId, p, money }: { plan: Rebalance & { key: string }; monthId: string; p: Palette; money: (n: number) => string }) {
+  const months = useBudgetStore((s) => s.months);
+  const key = plan.key;
+  const ahead = months.filter((m) => compareMonthIds(m.id, monthId) > 0 && m.transactions.length === 0).length;
+  const moves = [...plan.raise, ...plan.lower];
+  const apply = () => {
+    const before = useBudgetStore.getState().months;
+    useBudgetStore.getState().updateState({ months: applyRebalance(before, monthId, plan) });
+    triggerHaptic('success');
+    useToast.getState().show(tr('Budget rebalanced'), 'success', { label: tr('Undo'), run: () => useBudgetStore.getState().updateState({ months: before }) });
+  };
+  return (
+    <Card p={p} icon="sliders" title={tr('Rebalance your budget')}>
+      {moves.map((m) => (
+        <Row key={m.id} p={p} left={m.name} sub={`${money(m.from)} → ${money(m.to)}`} right={`${m.to > m.from ? '+' : '−'}${money(Math.abs(m.to - m.from))}`} tone={m.to > m.from ? 'warning' : 'positive'} />
+      ))}
+      {moves.length > 0 && (
+        <Text style={[t.caption, { color: p.textSecondary }]}>
+          {tr('From your last {n} months: these went over most months, those stayed well under. The total stays the same.', { n: plan.months })}
+        </Text>
+      )}
+      {plan.unmet.map((u) => (
+        <Text key={u.name} style={[t.body, { color: p.text }]}>
+          {moves.length
+            ? tr('{name} still usually needs {amount} more.', { name: u.name, amount: money(u.by) })
+            : tr('{name} usually takes {usual}, {amount} more than planned, and went over most months. No other category has room to give, so it needs more income or less spending.', { name: u.name, usual: money(u.usual), amount: money(u.by) })}
+        </Text>
+      ))}
+      <View style={styles.actions}>
+        {moves.length > 0 && (
+          <Pressable onPress={apply} style={({ pressed }) => [styles.planButton, { flex: 1, marginTop: 0, backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
+            <Feather name="check" size={16} color={p.onAccent} />
+            <Text style={[t.bodyStrong, { color: p.onAccent }]}>{ahead ? trn(ahead, 'Apply here and to {n} month ahead', 'Apply here and to {n} months ahead') : tr('Apply')}</Text>
+          </Pressable>
+        )}
+        <Pressable onPress={() => dismiss(key)} hitSlop={8} style={styles.notNow} accessibilityRole="button">
+          <Text style={[t.bodyStrong, { color: p.textSecondary }]}>{moves.length ? tr('Not now') : tr('Got it')}</Text>
+        </Pressable>
+      </View>
+    </Card>
+  );
+}
+
 function Group({ title, p }: { title: string; p: Palette }) {
   return <Text style={[t.overline, styles.group, { color: p.textSecondary }]}>{title}</Text>;
 }
@@ -385,5 +450,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 2 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   stepButton: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.sm },
+  notNow: { paddingHorizontal: space.sm, minHeight: 44, justifyContent: 'center' },
   planButton: { marginTop: space.sm, height: 46, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
 });
