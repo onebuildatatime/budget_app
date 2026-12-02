@@ -18,7 +18,8 @@ import {
   yearOverYear,
 } from '../logic/smart';
 import { appLocale } from '../logic/locale';
-import { applyRebalance, rebalance, type Rebalance } from '../logic/rebalance';
+import { applyRebalance, foldSuggestion, rebalance, type Fold, type Rebalance } from '../logic/rebalance';
+import { combineInAllMonths } from '../logic/sameCategory';
 import { budgetMonthFor } from '../logic/period';
 import { triggerHaptic } from '../utils/haptics';
 import { useToast } from '../ui/Toast';
@@ -67,6 +68,7 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
     const planKey = plan && `rebalance:${monthId}:${[...plan.raise, ...plan.lower].map((m) => `${m.name}=${m.to}`).join(',') || plan.unmet.map((u) => u.name).join(',')}`;
     return {
       plan: plan && !skip?.includes(planKey!) ? { ...plan, key: planKey! } : null,
+      fold: foldSuggestion(months, monthId, skip),
     };
   }, [months, monthId, skip]);
 
@@ -87,8 +89,9 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
-      {(!!data.review || data.unusual.length > 0 || incomeOff || changed.length > 0 || !!suggestions.plan) && <Group title={tr('Needs attention')} p={p} />}
+      {(!!data.review || data.unusual.length > 0 || incomeOff || changed.length > 0 || !!suggestions.plan || !!suggestions.fold) && <Group title={tr('Needs attention')} p={p} />}
       {suggestions.plan && <RebalanceCard plan={suggestions.plan} monthId={monthId} p={p} money={money} />}
+      {suggestions.fold && <FoldCard fold={suggestions.fold} p={p} />}
       {income > 0 && planned > 0 && Math.abs(income - planned) >= 1 && (
         <Card p={p} icon="dollar-sign" title={tr('Income check')}>
           <Text style={[t.body, { color: planned > income ? p.warning : p.text }]}>
@@ -373,6 +376,37 @@ function RebalanceCard({ plan, monthId, p, money }: { plan: Rebalance & { key: s
         )}
         <Pressable onPress={() => dismiss(key)} hitSlop={8} style={styles.notNow} accessibilityRole="button">
           <Text style={[t.bodyStrong, { color: p.textSecondary }]}>{moves.length ? tr('Not now') : tr('Got it')}</Text>
+        </Pressable>
+      </View>
+    </Card>
+  );
+}
+
+/** A category that's hardly used, offered once to fold into a bigger one: fewer categories, clearer charts. */
+function FoldCard({ fold, p }: { fold: Fold; p: Palette }) {
+  const combine = () => {
+    const before = useBudgetStore.getState().months;
+    const { months: next } = combineInAllMonths(before, fold.into, fold.drop, '', 'sum');
+    useBudgetStore.getState().updateState({ months: next });
+    triggerHaptic('success');
+    useToast.getState().show(tr('{from} is now part of {to}', { from: fold.drop.name, to: fold.into.name }), 'success', {
+      label: tr('Undo'),
+      run: () => useBudgetStore.getState().updateState({ months: before }),
+    });
+  };
+  return (
+    <Card p={p} icon="git-merge" title={tr('Fewer categories')}>
+      <Text style={[t.body, { color: p.text }]}>
+        {trn(fold.used, '{name} was only used in {n} month of the last 12. Fold it into {into}?', '{name} was only used in {n} months of the last 12. Fold it into {into}?', { name: fold.drop.name, into: fold.into.name })}
+      </Text>
+      <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Its payments, subcategories and budget move over, in every month.')}</Text>
+      <View style={styles.actions}>
+        <Pressable onPress={combine} style={({ pressed }) => [styles.planButton, { flex: 1, marginTop: 0, backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
+          <Feather name="git-merge" size={16} color={p.onAccent} />
+          <Text style={[t.bodyStrong, { color: p.onAccent }]}>{tr('Fold into {name}', { name: fold.into.name })}</Text>
+        </Pressable>
+        <Pressable onPress={() => dismiss(fold.key)} hitSlop={8} style={styles.notNow} accessibilityRole="button">
+          <Text style={[t.bodyStrong, { color: p.textSecondary }]}>{tr('Keep it')}</Text>
         </Pressable>
       </View>
     </Card>

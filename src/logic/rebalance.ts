@@ -1,5 +1,6 @@
-import { compareMonthIds, type Category, type MonthRecord } from '../../budgetModel';
+import { addMonths, compareMonthIds, type Category, type MonthRecord } from '../../budgetModel';
 import { categoryIdentity } from './yearInsights';
+import { categoryLikeness } from './sameCategory';
 import { isOver } from './over';
 
 /**
@@ -127,4 +128,48 @@ export function applyRebalance(months: MonthRecord[], monthId: string, plan: Reb
       updatedAt: Date.now(),
     };
   });
+}
+
+export type Fold = { drop: Category; into: Category; used: number; spent: number; key: string };
+
+/**
+ * A small category worth folding into another: used in at most 3 of the last 12 months (but at least once, and
+ * at least 6 months of history), with no goal. It goes into the most alike category, else the busiest one of the
+ * same kind (needs, wants, savings). One suggestion at a time; `skip` holds keys already declined.
+ */
+export function foldSuggestion(months: MonthRecord[], monthId: string, skip: string[] = []): Fold | null {
+  const month = months.find((m) => m.id === monthId);
+  if (!month || month.categories.length <= 4) return null;
+  const from = addMonths(monthId, -11);
+  const recent = months.filter((m) => compareMonthIds(m.id, from) >= 0 && compareMonthIds(m.id, monthId) <= 0 && m.transactions.length > 0);
+  if (recent.length < 6) return null;
+  const usage = (c: Category) => {
+    const identity = categoryIdentity(c);
+    let used = 0;
+    let spent = 0;
+    for (const m of recent) {
+      const x = m.categories.find((y) => categoryIdentity(y) === identity);
+      const s = x ? spentIn(m, x.id) : 0;
+      if (s > 0) used += 1;
+      spent += s;
+    }
+    return { used, spent };
+  };
+  const stats = new Map(month.categories.map((c) => [c.id, usage(c)]));
+  const candidates = month.categories
+    .filter((c) => !c.goalId && !isSaving(c))
+    .map((c) => ({ c, ...stats.get(c.id)! }))
+    .filter((x) => x.used >= 1 && x.used <= 3)
+    .sort((a, b) => a.spent - b.spent);
+  for (const { c, used, spent } of candidates) {
+    const others = month.categories.filter((o) => o.id !== c.id && !isSaving(o) && (stats.get(o.id)?.used ?? 0) > 3);
+    if (!others.length) continue;
+    const alike = others.map((o) => ({ o, score: categoryLikeness(c, o) })).sort((a, b) => b.score - a.score)[0];
+    const into = alike && alike.score >= 30 ? alike.o : others.filter((o) => o.bucket === c.bucket).sort((a, b) => (stats.get(b.id)?.spent ?? 0) - (stats.get(a.id)?.spent ?? 0))[0];
+    if (!into) continue;
+    const key = `fold:${categoryIdentity(c)}>${categoryIdentity(into)}`;
+    if (skip.includes(key) || skip.includes(`fold:${categoryIdentity(c)}`)) continue;
+    return { drop: c, into, used, spent, key };
+  }
+  return null;
 }

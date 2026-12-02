@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyRebalance, rebalance } from '../src/logic/rebalance';
+import { applyRebalance, foldSuggestion, rebalance } from '../src/logic/rebalance';
 import type { Category, MonthRecord } from '../budgetModel';
 
 const cat = (id: string, name: string, planned: number, extra: Partial<Category> = {}): Category => ({ id, name, planned, subcategories: [], bucket: 'wants', themeId: 'citrus', recurring: false, ...extra });
@@ -53,4 +53,15 @@ test('a plan that is always short is named even when nothing can give', () => {
 
 test('nothing to rebalance without enough history', () => {
   assert.equal(rebalance([...history.slice(0, 2), month('2026-12', plan(), {})], '2026-12'), null);
+});
+
+test('a rarely used category is suggested to fold into its closest match', () => {
+  const cats = () => [cat('t', 'Travel', 300, { subcategories: ['Flights', 'Concerts'] }), cat('e', 'Events', 50, { subcategories: ['Concerts'] }), cat('g', 'Groceries', 400), cat('h', 'Health', 100), cat('x', 'Fun', 80)];
+  const ids = Array.from({ length: 8 }, (_, i) => `2026-${String(i + 4).padStart(2, '0')}`);
+  const months = ids.map((id, i) => month(id, cats(), { t: 100, g: 300, h: 50, x: 40, e: i < 2 ? 60 : 0 }));
+  const f = foldSuggestion(months, '2026-11')!;
+  assert.equal(f.drop.name, 'Events');
+  assert.equal(f.into.name, 'Travel');
+  assert.equal(f.used, 2);
+  assert.equal(foldSuggestion(months, '2026-11', [f.key]), null, 'a declined suggestion is not made again');
 });
