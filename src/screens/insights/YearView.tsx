@@ -328,7 +328,7 @@ function CategoryYearSheet({ row, year, money, p, onClose }: { row: CategoryYear
           {planned.length > 1 && (
             <Text style={[t.bodyStrong, { color: overs.length ? p.text : p.positive, marginTop: space.xs }]}>
               {overs.length
-                ? tr('Over in {n} of {total} months, usually by {amount}', { n: overs.length, total: planned.length, amount: money(Math.round(usualOver)) })
+                ? tr('Over in {n} of {total} months, usually by {amount}', { n: overs.length, total: planned.length, amount: money(usualOver) })
                 : tr('Within budget every month')}
             </Text>
           )}
@@ -337,8 +337,8 @@ function CategoryYearSheet({ row, year, money, p, onClose }: { row: CategoryYear
               const over = isOver(m.spent, m.planned);
               return (
                 <Pressable key={m.monthId} style={[styles.column, picked === m.monthId && { opacity: 1 }, picked && picked !== m.monthId && { opacity: 0.45 }]} onPress={() => setPicked(picked === m.monthId ? null : m.monthId)} accessibilityRole="button" accessibilityLabel={getMonthLabel(m.monthId, appLocale())}>
-                  <Text style={[t.caption, { fontSize: 9, color: over ? p.negative : p.textTertiary }]} numberOfLines={1}>
-                    {m.spent > 0 ? Math.round(m.spent) : ''}
+                  <Text style={[t.caption, { fontSize: 9, color: over ? p.negative : p.textTertiary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
+                    {m.spent > 0 ? m.spent.toFixed(2) : ''}
                   </Text>
                   <View style={[styles.barArea, { height: 110 }]}>
                     <View style={[styles.bar, { height: (m.planned / max) * 110, backgroundColor: p.fill }]} />

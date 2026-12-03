@@ -131,7 +131,7 @@ function MonthColumns({ month, months, colors, p, money }: { month: MonthRecord;
         {data.map((d) => (
           <View key={d.id} style={{ width: colW, alignItems: 'center' }}>
             <Text style={[t.caption, { color: d.id === month.id ? p.text : p.textSecondary, fontWeight: d.id === month.id ? '700' : '400' }]}>{monthShort(d.id)}</Text>
-            <Text style={[styles.tiny, { color: p.textTertiary }]} numberOfLines={1}>{d.total > 0 ? money(Math.round(d.total)) : '–'}</Text>
+            <Text style={[styles.tiny, { color: p.textTertiary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{d.total > 0 ? money(d.total) : '–'}</Text>
           </View>
         ))}
       </View>
@@ -299,7 +299,7 @@ function YearRing({ year, months, p, money }: { year: number; months: YearMonth[
         })}
         <View style={[styles.ringCenter, { width: size, height: size }]} pointerEvents="none">
           <Text style={[t.caption, { color: p.textSecondary }]}>{year}</Text>
-          <Text style={[t.number, { color: p.text, fontSize: 22 }]} numberOfLines={1} adjustsFontSizeToFit>{money(Math.round(spent))}</Text>
+          <Text style={[t.number, { color: p.text, fontSize: 22 }]} numberOfLines={1} adjustsFontSizeToFit>{money(spent)}</Text>
           {planned > 0 && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{n} of {total} on budget', { n: onBudget, total: planned })}</Text>}
         </View>
         </View>

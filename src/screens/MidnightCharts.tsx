@@ -294,7 +294,7 @@ function YearSkyline({ months, p, money }: { months: YearMonth[]; p: Palette; mo
   const known = months.filter((m) => m.exists && (m.spent > 0 || m.planned > 0));
   if (!known.length) return null;
   const ground = 186;
-  const top = 22;
+  const top = 34;
   const max = Math.max(1, ...known.map((m) => Math.max(m.spent, m.planned))) * 1.04;
   const Y = (v: number) => ground - (v / max) * (ground - top);
   const slot = w / 12;
@@ -304,7 +304,7 @@ function YearSkyline({ months, p, money }: { months: YearMonth[]; p: Palette; mo
   const over = known.filter((m) => m.planned > 0 && isOver(m.spent, m.planned));
   const finished = known.filter((m) => m.planned > 0);
   const priciest = [...known].sort((a, b) => b.spent - a.spent)[0];
-  const short = (n: number) => (n >= 1000 ? `+${(n / 1000).toFixed(1)}k` : `+${Math.round(n)}`);
+  const short = (n: number) => `+${n.toFixed(2)}`;
   // The horizon steps with each month's own budget.
   const horizon = months
     .map((m, i) => (m.exists && m.planned > 0 ? `M ${i * slot} ${Y(m.planned)} L ${(i + 1) * slot} ${Y(m.planned)}` : ''))
@@ -338,7 +338,7 @@ function YearSkyline({ months, p, money }: { months: YearMonth[]; p: Palette; mo
                   const above = line >= 0 && fy + 2 < line && out;
                   return <Rect key={k} x={x + 3 + (k % cols) * (ww + 2)} y={fy} width={ww} height={4} rx={1} fill={above ? p.negative : LAMP} fillOpacity={0.92} />;
                 })}
-                {out && <SvgText x={x + bw / 2} y={y - 5} textAnchor="middle" fill={p.negative} fontSize={9} fontWeight="700">{short(m.spent - m.planned)}</SvgText>}
+                {out && <SvgText x={i === 0 ? x : i === months.length - 1 ? x + bw : x + bw / 2} y={Math.min(y, ...[months[i - 1], months[i + 1]].filter((n) => n?.exists && n.spent > 0).map((n) => Y(n!.spent))) - 5 - (i % 2 ? 11 : 0)} textAnchor={i === 0 ? 'start' : i === months.length - 1 ? 'end' : 'middle'} fill={p.negative} fontSize={9} fontWeight="700">{short(m.spent - m.planned)}</SvgText>}
               </G>
             );
           })}

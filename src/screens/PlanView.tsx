@@ -277,7 +277,7 @@ function monthReview(months: MonthRecord[], monthId: string) {
   if (!month || !month.transactions.length) return null;
   const rows = month.categories.map((c) => {
     const spent = month.transactions.filter((x) => x.kind !== 'income' && x.categoryId === c.id).reduce((s, x) => s + x.amount, 0);
-    return { c, spent, by: Math.round(Math.abs(spent - c.planned)) };
+    return { c, spent, by: Math.round(Math.abs(spent - c.planned) * 100) / 100 };
   });
   const over = rows.filter((r) => r.c.planned > 0 && r.spent > r.c.planned + 5).sort((a, b) => b.by - a.by).slice(0, 3);
   const under = rows.filter((r) => r.c.planned > 0 && r.spent < r.c.planned * 0.6).sort((a, b) => b.by - a.by).slice(0, 2);

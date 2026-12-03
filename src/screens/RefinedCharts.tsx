@@ -66,8 +66,9 @@ const RED = '#E2584E';
 
 function Range({ id, rows, sun, title, caption, p, money, short, compact = false }: { id: string; rows: Row[]; sun: number; title: string; caption: string; p: Palette; money: Money; short: (r: Row) => string; compact?: boolean }) {
   const W = useChartWidth();
-  const H = 236;
-  const ground = H - 40;
+  // The year's twelve exact amounts sit on two staggered rows, so neighbours never overlap.
+  const H = compact ? 248 : 236;
+  const ground = H - (compact ? 52 : 40);
   const top = 26;
   const n = rows.length;
   const step = W / n;
@@ -150,13 +151,13 @@ function Range({ id, rows, sun, title, caption, p, money, short, compact = false
         {rows.map((r, i) => {
           const cx = i * step + step / 2;
           const out = r.planned > 0 && isOver(r.spent, r.planned);
-          // Narrow peaks (the year) write thousands as "2.9k" so neighbours don't collide.
-          const amount = (v: number) => (compact && v >= 1000 ? `${(v / 1000).toFixed(1)}k` : money(v));
+          // Narrow peaks (the year) drop the currency sign to make room; amounts are never rounded.
+          const amount = (v: number) => (compact ? v.toFixed(2) : money(v));
           const value = out ? `+${amount(r.spent - r.planned)}` : amount(r.spent);
           return (
             <G key={`label-${r.name}`}>
               <SvgText x={cx} y={ground + 15} textAnchor="middle" fill="#C9CED2" fontSize={compact ? 9 : 10}>{short(r)}</SvgText>
-              <SvgText x={cx} y={ground + 29} textAnchor="middle" fill={out ? '#FF9C90' : '#F5F0EA'} fontSize={compact ? 8.5 : 10} fontWeight="700">{value}</SvgText>
+              <SvgText x={compact && i === 0 ? 2 : compact && i === n - 1 ? W - 2 : cx} y={ground + 29 + (compact && i % 2 ? 11 : 0)} textAnchor={compact && i === 0 ? 'start' : compact && i === n - 1 ? 'end' : 'middle'} fill={out ? '#FF9C90' : '#F5F0EA'} fontSize={compact ? 8.5 : 10} fontWeight="700">{value}</SvgText>
             </G>
           );
         })}

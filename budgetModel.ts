@@ -1158,7 +1158,8 @@ export const currency = (
   currencyCode: CurrencyCode = defaultCurrencyCode,
   locale = appLocale(),
 ) => {
-  const fractionDigits = Math.abs(value - Math.round(value)) >= 0.01 ? 2 : 0;
+  // Always two decimals: amounts are shown exactly, never rounded.
+  const fractionDigits = 2;
 
   return new Intl.NumberFormat(locale || currencyLocaleMap[currencyCode] || 'en-US', {
     style: 'currency',
@@ -1168,10 +1169,8 @@ export const currency = (
   }).format(value);
 };
 
-/** For overviews (cards, charts, lists): whole amounts read faster. Details keep the cents (`currency`). */
-/** Whole units for big amounts (€1,080); small ones keep their cents, so a €29.99 bill doesn't read €30. */
-export const currencyWhole = (value: number, currencyCode: CurrencyCode = defaultCurrencyCode, locale = appLocale()) =>
-  currency(Math.abs(value) >= 100 ? Math.round(value) : value, currencyCode, locale);
+/** Kept for the overview screens; amounts are never rounded, so it is the same as `currency`. */
+export const currencyWhole = currency;
 
 export const createId = (prefix: string) =>
   `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

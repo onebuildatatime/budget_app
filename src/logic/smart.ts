@@ -80,7 +80,7 @@ const median = (values: number[]) => {
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
-const round = (n: number) => Math.round(n);
+const round = (n: number) => Math.round(n * 100) / 100;
 
 export type Usual = { typical: number; months: number; over: number; under: number };
 
