@@ -125,6 +125,28 @@ export function CategoryScreen({
     const { [name]: _old, ...rest } = category.subcategoryBudgets ?? {};
     if ((category.subcategoryBudgets?.[name] ?? 0) === amount) return;
     saveCategory({ ...category, subcategoryBudgets: amount > 0 ? { ...rest, [name]: amount } : rest });
+    if (amount > 0) fillLaterMonths(name, amount);
+  };
+  /** A line's budget, once typed, also goes to the months after it where that line has no budget yet. */
+  const fillLaterMonths = (name: string, amount: number) => {
+    const identity = categoryIdentity(category);
+    const now = useBudgetStore.getState();
+    let any = false;
+    const next = now.months.map((m) => {
+      if (m.id <= monthId) return m;
+      let changed = false;
+      const categories = m.categories.map((c) => {
+        if (categoryIdentity(c) !== identity) return c;
+        const line = c.subcategories.find((x) => x.toLowerCase() === name.toLowerCase());
+        if (!line || (c.subcategoryBudgets?.[line] ?? 0) > 0) return c;
+        changed = true;
+        return { ...c, subcategoryBudgets: { ...(c.subcategoryBudgets ?? {}), [line]: amount } };
+      });
+      if (!changed) return m;
+      any = true;
+      return { ...m, categories, updatedAt: Date.now() };
+    });
+    if (any) now.updateState({ months: next });
   };
   const deleteTransaction = (tx: Transaction) =>
     deleteWithUndo(tx.note?.trim() || tr('Transaction'), (s) => withoutTransaction(s.months, s.goals, monthId, tx));

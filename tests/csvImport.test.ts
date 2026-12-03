@@ -233,3 +233,10 @@ test('a worksheet finds its budget month from its name and where most payments f
   assert.deepEqual([misnamed?.monthId, misnamed?.agree], ['2026-11', false], 'the dates win over a wrong name');
   assert.equal(worksheetBudgetMonth(sheet('2026-07', []), null)?.monthId, '2026-07', 'no dates: the name');
 });
+
+test('lines adding up exactly to a category’s plan become its budgets', async () => {
+  const { linesMakingPlan } = await import('../src/logic/csvImport');
+  assert.deepEqual(linesMakingPlan([['Spare change perfume', 11.53], ['Spare change Investments', 12.85], ['VWCE Investment', 150], ['Emergency Fund', 42.93]], 192.93), [['VWCE Investment', 150], ['Emergency Fund', 42.93]]);
+  assert.equal(linesMakingPlan([['Rent', 742.13], ['Gym', 29.99]], 936.41), null, 'nothing adds up');
+  assert.equal(linesMakingPlan([['A', 10], ['B', 10]], 10), null, 'two ways to make it: no guess');
+});

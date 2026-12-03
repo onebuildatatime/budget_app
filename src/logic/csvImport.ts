@@ -131,7 +131,15 @@ function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTabl
   if (!totalFound || !categories.length) throw invalid();
   // A sheet lists only what each line spent. In a fully spent category (planned items paid in full) that is the
   // plan, so a bill paid in full shows as done; in one still being spent it isn't, and the lines get no budget.
-  for (const [category, budgets] of lineBudgets) if (Math.abs(category.reportedSpent - category.planned) < 0.005) category.subcategoryBudgets = Object.fromEntries(budgets);
+  // Otherwise, lines that add up exactly to the category's plan are that plan (VWCE €150 + Emergency fund €42.93 =
+  // €192.93; the spare change on top of it is extra).
+  for (const [category, budgets] of lineBudgets) {
+    if (Math.abs(category.reportedSpent - category.planned) < 0.005) category.subcategoryBudgets = Object.fromEntries(budgets);
+    else {
+      const plan = linesMakingPlan([...budgets], category.planned);
+      if (plan) category.subcategoryBudgets = Object.fromEntries(plan);
+    }
+  }
   for (const category of categories) {
     const actual = transactions.filter((row) => row[3] === category.name).reduce((sum, row) => sum + (row[2] === 'Income' ? -1 : 1) * Number(row[1]), 0);
     if (Math.abs(actual - category.reportedSpent) > 0.02) throw invalid();
@@ -498,4 +506,23 @@ export function applyWorksheetMonths(months: MonthRecord[], plans: WorksheetMont
     .map((plan) => createWorksheetBudget(plan.rows, currency, plan.worksheet!, plan.monthId)[0]);
   if (added.some((month) => months.some((m) => m.id === month.id && hasContent(m)))) throw new Error(t('The selected budget changed. Please choose the file again.'));
   return [...months.filter((m) => !added.some((month) => month.id === m.id)), ...added].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/**
+ * The lines whose amounts add up exactly to `planned`, when exactly one such set exists (more than one would be a
+ * guess). Only for a handful of lines, which is what a month's category holds.
+ */
+export function linesMakingPlan(lines: [string, number][], planned: number): [string, number][] | null {
+  const items = lines.filter(([, v]) => v > 0);
+  if (!items.length || items.length > 14 || planned <= 0) return null;
+  const cents = Math.round(planned * 100);
+  let found: number | null = null;
+  for (let mask = 1; mask < 1 << items.length; mask++) {
+    let sum = 0;
+    for (let i = 0; i < items.length; i++) if (mask & (1 << i)) sum += Math.round(items[i][1] * 100);
+    if (sum !== cents) continue;
+    if (found !== null) return null;
+    found = mask;
+  }
+  return found === null ? null : items.filter((_, i) => found! & (1 << i));
 }
