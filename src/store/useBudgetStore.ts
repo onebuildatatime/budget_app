@@ -50,6 +50,8 @@ export type AppSettings = {
   weeklySummary: boolean;
   /** Clean-ups the user undid (see logic/tidy), never made again. */
   tidySkip: string[];
+  /** One-time repairs of older data already made (see ui/autoTidy), never made again. */
+  repaired?: string[];
   /** The day a budget month starts (payday); 1 for calendar months. */
   monthStartDay: number;
   /** The look and feel picked in Appearance. Per device. */

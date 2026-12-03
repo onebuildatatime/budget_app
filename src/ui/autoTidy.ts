@@ -7,6 +7,7 @@ import { tr, trn } from '../i18n';
 
 // Months already looked at (by object), so a change only re-checks the months it touched.
 const checked = new WeakSet<object>();
+const SHEET_REPAIR = 'once:sheet-line-budgets';
 
 /** Cleans up the active budget's months and says so, with Undo. Undone changes are remembered and not redone. */
 export function tidyNow() {
@@ -18,7 +19,10 @@ export function tidyNow() {
   // Last month's lines carry into this month and later ones, quietly.
   const today = new Date();
   const thisMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-  const carried = carryLines(repairSheetLineBudgets(state.months), thisMonth, skip);
+  // Made-up line budgets from older imports are undone once, and never again: a budget set afterwards is the user's.
+  const repairOnce = state.months.length > 0 && !(state.settings.repaired ?? []).includes(SHEET_REPAIR);
+  if (repairOnce) state.updateSettings({ repaired: [...(state.settings.repaired ?? []), SHEET_REPAIR] });
+  const carried = carryLines(repairOnce ? repairSheetLineBudgets(state.months) : state.months, thisMonth, skip);
   const linesCarried = carried.some((m, i) => m !== state.months[i]);
   const months = carried.map((m) => {
     if (checked.has(m)) return m;
