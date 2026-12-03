@@ -3,7 +3,7 @@ import { View, Text, Pressable, ScrollView, TextInput, Switch, StyleSheet, Platf
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
-import { applyGoalContribution } from '../logic/goals';
+import { applyGoalContribution, fundLeft } from '../logic/goals';
 import { budgetAlert } from '../logic/alerts';
 import { useToast } from '../ui/Toast';
 import { clampToPeriod, addDays, isoForDay, monthPeriod, sameDay, tripPeriod } from '../logic/period';
@@ -63,6 +63,8 @@ export function AddTransactionSheet({
   const [note, setNote] = useState('');
   const [categoryId, setCategoryId] = useState<string | undefined>();
   const [subcategory, setSubcategory] = useState<string | undefined>();
+  /** A goal whose saved money pays for this (a sinking fund), instead of this month's budget. */
+  const [fundId, setFundId] = useState<string | null>(null);
   const [accountId, setAccountId] = useState<string | undefined>();
   const [date, setDate] = useState(() => new Date());
   const [recurring, setRecurring] = useState(false);
@@ -88,6 +90,7 @@ export function AddTransactionSheet({
     const range = trip ? tripPeriod(trip) : monthPeriod(monthId);
     setConfirmDelete(false);
     setShowDatePicker(false);
+    setFundId(null);
     setPicked(!!transaction || !!draft?.categoryId);
     setGuessed(null);
     setShowDetails(!!transaction && (!!transaction.note || !!transaction.recurring || !!transaction.subcategory || (accounts.length > 1 && !!transaction.accountId)));
@@ -156,7 +159,8 @@ export function AddTransactionSheet({
 
   const value = parseFloat(amount);
   const categoryValid = kind === 'income' || categoryId === UNCATEGORIZED_CATEGORY_ID || month?.categories.some((c) => c.id === categoryId);
-  const canSave = Number.isFinite(value) && value > 0 && !!categoryValid && !!month;
+  const fund = kind === 'expense' && !editing ? goals.find((g) => g.id === fundId) : undefined;
+  const canSave = Number.isFinite(value) && value > 0 && (!!fund || !!categoryValid) && !!month;
 
   const press = (key: (typeof KEYS)[number]) => {
     triggerHaptic('selection');
@@ -195,6 +199,16 @@ export function AddTransactionSheet({
 
   const save = () => {
     if (!canSave) return;
+    if (fund) {
+      // Paid with money already saved: off the fund, not this month's spending.
+      const spend = { id: createId('spend'), amount: value, note: note.trim(), date: isoForDay(date).slice(0, 10) };
+      const next = { ...fund, spends: [...(fund.spends ?? []), spend] };
+      updateState({ goals: goals.map((g) => (g.id === fund.id ? next : g)) });
+      useToast.getState().show(tr('Paid from {name}: {amount} left', { name: fund.name, amount: currency(fundLeft(next), currencyCode) }), 'info');
+      triggerHaptic('success');
+      onClose();
+      return;
+    }
     const next: Transaction = {
       id: transaction?.id ?? createId('txn'),
       kind,
@@ -345,7 +359,24 @@ export function AddTransactionSheet({
           </ScrollView>
         )}
 
-        {kind === 'expense' && (
+        {kind === 'expense' && !editing && !trip && goals.length > 0 && (
+          <View style={{ gap: space.xs }}>
+            <Text style={[t.caption, { color: p.textSecondary, paddingHorizontal: space.xl }]}>{tr('Paid from')}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+              <Chip label={tr('This month')} selected={!fund} onPress={() => setFundId(null)} />
+              {goals.map((g) => (
+                <Chip key={g.id} label={tr('{name} · {amount} left', { name: g.name, amount: currency(fundLeft(g), currencyCode) })} selected={g.id === fundId} onPress={() => setFundId(g.id)} />
+              ))}
+            </ScrollView>
+            {fund && (
+              <Text style={[t.caption, { color: p.textSecondary, paddingHorizontal: space.xl }]}>
+                {tr('Comes off the money saved in {name}, not this month’s budget.', { name: fund.name })}
+              </Text>
+            )}
+          </View>
+        )}
+
+        {kind === 'expense' && !fund && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             <Chip label={tr('Uncategorised')} selected={categoryId === UNCATEGORIZED_CATEGORY_ID} onPress={() => { setPicked(true); setGuessed(null); setCategoryId(UNCATEGORIZED_CATEGORY_ID); setSubcategory(undefined); }} />
             {ordered.map((c) => (
@@ -363,7 +394,7 @@ export function AddTransactionSheet({
             ))}
           </ScrollView>
         )}
-        {kind === 'expense' && guessed !== null && !picked && (
+        {kind === 'expense' && !fund && guessed !== null && !picked && (
           <View style={styles.guess}>
             <Feather name="zap" size={13} color={p.accent} />
             <Text style={[t.caption, { color: p.textSecondary, flex: 1 }]} numberOfLines={1}>
@@ -377,7 +408,7 @@ export function AddTransactionSheet({
           <Feather name={showDetails ? 'chevron-up' : 'chevron-down'} size={16} color={p.accent} />
         </Pressable>
 
-        {showDetails && kind === 'expense' && subcategories.length > 0 && (
+        {showDetails && kind === 'expense' && !fund && subcategories.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {subcategories.map((name) => (
               <Chip

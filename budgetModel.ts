@@ -120,7 +120,14 @@ export type Goal = {
   /** When the goal should be reached, YYYY-MM-DD. */
   targetDate?: string;
   raw?: ImportRaw;
+  /**
+   * Payments made with the money saved in it (a sinking fund): they lower what's left in the goal and are not
+   * part of any month's spending, since the months already paid into the goal.
+   */
+  spends?: FundSpend[];
 };
+
+export type FundSpend = { id: string; amount: number; note: string; /** YYYY-MM-DD */ date: string };
 
 export type MonthRecord = {
   id: string;
@@ -1628,8 +1635,19 @@ const normalizeGoal = (value: unknown, index: number): Goal | null => {
     target,
     saved,
     themeId: normalizeThemeId(value.themeId, themeCycle[index % themeCycle.length]),
+    ...(typeof value.targetDate === 'string' ? { targetDate: value.targetDate } : {}),
+    ...(isRecord(value.raw) ? { raw: value.raw as ImportRaw } : {}),
+    ...(Array.isArray(value.spends) ? { spends: normalizeFundSpends(value.spends) } : {}),
   };
 };
+
+const normalizeFundSpends = (values: unknown[]): FundSpend[] =>
+  values.flatMap((v) => {
+    if (!isRecord(v)) return [];
+    const amount = toFiniteNumber(v.amount);
+    if (amount <= 0 || typeof v.date !== 'string') return [];
+    return [{ id: typeof v.id === 'string' && v.id ? v.id : createId('spend'), amount, note: typeof v.note === 'string' ? v.note : '', date: v.date }];
+  });
 
 const normalizeMonthRecord = (
   value: unknown,

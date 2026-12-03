@@ -4,7 +4,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { createId, currency, inferThemeId, type Goal } from '../../budgetModel';
-import { goalSourcesInBudgets, monthlyNeeded } from '../logic/goals';
+import { fundLeft, fundSpent, goalSourcesInBudgets, monthlyNeeded } from '../logic/goals';
 import { fromDateKey, toDateKey } from '../logic/period';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
@@ -129,6 +129,33 @@ export function GoalsScreen() {
             <Text style={[t.caption, { color: p.textSecondary, marginTop: space.xs }]}>
               {tr('{spent} of {planned}', { spent: currency(selected.saved, currencyCode), planned: currency(selected.target, currencyCode) })}
             </Text>
+            {(selected.spends ?? []).length > 0 && (
+              <View style={[styles.fund, { borderColor: p.hairline }]}>
+                <View style={styles.rowLine}>
+                  <Text style={[t.caption, { color: p.textSecondary, flex: 1 }]}>{tr('Saved')}</Text>
+                  <Text style={[t.amount, { color: p.text }]}>{currency(selected.saved, currencyCode)}</Text>
+                </View>
+                {[...(selected.spends ?? [])].sort((a, b) => b.date.localeCompare(a.date)).map((x) => (
+                  <View key={x.id} style={styles.rowLine}>
+                    <Text style={[t.caption, { color: p.textSecondary, flex: 1 }]} numberOfLines={1}>
+                      {fromDateKey(x.date).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })}  {x.note || tr('Payment')}
+                    </Text>
+                    <Text style={[t.caption, { color: p.text }]}>−{currency(x.amount, currencyCode)}</Text>
+                    <Pressable
+                      hitSlop={8}
+                      accessibilityLabel={tr('Delete')}
+                      onPress={() => updateState({ goals: goals.map((g) => (g.id === selected.id ? { ...g, spends: (g.spends ?? []).filter((y) => y.id !== x.id) } : g)) })}
+                    >
+                      <Feather name="x" size={14} color={p.textTertiary} />
+                    </Pressable>
+                  </View>
+                ))}
+                <View style={[styles.rowLine, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.hairline, paddingTop: space.sm }]}>
+                  <Text style={[t.bodyStrong, { color: p.text, flex: 1 }]}>{tr('Left')}</Text>
+                  <Text style={[t.amount, { color: fundLeft(selected) < 0 ? p.negative : p.text, fontWeight: '700' }]}>{currency(fundLeft(selected), currencyCode)}</Text>
+                </View>
+              </View>
+            )}
             <TextInput
               value={amount}
               onChangeText={(v) => setAmount(cleanAmountInput(v))}
@@ -338,6 +365,11 @@ function GoalRow({
       <Text style={[t.caption, { color: done ? p.positive : p.textSecondary }]}>
         {done ? tr('Reached') : tr('{percent}% · {amount} to go', { percent: Math.round(ratio * 100), amount: currency(goal.target - goal.saved, currencyCode) })}
       </Text>
+      {fundSpent(goal) > 0 && (
+        <Text style={[t.caption, { color: p.text, fontWeight: '600' }]}>
+          {tr('{spent} spent from it · {left} left', { spent: currency(fundSpent(goal), currencyCode), left: currency(fundLeft(goal), currencyCode) })}
+        </Text>
+      )}
       {goal.targetDate && !done && (
         <View style={styles.funded}>
           <Feather name="calendar" size={12} color={perMonth === null ? p.warning : p.textSecondary} />
@@ -376,4 +408,5 @@ const styles = StyleSheet.create({
   input: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: space.md, marginVertical: space.xl },
   delete: { alignItems: 'center', paddingVertical: space.md },
   funded: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  fund: { marginTop: space.md, gap: space.sm, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: space.md },
 });

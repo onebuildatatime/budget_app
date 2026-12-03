@@ -109,3 +109,8 @@ export function monthlyNeeded(goal: Goal, today = new Date()): number | null {
   const months = (y - today.getFullYear()) * 12 + (m - 1 - today.getMonth()) + 1;
   return Math.ceil(((goal.target - goal.saved) / Math.max(months, 1)) * 100) / 100;
 }
+
+/** What was paid with a goal's saved money (a sinking fund). */
+export const fundSpent = (goal: Goal) => Math.round((goal.spends ?? []).reduce((sum, x) => sum + x.amount, 0) * 100) / 100;
+/** What's left in a goal after the payments made from it. */
+export const fundLeft = (goal: Goal) => Math.round((goal.saved - fundSpent(goal)) * 100) / 100;
