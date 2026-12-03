@@ -163,6 +163,8 @@ export type YearImportNotes = {
   /** Source and annotation rows: kept with the month, not shown. */
   kept: number;
   plansKept: number;
+  /** Payments imported before whose category or line the file now gives differently: moved to match the file. */
+  corrected: number;
 };
 export type YearImport = { months: MonthRecord[]; goals: Goal[]; accounts: BankAccount[]; summary: YearMonthSummary[]; notes: YearImportNotes; added: number };
 
@@ -177,7 +179,7 @@ const SAVINGS = /sav|invest|emergency|pension|retire/i;
  */
 export function buildYearImport(records: YearRecord[], into: { months: MonthRecord[]; goals: Goal[]; accounts: BankAccount[] }, currency: string): YearImport {
   const of = (type: RecordType) => records.filter((r) => r.raw.record_type === type).map((r) => r.raw);
-  const notes: YearImportNotes = { duplicates: 0, candidates: 0, unknownBudgets: 0, mapped: {}, kept: 0, plansKept: 0 };
+  const notes: YearImportNotes = { duplicates: 0, candidates: 0, unknownBudgets: 0, mapped: {}, kept: 0, plansKept: 0, corrected: 0 };
 
   // Goals and accounts are matched by name, so a file never adds a second "Holiday".
   const goals = [...into.goals];
@@ -209,6 +211,8 @@ export function buildYearImport(records: YearRecord[], into: { months: MonthReco
   const summary: YearMonthSummary[] = [];
   let added = 0;
   let months = [...into.months];
+  // Lines a correction left empty, by category key and line.
+  const emptied = new Set<string>();
 
   for (const monthId of monthIds) {
     const inMonth = (type: RecordType) => of(type).filter((raw) => raw.budget_month === monthId);
@@ -281,6 +285,36 @@ export function buildYearImport(records: YearRecord[], into: { months: MonthReco
       if (imported.has(raw.record_id)) {
         sum.duplicates += 1;
         notes.duplicates += 1;
+        // A file corrected since the last import (a payment filed under the wrong category or line) moves it.
+        const kind = raw.record_type === 'income' || raw.transaction_kind === 'income' || raw.transaction_kind === 'refund' ? 'income' : 'expense';
+        const previous = month.transactions.find((x) => x.importId === raw.record_id);
+        if (previous && kind === 'expense' && raw.category_id) {
+          const was = month.categories.find((c) => c.id === previous.categoryId);
+          const wantSub = raw.subcategory_id ? subName.get(raw.subcategory_id) : undefined;
+          const sameCategory = was?.key === raw.category_id;
+          const sameSub = key(previous.subcategory ?? '') === key(wantSub ?? '');
+          if (!sameCategory || !sameSub) {
+            let category = month.categories.find((c) => c.key === raw.category_id) ?? addCategory(firstSeen.get(raw.category_id)!, false);
+            let subcategory: string | undefined;
+            if (wantSub) {
+              const result = withSub(category, wantSub);
+              category = result.category;
+              subcategory = result.name;
+            }
+            month.transactions = month.transactions.map((x) => (x === previous ? { ...x, categoryId: category.id, subcategory, raw } : x));
+            notes.corrected += 1;
+            // The old line goes when nothing is left in it and it has no budget of its own.
+            if (was && previous.subcategory) {
+              const line = previous.subcategory;
+              const fresh = month.categories.find((c) => c.id === was.id)!;
+              const left = month.transactions.some((x) => x.categoryId === was.id && key(x.subcategory ?? '') === key(line));
+              if (!left && !((fresh.subcategoryBudgets?.[line] ?? 0) > 0)) {
+                month.categories = month.categories.map((c) => (c.id === was.id ? { ...c, subcategories: c.subcategories.filter((s) => key(s) !== key(line)) } : c));
+                if (was.key) emptied.add(`${was.key}|${key(line)}`);
+              }
+            }
+          }
+        }
         continue;
       }
       const original = raw.record_type === 'income' ? 'income' : raw.transaction_kind ?? 'expense';
@@ -335,6 +369,22 @@ export function buildYearImport(records: YearRecord[], into: { months: MonthReco
     month.updatedAt = Date.now();
     months = before ? months.map((m) => (m.id === monthId ? month : m)) : [...months, month];
     summary.push({ ...sum, income: round2(sum.income), expenses: round2(sum.expenses) });
+  }
+  // The same line elsewhere (carried into later months, or left from an older import), empty and without a budget,
+  // goes as well.
+  if (emptied.size) {
+    months = months.map((m) => {
+      let changed = false;
+      const categories = m.categories.map((c) => {
+        const drop = c.subcategories.filter((s) => {
+          return !!c.key && emptied.has(`${c.key}|${key(s)}`) && !((c.subcategoryBudgets?.[s] ?? 0) > 0) && !m.transactions.some((x) => x.categoryId === c.id && key(x.subcategory ?? '') === key(s));
+        });
+        if (!drop.length) return c;
+        changed = true;
+        return { ...c, subcategories: c.subcategories.filter((s) => !drop.includes(s)) };
+      });
+      return changed ? { ...m, categories, updatedAt: Date.now() } : m;
+    });
   }
   months.sort((a, b) => a.id.localeCompare(b.id));
   return { months, goals, accounts, summary, notes, added };
