@@ -333,8 +333,6 @@ export const hi: Dictionary = {
   "{amount} under budget in {year} so far": "{year} में अब तक बजट से {amount} कम",
   " and ": " और ",
   "mostly {names}": "ज़्यादातर {names}",
-  "{amount} left for {n} day": "{n} दिन के लिए {amount} बचे",
-  "{amount} left for {n} days": "{n} दिनों के लिए {amount} बचे",
   "{n} category over": "{n} श्रेणी ज़्यादा",
   "{n} categories over": "{n} श्रेणियाँ ज़्यादा",
   "Each month has its own plan. Tap one to open it, or swipe it left to delete it.": "हर महीने का अपना प्लान है। खोलने के लिए टैप करें, हटाने के लिए बाईं ओर स्वाइप करें।",

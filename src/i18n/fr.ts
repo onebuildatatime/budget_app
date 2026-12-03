@@ -333,8 +333,6 @@ export const fr: Dictionary = {
   "{amount} under budget in {year} so far": "{amount} sous le budget en {year}",
   " and ": " et ",
   "mostly {names}": "surtout {names}",
-  "{amount} left for {n} day": "{amount} pour {n} jour",
-  "{amount} left for {n} days": "{amount} pour {n} jours",
   "{n} category over": "{n} catégorie en dépassement",
   "{n} categories over": "{n} catégories en dépassement",
   "Each month has its own plan. Tap one to open it, or swipe it left to delete it.": "Chaque mois a son propre plan. Touchez-en un pour l’ouvrir, ou balayez vers la gauche pour le supprimer.",

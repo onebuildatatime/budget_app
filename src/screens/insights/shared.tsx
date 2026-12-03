@@ -21,10 +21,9 @@ export function Story({ text, p }: { text: string | null; p: Palette }) {
 export function monthLine(s: ReturnType<typeof monthStory>, money: (n: number) => string, previous?: MonthRecord): string | null {
   if (s.planned <= 0) return null;
   const parts: string[] = [];
+  // While the month is under way, Home already says what's left; only being over is worth repeating.
   if (s.daysLeft !== null) {
-    parts.push(s.left >= 0
-      ? trn(s.daysLeft, '{amount} left for {n} day', '{amount} left for {n} days', { amount: money(s.left) })
-      : tr('{amount} over budget', { amount: money(-s.left) }));
+    if (s.left < 0) parts.push(tr('{amount} over budget', { amount: money(-s.left) }));
   } else {
     parts.push(s.left >= 0 ? tr('{amount} under budget', { amount: money(s.left) }) : tr('{amount} over budget', { amount: money(-s.left) }));
   }
@@ -38,7 +37,7 @@ export function monthLine(s: ReturnType<typeof monthStory>, money: (n: number) =
         ? tr('{amount} less than {month} by now', { amount: money(-s.vsLast), month })
         : tr('{amount} more than {month} by now', { amount: money(s.vsLast), month }));
   }
-  return parts.join(' · ');
+  return parts.length ? parts.join(' · ') : null;
 }
 
 export function yearLine(s: ReturnType<typeof yearStory>, year: number, money: (n: number) => string): string | null {

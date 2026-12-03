@@ -109,7 +109,8 @@ export function MonthView({
         {planned > 0 && (
           <Text style={[t.caption, { color: p.onHeroMuted }]}>{tr('of {amount} planned', { amount: money(planned) })}</Text>
         )}
-        {before !== null && previous && (
+        {/* Against the whole of last month only once this one is over: early on, unpaid bills look like savings. */}
+        {before !== null && previous && story?.daysLeft == null && (
           <View style={styles.insightLine}>
             <Feather name={spent <= before ? 'trending-down' : 'trending-up'} size={15} color={spent <= before ? p.heroPositive : p.heroNegative} />
             <Text style={[t.caption, { color: p.onHero, flex: 1 }]}>
@@ -119,7 +120,7 @@ export function MonthView({
             </Text>
           </View>
         )}
-        {change && (
+        {change && story?.daysLeft == null && (
           <View style={styles.insightLine}>
             <Feather name="zap" size={15} color={p.onHeroMuted} />
             <Text style={[t.caption, { color: p.onHero, flex: 1 }]}>
