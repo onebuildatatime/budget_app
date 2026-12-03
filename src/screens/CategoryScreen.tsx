@@ -19,6 +19,8 @@ import { fillUsualLines, unbudgetedLines } from '../logic/lineBudgets';
 import { categoryIdentity } from '../logic/yearInsights';
 import { tr } from '../i18n';
 import { usualSubcategory } from '../logic/smart';
+import { moveLine } from '../logic/moveLine';
+import { useToast } from '../ui/Toast';
 
 /** Whose goal link is being changed: the whole category's (`null`) or one subcategory's. */
 type Scope = { sub: string | null };
@@ -53,6 +55,7 @@ export function CategoryScreen({
   const [newGoal, setNewGoal] = useState<{ scope: Scope; defaults: { name: string; target: number } } | null>(null);
   const [editGoal, setEditGoal] = useState<Goal | null>(null);
   const [budgetFocus, setBudgetFocus] = useState<string | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
 
   if (!month || !category) {
     return (
@@ -148,6 +151,20 @@ export function CategoryScreen({
       return { ...m, categories, updatedAt: Date.now() };
     });
     if (any) now.updateState({ months: next });
+  };
+  /** Moves a line and its payments to another category, in every month: a line filed in the wrong place. */
+  const moveTo = (name: string, target: Category) => {
+    const store = useBudgetStore.getState();
+    const before = store.months;
+    const result = moveLine(before, categoryIdentity(category), name, categoryIdentity(target));
+    setMoving(null);
+    setOpen(null);
+    store.updateState({ months: result.months });
+    triggerHaptic('success');
+    useToast.getState().show(tr('{line} moved to {category}: {n} payments', { line: name, category: target.name, n: result.moved }), 'success', {
+      label: tr('Undo'),
+      run: () => useBudgetStore.getState().updateState({ months: before }),
+    });
   };
   const deleteTransaction = (tx: Transaction) =>
     deleteWithUndo(tx.note?.trim() || tr('Transaction'), (s) => withoutTransaction(s.months, s.goals, monthId, tx));
@@ -357,7 +374,7 @@ export function CategoryScreen({
           const expanded = open === g.name;
           // Without its own budget, the bar measures against what it usually takes (a fund topped up each month
           // fills up), else shows its share of the category's plan.
-          const usual = g.budget > 0 ? null : usualSubcategory(months, g.name, monthId);
+          const usual = g.budget > 0 ? null : usualSubcategory(months, g.name, monthId, 6, categoryIdentity(category));
           const target = g.budget > 0 ? g.budget : usual ?? 0;
           const subRatio = target > 0 ? g.spent / target : category.planned > 0 ? g.spent / category.planned : 0;
           const done = target > 0 && Math.abs(g.spent - target) < (g.budget > 0 ? 0.005 : 0.5);
@@ -441,6 +458,22 @@ export function CategoryScreen({
                     <Feather name="plus-circle" size={15} color={p.accent} />
                     <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Add expense')}</Text>
                   </Pressable>
+                  <Pressable onPress={() => setMoving(moving === g.name ? null : g.name)} hitSlop={8} style={styles.inlineLink} accessibilityRole="button" accessibilityState={{ expanded: moving === g.name }}>
+                    <Feather name="corner-up-right" size={15} color={p.accent} />
+                    <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Move to another category')}</Text>
+                  </Pressable>
+                  {moving === g.name && (
+                    <View style={{ gap: space.sm }}>
+                      <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{line} and its payments move there in every month.', { line: g.name })}</Text>
+                      <View style={styles.chips}>
+                        {month.categories
+                          .filter((c) => c.id !== category.id)
+                          .map((c) => (
+                            <Chip key={c.id} label={c.name} selected={false} onPress={() => moveTo(g.name, c)} />
+                          ))}
+                      </View>
+                    </View>
+                  )}
                 </View>
               )}
             </View>
@@ -537,13 +570,13 @@ const styles = StyleSheet.create({
   heroFoot: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.md },
   addExpense: { height: 46, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   inlineLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   cardWrap: { marginHorizontal: space.lg, marginBottom: space.sm },
   card: { borderRadius: 18, borderWidth: 1, overflow: 'hidden' },
   cardHead: { flexDirection: 'row', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   expanded: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.sm },
   compact: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: 10 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   budgetInput: { minWidth: 110, textAlign: 'right', borderRadius: 10, paddingHorizontal: space.md, paddingVertical: 6 },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg },
 });

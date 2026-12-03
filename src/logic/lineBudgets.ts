@@ -11,7 +11,7 @@ export const noLineKey = (category: Category, name: string) => `noline:${categor
 export function unbudgetedLines(months: MonthRecord[], monthId: string, category: Category, skip: string[] = []): UnbudgetedLine[] {
   return category.subcategories
     .filter((name) => !((category.subcategoryBudgets?.[name] ?? 0) > 0) && !skip.includes(noLineKey(category, name)))
-    .map((name) => ({ name, usual: usualSubcategory(months, name, monthId) ?? 0 }))
+    .map((name) => ({ name, usual: usualSubcategory(months, name, monthId, 6, categoryIdentity(category)) ?? 0 }))
     .filter((x) => x.usual > 0);
 }
 
