@@ -262,6 +262,7 @@ export const de: Dictionary = {
   "Category": "Kategorie",
   "Categories": "Kategorien",
   "Subcategories": "Unterkategorien",
+  "Optional: which account each payment came from": "Optional: von welchem Konto jede Zahlung kam",
   "Pay from a fund": "Aus einem Topf bezahlen",
   "{saved} saved · {spent} spent from it": "{saved} gespart · {spent} daraus ausgegeben",
   "Paid from {name}: {amount} left": "Aus {name} bezahlt: {amount} übrig",

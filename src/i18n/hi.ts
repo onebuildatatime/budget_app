@@ -262,6 +262,7 @@ export const hi: Dictionary = {
   "Category": "श्रेणी",
   "Categories": "श्रेणियाँ",
   "Subcategories": "उप-श्रेणियाँ",
+  "Optional: which account each payment came from": "वैकल्पिक: हर भुगतान किस खाते से हुआ",
   "Pay from a fund": "किसी फंड से भुगतान करें",
   "{saved} saved · {spent} spent from it": "{saved} बचाए · इसमें से {spent} खर्च",
   "Paid from {name}: {amount} left": "{name} से भुगतान: {amount} बचे",

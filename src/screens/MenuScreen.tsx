@@ -159,8 +159,13 @@ export function MenuScreen({
         )}
 
         <SectionLabel>{tr('Money')}</SectionLabel>
-        <Row icon="credit-card" label={tr('Accounts')} value={`${accountCount}`} onPress={onOpenAccounts} />
-        <Divider inset={space.xl + 32} />
+        {/* Accounts are optional: until one is added, they wait at the bottom of Preferences. */}
+        {accountCount > 0 && (
+          <>
+            <Row icon="credit-card" label={tr('Accounts')} value={`${accountCount}`} onPress={onOpenAccounts} />
+            <Divider inset={space.xl + 32} />
+          </>
+        )}
         <Row
           icon="dollar-sign"
           label={tr('Currency')}
@@ -279,6 +284,13 @@ export function MenuScreen({
             })
           }
         />
+
+        {accountCount === 0 && (
+          <>
+            <Divider inset={space.xl + 32} />
+            <Row icon="credit-card" label={tr('Accounts')} detail={tr('Optional: which account each payment came from')} onPress={onOpenAccounts} />
+          </>
+        )}
 
         <SectionLabel>{tr('Appearance')}</SectionLabel>
         <LookPicker />
