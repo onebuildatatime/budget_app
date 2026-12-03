@@ -1,6 +1,7 @@
 import { useBudgetStore } from '../store/useBudgetStore';
 import { tidyMonth } from '../logic/tidy';
 import { carryLines } from '../logic/carryLines';
+import { repairSheetLineBudgets } from '../logic/sheetRepair';
 import { useToast } from './Toast';
 import { tr, trn } from '../i18n';
 
@@ -17,7 +18,7 @@ export function tidyNow() {
   // Last month's lines carry into this month and later ones, quietly.
   const today = new Date();
   const thisMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-  const carried = carryLines(state.months, thisMonth, skip);
+  const carried = carryLines(repairSheetLineBudgets(state.months), thisMonth, skip);
   const linesCarried = carried.some((m, i) => m !== state.months[i]);
   const months = carried.map((m) => {
     if (checked.has(m)) return m;

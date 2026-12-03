@@ -129,8 +129,9 @@ function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTabl
     } else if (r.some((value) => value.trim())) throw invalid();
   }
   if (!totalFound || !categories.length) throw invalid();
-  // Each line's own budget becomes its subcategory's budget, so a bill paid in full shows as done.
-  for (const [category, budgets] of lineBudgets) category.subcategoryBudgets = Object.fromEntries(budgets);
+  // A sheet lists only what each line spent. In a fully spent category (planned items paid in full) that is the
+  // plan, so a bill paid in full shows as done; in one still being spent it isn't, and the lines get no budget.
+  for (const [category, budgets] of lineBudgets) if (Math.abs(category.reportedSpent - category.planned) < 0.005) category.subcategoryBudgets = Object.fromEntries(budgets);
   for (const category of categories) {
     const actual = transactions.filter((row) => row[3] === category.name).reduce((sum, row) => sum + (row[2] === 'Income' ? -1 : 1) * Number(row[1]), 0);
     if (Math.abs(actual - category.reportedSpent) > 0.02) throw invalid();
