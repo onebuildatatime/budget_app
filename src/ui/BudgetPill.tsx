@@ -9,6 +9,10 @@ export function BudgetPill({ onPress }: { onPress: () => void }) {
   const p = usePalette();
   const outlined = useChrome() === 'today';
   const name = useBudgetStore((s) => s.budgets.find((b) => b.id === s.activeBudgetId)?.name ?? tr('Budget'));
+  // With one budget there's nothing to switch to: its name (often a file name) would only take up the header.
+  // Adding another is in Menu › Budget.
+  const several = useBudgetStore((s) => s.budgets.length > 1);
+  if (!several) return null;
   return (
     <Pressable
       onPress={onPress}
