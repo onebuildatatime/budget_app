@@ -32,3 +32,16 @@ test('line budgets made up from a sheet’s spending are removed, real plans sta
   assert.equal(again[0], d);
   assert.equal(again[1], f);
 });
+
+test('empty, unbudgeted lines leave the month under way; lines with payments, a budget or a goal stay', async () => {
+  const { dropEmptyLines } = await import('../src/logic/sheetRepair');
+  const m = {
+    id: '2026-12', currencyCode: 'EUR', monthlyLimit: '0', updatedAt: 0,
+    categories: [{ id: 'l', name: 'Lifestyle', planned: 275, subcategories: ['Eating out', 'Clothing', 'Swimming', 'Styling', 'Trip'], subcategoryBudgets: { Styling: 166 }, subcategoryGoals: { Trip: 'g1' }, bucket: 'wants', themeId: 'citrus', recurring: false }],
+    transactions: [{ id: 't', kind: 'expense', categoryId: 'l', subcategory: 'eating out', amount: 5.8, note: '', happenedAt: '2026-12-01T12:00:00Z', recurring: false }],
+  } as unknown as import('../budgetModel').MonthRecord;
+  const nov = { ...m, id: '2026-11' };
+  const [dec, before] = dropEmptyLines([m, nov], '2026-12');
+  assert.deepEqual(dec.categories[0].subcategories, ['Eating out', 'Styling', 'Trip']);
+  assert.equal(before, nov, 'other months are left alone');
+});

@@ -14,8 +14,6 @@ import { GoalFormSheet } from './GoalsScreen';
 import { cleanAmountInput, toAmount } from './CategorySheet';
 import { SwipeToDelete } from '../ui/SwipeToDelete';
 import { deleteWithUndo } from '../ui/deleteWithUndo';
-import { lineKey } from '../logic/carryLines';
-import { fillUsualLines, unbudgetedLines } from '../logic/lineBudgets';
 import { categoryIdentity } from '../logic/yearInsights';
 import { tr } from '../i18n';
 import { usualSubcategory } from '../logic/smart';
@@ -99,9 +97,6 @@ export function CategoryScreen({
 
   /** Removes a subcategory with its budget and goal link; its transactions stay in the category. */
   const deleteSubcategory = (name: string) => {
-    // Remembered, so last month's line isn't carried back in.
-    const store = useBudgetStore.getState();
-    store.updateSettings({ tidySkip: [...(store.settings.tidySkip ?? []), lineKey(monthId, categoryIdentity(category), name)].slice(-500) });
     deleteWithUndo(name, (s) => {
       const { [name]: _budget, ...budgets } = category.subcategoryBudgets ?? {};
       const { [name]: _goal, ...links } = category.subcategoryGoals ?? {};
@@ -225,15 +220,6 @@ export function CategoryScreen({
     );
   };
 
-  // Lines without a budget of their own (a month from a file, or lines carried over), with what each usually costs.
-  const unbudgeted = unbudgetedLines(months, monthId, category);
-  const unbudgetedTotal = unbudgeted.reduce((sum, x) => sum + x.usual, 0);
-  /** Gives each line without a budget what it usually costs, in this month and the ones after it. */
-  const fillUsual = () => {
-    updateState({ months: fillUsualLines(months, monthId, new Map([[categoryIdentity(category), unbudgeted]])) });
-    triggerHaptic('success');
-  };
-
   // The summary bar is split by subcategory, so it shows where the money went as well as how much.
   const scale = Math.max(category.planned, spent, 1);
   const segments = [...groups.map((g) => g.spent), unsortedSpent].filter((v) => v > 0);
@@ -319,20 +305,6 @@ export function CategoryScreen({
         >
           {tr('Subcategories')}
         </SectionLabel>
-
-        {unbudgeted.length > 0 && (
-          <View style={[styles.cardWrap, styles.card, { borderColor: p.hairline, backgroundColor: p.elevated, padding: space.lg, gap: space.sm }]}>
-            <Text style={[t.body, { color: p.text }]}>
-              {unbudgeted.length === 1
-                ? tr('{name} has no budget of its own yet. It usually costs {amount}.', { name: unbudgeted[0].name, amount: money(unbudgeted[0].usual) })
-                : tr('{n} lines have no budget of their own yet. What they usually cost comes to {amount}.', { n: unbudgeted.length, amount: money(unbudgetedTotal) })}
-            </Text>
-            <Pressable onPress={fillUsual} hitSlop={8} accessibilityRole="button" style={styles.inlineLink}>
-              <Feather name="check-circle" size={15} color={p.accent} />
-              <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Use the usual amounts')}</Text>
-            </Pressable>
-          </View>
-        )}
 
         {adding && (
           <View style={[styles.cardWrap, styles.card, styles.addRow, { borderColor: p.hairline, backgroundColor: p.elevated }]}>

@@ -21,7 +21,6 @@ import { appLocale } from '../logic/locale';
 import { applyRebalance, foldSuggestion, rebalance, type Fold, type Rebalance } from '../logic/rebalance';
 import { combineInAllMonths } from '../logic/sameCategory';
 import { applyRaises, yearRaises } from '../logic/yearPlan';
-import { fillUsualLines, monthUnbudgeted, noLineKey, type UnbudgetedLine } from '../logic/lineBudgets';
 import { categoryIdentity } from '../logic/yearInsights';
 import { budgetMonthFor } from '../logic/period';
 import { triggerHaptic } from '../utils/haptics';
@@ -66,14 +65,13 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
   }, [months, monthId, year]);
   const skip = useBudgetStore((s) => s.settings.tidySkip);
   const suggestions = useMemo(() => {
-    // Only for the month under way or ahead: the past keeps the plan it was lived by.
-    const plan = compareMonthIds(monthId, budgetMonthFor()) >= 0 ? rebalance(months, monthId) : null;
+    // Only for months ahead: the past keeps the plan it was lived by, and the month under way keeps the plan it was
+    // given (often a sheet imported as is).
+    const plan = compareMonthIds(monthId, budgetMonthFor()) > 0 ? rebalance(months, monthId) : null;
     const planKey = plan && `rebalance:${monthId}:${[...plan.raise, ...plan.lower].map((m) => `${m.name}=${m.to}`).join(',') || plan.unmet.map((u) => u.name).join(',')}`;
     return {
       plan: plan && !skip?.includes(planKey!) ? { ...plan, key: planKey! } : null,
       fold: foldSuggestion(months, monthId, skip),
-      // Lines with no budget yet (after an import), for the month under way or ahead.
-      lines: compareMonthIds(monthId, budgetMonthFor()) >= 0 ? monthUnbudgeted(months, monthId, skip) : [],
     };
   }, [months, monthId, skip]);
 
@@ -94,8 +92,7 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
-      {(!!data.review || data.unusual.length > 0 || incomeOff || changed.length > 0 || !!suggestions.plan || !!suggestions.fold || suggestions.lines.length > 0) && <Group title={tr('Needs attention')} p={p} />}
-      {suggestions.lines.length > 0 && <LinesCard monthId={monthId} lines={suggestions.lines} p={p} money={money} />}
+      {(!!data.review || data.unusual.length > 0 || incomeOff || changed.length > 0 || !!suggestions.plan || !!suggestions.fold) && <Group title={tr('Needs attention')} p={p} />}
       {suggestions.plan && <RebalanceCard plan={suggestions.plan} monthId={monthId} p={p} money={money} />}
       {suggestions.fold && <FoldCard fold={suggestions.fold} p={p} />}
       {income > 0 && planned > 0 && Math.abs(income - planned) >= 1 && (
@@ -471,65 +468,6 @@ function RebalanceCard({ plan, monthId, p, money }: { plan: Rebalance & { key: s
   );
 }
 
-/**
- * After an import, lines often have no budget: one place to check them. Each line can get what it usually costs, or
- * be marked as needing no budget, so it isn't asked about again; or all of them at once.
- */
-function LinesCard({ monthId, lines, p, money }: { monthId: string; lines: { category: Category; lines: UnbudgetedLine[] }[]; p: Palette; money: (n: number) => string }) {
-  const fill = (entries: [Category, UnbudgetedLine[]][], message: string) => {
-    const before = useBudgetStore.getState().months;
-    const map = new Map(entries.map(([c, l]) => [categoryIdentity(c), l]));
-    useBudgetStore.getState().updateState({ months: fillUsualLines(before, monthId, map) });
-    triggerHaptic('success');
-    useToast.getState().show(message, 'success', { label: tr('Undo'), run: () => useBudgetStore.getState().updateState({ months: before }) });
-  };
-  const useAll = () => fill(lines.map((x) => [x.category, x.lines]), tr('Lines budgeted'));
-  const useOne = (c: Category, l: UnbudgetedLine) => fill([[c, [l]]], tr('{name}: {amount} a month', { name: l.name, amount: money(l.usual) }));
-  const noBudget = (c: Category, l: UnbudgetedLine) => {
-    const key = noLineKey(c, l.name);
-    dismiss(key);
-    triggerHaptic('light');
-    useToast.getState().show(tr('{name} won’t be asked about again', { name: l.name }), 'success', {
-      label: tr('Undo'),
-      run: () => {
-        const s = useBudgetStore.getState();
-        s.updateSettings({ tidySkip: (s.settings.tidySkip ?? []).filter((k) => k !== key) });
-      },
-    });
-  };
-  const count = lines.reduce((s, x) => s + x.lines.length, 0);
-  return (
-    <Card p={p} icon="list" title={tr('Check {month}’s plan', { month: getMonthLabel(monthId, appLocale()) })}>
-      <Text style={[t.body, { color: p.text }]}>{tr('These lines have no budget of their own yet. Give each what it usually costs, here and in the months after, or say it doesn’t need one.')}</Text>
-      {lines.map((x) => (
-        <View key={x.category.id} style={{ gap: space.xs }}>
-          <Text style={[t.caption, { color: p.textSecondary, fontWeight: '600', marginTop: space.sm }]}>{x.category.name}</Text>
-          {x.lines.map((l) => (
-            <View key={l.name} style={[styles.lineRow, { borderColor: p.hairline }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={[t.body, { color: p.text }]} numberOfLines={1}>{l.name}</Text>
-                <Text style={[t.caption, { color: p.textTertiary }]}>{tr('Usually {amount}', { amount: money(l.usual) })}</Text>
-              </View>
-              <Pressable onPress={() => noBudget(x.category, l)} hitSlop={6} style={styles.lineAction} accessibilityRole="button" accessibilityLabel={tr('{name} needs no budget', { name: l.name })}>
-                <Text style={[t.caption, { color: p.textSecondary, fontWeight: '600' }]}>{tr('No budget')}</Text>
-              </Pressable>
-              <Pressable onPress={() => useOne(x.category, l)} hitSlop={6} style={({ pressed }) => [styles.lineAction, styles.lineSet, { backgroundColor: pressed ? p.fill : 'transparent', borderColor: p.accent }]} accessibilityRole="button" accessibilityLabel={tr('Budget {amount} for {name}', { name: l.name, amount: money(l.usual) })}>
-                <Text style={[t.caption, { color: p.accent, fontWeight: '700' }]}>{tr('Set {amount}', { amount: money(l.usual) })}</Text>
-              </Pressable>
-            </View>
-          ))}
-        </View>
-      ))}
-      {count > 1 && (
-        <Pressable onPress={useAll} style={({ pressed }) => [styles.planButton, { backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
-          <Feather name="check" size={16} color={p.onAccent} />
-          <Text style={[t.bodyStrong, { color: p.onAccent }]}>{tr('Set all to the usual amounts')}</Text>
-        </Pressable>
-      )}
-    </Card>
-  );
-}
-
 /** A category that's hardly used, offered once to fold into a bigger one: fewer categories, clearer charts. */
 function FoldCard({ fold, p }: { fold: Fold; p: Palette }) {
   const combine = () => {
@@ -636,9 +574,6 @@ const styles = StyleSheet.create({
   notNow: { paddingHorizontal: space.sm, minHeight: 44, justifyContent: 'center' },
   choice: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
   choiceButton: { flex: 1, borderWidth: 1, borderRadius: 12, padding: space.sm, gap: 2 },
-  lineRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs, borderTopWidth: StyleSheet.hairlineWidth },
-  lineAction: { minHeight: 36, paddingHorizontal: space.sm, justifyContent: 'center' },
-  lineSet: { borderWidth: 1, borderRadius: 10 },
   planButton: { marginTop: space.sm, minHeight: 46, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
 });
 
@@ -652,13 +587,8 @@ export function useAttention(monthId: string): string[] {
   return useMemo(() => {
     if (months.filter((m) => m.transactions.length > 0).length < 3) return [];
     const lines: string[] = [];
-    const plan = compareMonthIds(monthId, budgetMonthFor()) >= 0 ? rebalance(months, monthId) : null;
-    const planKey = plan && `rebalance:${monthId}:${[...plan.raise, ...plan.lower].map((m) => `${m.name}=${m.to}`).join(',') || plan.unmet.map((u) => u.name).join(',')}`;
-    if (plan && !skip?.includes(planKey!)) {
-      lines.push(plan.raise.length ? tr('Rebalance your budget') : plan.unmet[0] ? tr('{name} usually needs more than planned', { name: plan.unmet[0].name }) : tr('Rebalance your budget'));
-    }
-    const open = compareMonthIds(monthId, budgetMonthFor()) >= 0 ? monthUnbudgeted(months, monthId, skip).length : 0;
-    if (open) lines.push(trn(open, '{n} category has lines without a budget', '{n} categories have lines without a budget'));
+    // The month's plan is the user's (often a sheet imported as is): Home doesn't second-guess it. Plan suggestions
+    // stay in Insights › Plan.
     const fold = foldSuggestion(months, monthId, skip);
     if (fold) lines.push(tr('{from} is hardly used', { from: fold.drop.name }));
     const unusual = unusualPayments(months, addMonths(monthId, -2)).length;

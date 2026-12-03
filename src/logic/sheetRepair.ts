@@ -77,3 +77,26 @@ export function repairSheetLineBudgets(months: MonthRecord[]): MonthRecord[] {
   }
   return months.map((m) => next.get(m.id) ?? m);
 }
+
+/**
+ * Lines in a month with no payments, no budget and no goal link: what the old carry-over added to the month under
+ * way ("Clothing", "Swimming" copied from earlier months). The month's plan is the imported sheet, so they go.
+ */
+export function dropEmptyLines(months: MonthRecord[], monthId: string): MonthRecord[] {
+  return months.map((m) => {
+    if (m.id !== monthId) return m;
+    let changed = false;
+    const categories = m.categories.map((c) => {
+      const kept = c.subcategories.filter(
+        (s) =>
+          (c.subcategoryBudgets?.[s] ?? 0) > 0 ||
+          !!c.subcategoryGoals?.[s] ||
+          m.transactions.some((x) => x.categoryId === c.id && x.subcategory?.trim().toLowerCase() === s.trim().toLowerCase()),
+      );
+      if (kept.length === c.subcategories.length) return c;
+      changed = true;
+      return { ...c, subcategories: kept };
+    });
+    return changed ? { ...m, categories, updatedAt: Date.now() } : m;
+  });
+}
