@@ -35,7 +35,8 @@ export function GoalsScreen() {
 
   const selected = goals.find((g) => g.id === selectedId) ?? null;
   const totalTarget = goals.reduce((sum, g) => sum + g.target, 0);
-  const totalSaved = goals.reduce((sum, g) => sum + g.saved, 0);
+  // What's in the goals now: saved, less what was spent from them.
+  const totalSaved = goals.reduce((sum, g) => sum + fundLeft(g), 0);
   const parsed = toAmount(amount);
 
   const close = () => {
@@ -347,8 +348,12 @@ function GoalRow({
   onPress: () => void;
 }) {
   const p = usePalette();
-  const ratio = goal.target > 0 ? goal.saved / goal.target : 0;
-  const done = ratio >= 1;
+  // A goal spent from (a sinking fund) is about what's left in it, not its target.
+  const spent = fundSpent(goal);
+  const fund = spent > 0;
+  const left = fundLeft(goal);
+  const ratio = fund ? (goal.saved > 0 ? Math.max(0, left) / goal.saved : 0) : goal.target > 0 ? goal.saved / goal.target : 0;
+  const done = !fund && ratio >= 1;
   const perMonth = monthlyNeeded(goal);
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && { backgroundColor: p.fill }]}>
@@ -356,20 +361,23 @@ function GoalRow({
         <Text style={[t.body, { color: p.text, flex: 1 }]} numberOfLines={1}>
           {goal.name}
         </Text>
-        <Text style={[t.amount, { color: p.text }]}>
-          {currency(goal.saved, currencyCode)}
-          <Text style={{ color: p.textTertiary }}> / {currency(goal.target, currencyCode)}</Text>
-        </Text>
+        {fund ? (
+          <Text style={[t.amount, { color: left < 0 ? p.negative : p.text }]}>{tr('{amount} left', { amount: currency(left, currencyCode) })}</Text>
+        ) : (
+          <Text style={[t.amount, { color: p.text }]}>
+            {currency(goal.saved, currencyCode)}
+            <Text style={{ color: p.textTertiary }}> / {currency(goal.target, currencyCode)}</Text>
+          </Text>
+        )}
       </View>
       <ProgressBar ratio={ratio} color={done ? p.positive : p.accent} />
       <Text style={[t.caption, { color: done ? p.positive : p.textSecondary }]}>
-        {done ? tr('Reached') : tr('{percent}% · {amount} to go', { percent: Math.round(ratio * 100), amount: currency(goal.target - goal.saved, currencyCode) })}
+        {fund
+          ? tr('{saved} saved · {spent} spent from it', { saved: currency(goal.saved, currencyCode), spent: currency(spent, currencyCode) })
+          : done
+            ? tr('Reached')
+            : tr('{percent}% · {amount} to go', { percent: Math.round(ratio * 100), amount: currency(goal.target - goal.saved, currencyCode) })}
       </Text>
-      {fundSpent(goal) > 0 && (
-        <Text style={[t.caption, { color: p.text, fontWeight: '600' }]}>
-          {tr('{spent} spent from it · {left} left', { spent: currency(fundSpent(goal), currencyCode), left: currency(fundLeft(goal), currencyCode) })}
-        </Text>
-      )}
       {goal.targetDate && !done && (
         <View style={styles.funded}>
           <Feather name="calendar" size={12} color={perMonth === null ? p.warning : p.textSecondary} />
