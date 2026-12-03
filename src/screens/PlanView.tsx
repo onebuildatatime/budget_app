@@ -344,9 +344,24 @@ function RebalanceCard({ plan, monthId, p, money }: { plan: Rebalance & { key: s
   const key = plan.key;
   const ahead = months.filter((m) => compareMonthIds(m.id, monthId) > 0 && m.transactions.length === 0).length;
   const moves = [...plan.raise, ...plan.lower];
-  const apply = () => {
+  // Nothing to move between everyday categories: offer to raise the plan, from savings when there's room.
+  const month = months.find((m) => m.id === monthId);
+  const need = moves.length === 0 && plan.unmet.length === 1 ? plan.unmet[0] : null;
+  const short = need && month?.categories.find((c) => c.name === need.name);
+  const savings = need && month ? month.categories.filter((c) => c.bucket === 'savings' && c.planned >= need.by).sort((a, b) => b.planned - a.planned)[0] : undefined;
+  const raise = (from?: Category) => {
+    if (!short || !need) return;
+    const by = Math.round(need.by * 100) / 100;
+    apply({
+      ...plan,
+      raise: [{ id: short.id, name: short.name, from: short.planned, to: Math.round((short.planned + by) * 100) / 100 }],
+      lower: from ? [{ id: from.id, name: from.name, from: from.planned, to: Math.round((from.planned - by) * 100) / 100 }] : [],
+    });
+    dismiss(key);
+  };
+  const apply = (change: Rebalance = plan) => {
     const before = useBudgetStore.getState().months;
-    useBudgetStore.getState().updateState({ months: applyRebalance(before, monthId, plan) });
+    useBudgetStore.getState().updateState({ months: applyRebalance(before, monthId, change) });
     triggerHaptic('success');
     useToast.getState().show(tr('Budget rebalanced'), 'success', { label: tr('Undo'), run: () => useBudgetStore.getState().updateState({ months: before }) });
   };
@@ -369,15 +384,30 @@ function RebalanceCard({ plan, monthId, p, money }: { plan: Rebalance & { key: s
       ))}
       <View style={styles.actions}>
         {moves.length > 0 && (
-          <Pressable onPress={apply} style={({ pressed }) => [styles.planButton, { flex: 1, marginTop: 0, backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
+          <Pressable onPress={() => apply()} style={({ pressed }) => [styles.planButton, { flex: 1, marginTop: 0, backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
             <Feather name="check" size={16} color={p.onAccent} />
             <Text style={[t.bodyStrong, { color: p.onAccent }]}>{ahead ? trn(ahead, 'Apply here and to {n} month ahead', 'Apply here and to {n} months ahead') : tr('Apply')}</Text>
           </Pressable>
         )}
+        {need && short && savings && (
+          <Pressable onPress={() => raise(savings)} style={({ pressed }) => [styles.planButton, { flex: 1, marginTop: 0, backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
+            <Text style={[t.bodyStrong, { color: p.onAccent }]} numberOfLines={2}>{tr('Take {amount} from {name}', { amount: money(need.by), name: savings.name })}</Text>
+          </Pressable>
+        )}
+        {need && short && !savings && (
+          <Pressable onPress={() => raise()} style={({ pressed }) => [styles.planButton, { flex: 1, marginTop: 0, backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
+            <Text style={[t.bodyStrong, { color: p.onAccent }]}>{tr('Raise to {amount}', { amount: money(short.planned + need.by) })}</Text>
+          </Pressable>
+        )}
         <Pressable onPress={() => dismiss(key)} hitSlop={8} style={styles.notNow} accessibilityRole="button">
-          <Text style={[t.bodyStrong, { color: p.textSecondary }]}>{moves.length ? tr('Not now') : tr('Got it')}</Text>
+          <Text style={[t.bodyStrong, { color: p.textSecondary }]}>{tr('Not now')}</Text>
         </Pressable>
       </View>
+      {need && short && savings && (
+        <Pressable onPress={() => raise()} hitSlop={8} accessibilityRole="button">
+          <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Or raise {name} to {amount} and plan more than before', { name: short.name, amount: money(short.planned + need.by) })}</Text>
+        </Pressable>
+      )}
     </Card>
   );
 }
