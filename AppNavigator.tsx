@@ -63,6 +63,7 @@ export function AppNavigator() {
 
   const [hydrated, setHydrated] = useState(() => useBudgetStore.persist.hasHydrated());
   const [tab, setTab] = useState<TabName>('Home');
+  const [openPlan, setOpenPlan] = useState(0);
   const [stack, setStack] = useState<Route[]>([]);
   const [selectedMonthId, setSelectedMonthId] = useState<string | null>(null);
   const [txSheet, setTxSheet] = useState<{ transaction: Transaction | null; draft?: ExpenseDraft } | null>(null);
@@ -270,10 +271,15 @@ export function AppNavigator() {
                 onOpenCategory={(categoryId) => push({ name: 'Category', categoryId })}
                 onImportCsv={openCsvImport}
                 onEditTransaction={editTransaction}
+                onOpenPlan={() => {
+                  setOpenPlan((n) => n + 1);
+                  setTab('Spend');
+                }}
               />
             )}
             {tab === 'Spend' && (
               <InsightsScreen
+                openPlan={openPlan}
                 monthId={monthId}
                 onMonthChange={setSelectedMonthId}
                 onOpenBudgets={openBudgets}

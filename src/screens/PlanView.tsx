@@ -379,7 +379,9 @@ function RebalanceCard({ plan, monthId, p, money }: { plan: Rebalance & { key: s
         <Text key={u.name} style={[t.body, { color: p.text }]}>
           {moves.length
             ? tr('{name} still usually needs {amount} more.', { name: u.name, amount: money(u.by) })
-            : tr('{name} usually takes {usual}, {amount} more than planned, and went over most months. No other category has room to give, so it needs more income or less spending.', { name: u.name, usual: money(u.usual), amount: money(u.by) })}
+            : savings
+              ? tr('{name} usually takes {usual}, {amount} more than planned, and went over most months. Only savings has room to give.', { name: u.name, usual: money(u.usual), amount: money(u.by) })
+              : tr('{name} usually takes {usual}, {amount} more than planned, and went over most months. No other category has room to give, so it needs more income or less spending.', { name: u.name, usual: money(u.usual), amount: money(u.by) })}
         </Text>
       ))}
       <View style={styles.actions}>
@@ -391,7 +393,7 @@ function RebalanceCard({ plan, monthId, p, money }: { plan: Rebalance & { key: s
         )}
         {need && short && savings && (
           <Pressable onPress={() => raise(savings)} style={({ pressed }) => [styles.planButton, { flex: 1, marginTop: 0, backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
-            <Text style={[t.bodyStrong, { color: p.onAccent }]} numberOfLines={2}>{tr('Take {amount} from {name}', { amount: money(need.by), name: savings.name })}</Text>
+            <Text style={[t.bodyStrong, { color: p.onAccent, textAlign: 'center' }]} numberOfLines={2}>{tr('Take {amount} from {name}', { amount: money(need.by), name: savings.name })}</Text>
           </Pressable>
         )}
         {need && short && !savings && (
@@ -516,5 +518,30 @@ const styles = StyleSheet.create({
   stepButton: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.sm },
   notNow: { paddingHorizontal: space.sm, minHeight: 44, justifyContent: 'center' },
-  planButton: { marginTop: space.sm, height: 46, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  planButton: { marginTop: space.sm, minHeight: 46, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
 });
+
+/**
+ * What Plan's "Needs attention" holds, as short lines for Home: so it's seen without opening Insights. Same rules
+ * as Plan (three months of history, dismissed suggestions stay away).
+ */
+export function useAttention(monthId: string): string[] {
+  const months = useBudgetStore((s) => s.months);
+  const skip = useBudgetStore((s) => s.settings.tidySkip);
+  return useMemo(() => {
+    if (months.filter((m) => m.transactions.length > 0).length < 3) return [];
+    const lines: string[] = [];
+    const plan = compareMonthIds(monthId, budgetMonthFor()) >= 0 ? rebalance(months, monthId) : null;
+    const planKey = plan && `rebalance:${monthId}:${[...plan.raise, ...plan.lower].map((m) => `${m.name}=${m.to}`).join(',') || plan.unmet.map((u) => u.name).join(',')}`;
+    if (plan && !skip?.includes(planKey!)) {
+      lines.push(plan.raise.length ? tr('Rebalance your budget') : plan.unmet[0] ? tr('{name} usually needs more than planned', { name: plan.unmet[0].name }) : tr('Rebalance your budget'));
+    }
+    const fold = foldSuggestion(months, monthId, skip);
+    if (fold) lines.push(tr('{from} is hardly used', { from: fold.drop.name }));
+    const unusual = unusualPayments(months, addMonths(monthId, -2)).length;
+    if (unusual) lines.push(trn(unusual, '{n} unusual payment', '{n} unusual payments'));
+    const changed = recurringPayments(months, monthId).filter((r) => r.change !== 0).length;
+    if (changed) lines.push(trn(changed, '{n} bill changed price', '{n} bills changed price'));
+    return lines;
+  }, [months, monthId, skip]);
+}

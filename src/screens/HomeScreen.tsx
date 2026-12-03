@@ -18,6 +18,7 @@ import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, Button } from '../ui/primitives';
 import { MonthSwitcher } from '../ui/MonthSwitcher';
 import { BudgetPill } from '../ui/BudgetPill';
+import { useAttention } from './PlanView';
 import { appLocale } from '../logic/locale';
 import { tr, trn } from '../i18n';
 import { dailyPlan, everydayPace } from '../logic/daily';
@@ -38,7 +39,9 @@ export function HomeScreen({
   onOpenCategory,
   onImportCsv,
   onEditTransaction,
+  onOpenPlan,
 }: {
+  onOpenPlan?: () => void;
   monthId: string;
   onMonthChange: (id: string) => void;
   onOpenBudgets: () => void;
@@ -51,6 +54,7 @@ export function HomeScreen({
 }) {
   const p = usePalette();
   const [showAllCategories, setShowAllCategories] = useState(false);
+  const attention = useAttention(monthId);
   const months = useBudgetStore((s) => s.months);
   const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
   const stored = months.find((m) => m.id === monthId);
@@ -193,6 +197,23 @@ export function HomeScreen({
 
         <HomeHero layout={layout.hero === 'today' ? 'ring' : layout.hero} data={hero} />
 
+        {attention.length > 0 && onOpenPlan && !trip && (
+          <Pressable
+            onPress={onOpenPlan}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.recent, styles.attention, { backgroundColor: pressed ? p.fill : p.elevated, borderColor: p.hairline }]}
+          >
+            <Feather name="alert-circle" size={18} color={p.warning} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[t.bodyStrong, { color: p.text }]}>{tr('Needs attention')}</Text>
+              {attention.slice(0, 3).map((line) => (
+                <Text key={line} style={[t.caption, { color: p.textSecondary }]} numberOfLines={1}>{line}</Text>
+              ))}
+            </View>
+            <Feather name="chevron-right" size={16} color={p.textTertiary} />
+          </Pressable>
+        )}
+
         <HomeSection title={tr('Categories')} right={<View style={{ flexDirection: 'row', gap: space.lg }}>{summaries.length > 4 && <Link label={showAllCategories ? tr('Show less') : tr('See all')} onPress={() => setShowAllCategories(!showAllCategories)} />}<Link label={tr('Edit')} onPress={onEditBudget} /></View>} />
         {summaries.length > 0 && (
           <CategoryRows
@@ -247,6 +268,7 @@ function Link({ label, onPress }: { label: string; onPress: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  attention: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, marginTop: space.lg },
   recent: { marginHorizontal: space.lg, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   top: {
     paddingHorizontal: space.xl,

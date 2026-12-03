@@ -84,7 +84,9 @@ export function HomeHero({ layout, data }: { layout: HomeLayout['hero']; data: H
   if (layout === 'pace') {
     const pace = data.pace ?? { spent: data.spent, planned: data.planned };
     const expected = data.progress !== null && pace.planned > 0 ? pace.planned * data.progress : null;
-    const under = expected !== null ? expected - pace.spent : null;
+    // A few euros either way is on pace: only a real gap (3% of the money, at least €10) is worth a warning.
+    const raw = expected !== null ? expected - pace.spent : null;
+    const under = raw !== null && raw < 0 && -raw < Math.max(10, pace.planned * 0.03) ? 0 : raw;
     return (
       <View style={[styles.card, { backgroundColor: p.hero, borderColor: p.heroBorder }]}>
         <View style={styles.between}>
@@ -117,7 +119,7 @@ export function HomeHero({ layout, data }: { layout: HomeLayout['hero']; data: H
             <Feather name={under >= 0 ? 'check-circle' : 'alert-circle'} size={18} color={under >= 0 ? p.positive : p.warning} />
             <Text style={[t.caption, { color: p.onHero, flex: 1 }]}>
               <Text style={{ fontWeight: '700', color: under >= 0 ? p.positive : p.warning }}>
-                {under >= 0 ? tr('{amount} under pace.', { amount: money(under) }) : tr('{amount} ahead of pace.', { amount: money(-under) })}
+                {under >= 0 ? (under < 1 ? tr('On pace.') : tr('{amount} under pace.', { amount: money(under) })) : tr('{amount} ahead of pace.', { amount: money(-under) })}
               </Text>{' '}
               {under >= 0 ? tr('Keep this up and you’ll have money left at the end.') : tr('Slow down a little to make it to the end.')}
             </Text>
