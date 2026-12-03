@@ -1,11 +1,9 @@
 import React from 'react';
 import { isOver } from '../logic/over';
 import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
-import { addMonths, getMonthLabel, type MonthRecord } from '../../budgetModel';
+import Svg, { Circle, G, Line, Path } from 'react-native-svg';
+import { getMonthLabel, type MonthRecord } from '../../budgetModel';
 import { useBudgetStore } from '../store/useBudgetStore';
-import { everydaySpending } from '../logic/daily';
-import { monthPeriod, toDateKey } from '../logic/period';
 import type { CategoryYear, YearMonth } from '../logic/yearInsights';
 import { appLocale } from '../logic/locale';
 import { arcPath, fade, polar } from '../ui/arcs';
@@ -13,7 +11,9 @@ import { type as t, space, type LookId, type Palette } from '../ui/theme';
 import { tr } from '../i18n';
 import { MidnightMonth, MidnightYear } from './MidnightCharts';
 import { RefinedMonth, RefinedYear } from './RefinedCharts';
-import { ChartCard, Key, categoryColors, categoryTotals, monthLetter, monthShort, pct, rowsSummary, useChartWidth, type Money } from './chartKit';
+import { CopperMonth, CopperYear } from './CopperCharts';
+import { ForestMonth, ForestYear } from './ForestCharts';
+import { ChartCard, Key, categoryColors, categoryTotals, monthLetter, pct, rowsSummary, useChartWidth, type Money } from './chartKit';
 
 export { categoryColors } from './chartKit';
 
@@ -37,13 +37,13 @@ export const MonthSignature = React.memo(function MonthSignature({ month, months
     case 'refined':
       return <RefinedMonth month={month} p={p} money={money} />;
     case 'copper':
-      return <MonthColumns month={month} months={months} colors={colors} p={p} money={money} />;
+      return <CopperMonth month={month} p={p} money={money} />;
     case 'midnight':
       return <MidnightMonth month={month} colors={colors} p={p} money={money} />;
     case 'evergreen':
       return <CategoryGauges rows={categoryTotals(month)} title={tr('How full is each envelope?')} p={p} money={money} />;
     case 'forest':
-      return <MonthHeatmap month={month} p={p} money={money} />;
+      return <ForestMonth month={month} p={p} money={money} />;
     default:
       return <NestedRings month={month} colors={colors} p={p} money={money} />;
   }
@@ -94,54 +94,6 @@ function NestedRings({ month, colors, p, money }: { month: MonthRecord; colors: 
   );
 }
 
-/** Copper: this month next to the five before it, split by category. */
-function MonthColumns({ month, months, colors, p, money }: { month: MonthRecord; months: MonthRecord[]; colors: Map<string, string>; p: Palette; money: Money }) {
-  const ids = Array.from({ length: 6 }, (_, i) => addMonths(month.id, i - 5));
-  const named = [...colors.keys()];
-  const data = ids.map((id) => {
-    const m = months.find((x) => x.id === id);
-    const totals = m ? categoryTotals(m) : [];
-    const parts = named.map((name) => totals.filter((c) => c.name === name).reduce((s, c) => s + c.spent, 0));
-    const other = totals.filter((c) => !colors.has(c.name)).reduce((s, c) => s + c.spent, 0);
-    return { id, parts, other, total: parts.reduce((s, v) => s + v, 0) + other };
-  });
-  const top = Math.max(1, ...data.map((d) => d.total));
-  const w = useChartWidth();
-  const h = 150;
-  const colW = (w - 5 * 12) / 6;
-  return (
-    <ChartCard title={tr('Which months ran hot?')} caption={tr('The last six months, split by category.')} summary={data.map((d) => `${getMonthLabel(d.id, appLocale())}, ${money(d.total)}`).join('; ')} p={p}>
-      <Svg width={w} height={h}>
-        {data.map((d, i) => {
-          let yTop = h;
-          const segments = [...d.parts.map((v, k) => ({ v, color: colors.get(named[k]) ?? p.seriesOther })), { v: d.other, color: p.seriesOther }].filter((s) => s.v > 0);
-          return (
-            <G key={d.id}>
-              {segments.map((s, k) => {
-                const sh = (s.v / top) * h;
-                yTop -= sh;
-                const isTop = k === segments.length - 1;
-                return <Rect key={k} x={i * (colW + 12)} y={yTop} width={colW} height={Math.max(0, sh - 2)} rx={isTop ? 4 : 1} fill={d.id === month.id ? s.color : fade(s.color, 0.75)} />;
-              })}
-            </G>
-          );
-        })}
-      </Svg>
-      <View style={[styles.axis, { gap: 12 }]}>
-        {data.map((d) => (
-          <View key={d.id} style={{ width: colW, alignItems: 'center' }}>
-            <Text style={[t.caption, { color: d.id === month.id ? p.text : p.textSecondary, fontWeight: d.id === month.id ? '700' : '400' }]}>{monthShort(d.id)}</Text>
-            <Text style={[styles.tiny, { color: p.textTertiary }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{d.total > 0 ? money(d.total) : '–'}</Text>
-          </View>
-        ))}
-      </View>
-      <View style={styles.legendWrap}>
-        {named.map((name) => <Key key={name} color={colors.get(name)!} label={name} p={p} />)}
-      </View>
-    </ChartCard>
-  );
-}
-
 /** Evergreen: a half gauge for each category. */
 function CategoryGauges({ rows, title, p, money }: { rows: { name: string; planned: number; spent: number }[]; title: string; p: Palette; money: Money }) {
   const shown = rows.filter((r) => r.planned > 0).sort((a, b) => b.planned - a.planned).slice(0, 8);
@@ -183,58 +135,6 @@ function CategoryGauges({ rows, title, p, money }: { rows: { name: string; plann
   );
 }
 
-/** Forest: the month as a calendar, each day shaded by everyday spending. */
-function MonthHeatmap({ month, p, money }: { month: MonthRecord; p: Palette; money: Money }) {
-  const w = useChartWidth();
-  const days = everydaySpending(month, monthPeriod(month.id));
-  const todayKey = toDateKey(new Date());
-  const top = Math.max(1, ...days.map((d) => d.spent));
-  const lead = (days[0].date.getDay() + 6) % 7; // Monday first
-  const gap = 5;
-  const cell = (w - gap * 6) / 7;
-  const cells = [...new Array(lead).fill(null), ...days];
-  const rows = Math.ceil(cells.length / 7);
-  const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(appLocale(), { weekday: 'narrow' }));
-  const busiest = [...days].sort((a, b) => b.spent - a.spent)[0];
-  return (
-    <ChartCard
-      title={tr('When do you spend?')}
-      caption={busiest && busiest.spent > 0 ? tr('Busiest day: {day}, {amount}', { day: busiest.date.toLocaleDateString(appLocale(), { weekday: 'long', day: 'numeric' }), amount: money(busiest.spent) }) : undefined}
-      summary={tr('{n} days with everyday spending · {amount} a day on those days', { n: days.filter((d) => d.spent > 0).length, amount: money(days.reduce((s2, d) => s2 + d.spent, 0) / Math.max(1, days.filter((d) => d.spent > 0).length)) })}
-      p={p}
-    >
-      <View style={[styles.axis, { gap, marginBottom: 4 }]}>
-        {weekdays.map((d, i) => <Text key={i} style={[styles.tiny, { width: cell, textAlign: 'center', color: p.textTertiary }]}>{d}</Text>)}
-      </View>
-      <Svg width={w} height={rows * (cell + gap)}>
-        {cells.map((d, i) => {
-          if (!d) return null;
-          const future = toDateKey(d.date) > todayKey;
-          const level = d.spent <= 0 ? 0 : 0.25 + 0.75 * (d.spent / top);
-          return (
-            <Rect
-              key={i}
-              x={(i % 7) * (cell + gap)}
-              y={Math.floor(i / 7) * (cell + gap)}
-              width={cell}
-              height={cell}
-              rx={6}
-              fill={future ? 'transparent' : level === 0 ? p.fill : fade(p.accent, level)}
-              stroke={toDateKey(d.date) === todayKey ? p.text : future ? p.hairline : 'none'}
-              strokeWidth={toDateKey(d.date) === todayKey ? 2 : 1}
-            />
-          );
-        })}
-      </Svg>
-      <View style={[styles.legendRow, { alignItems: 'center' }]}>
-        <Text style={[styles.tiny, { color: p.textTertiary }]}>{tr('Less')}</Text>
-        {[0, 0.35, 0.6, 1].map((l) => <View key={l} style={[styles.swatch, { backgroundColor: l === 0 ? p.fill : fade(p.accent, l) }]} />)}
-        <Text style={[styles.tiny, { color: p.textTertiary }]}>{tr('More')}</Text>
-      </View>
-    </ChartCard>
-  );
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Year
 
@@ -247,13 +147,13 @@ export const YearSignature = React.memo(function YearSignature({ year, months, c
     case 'refined':
       return <RefinedYear months={months} p={p} money={money} />;
     case 'copper':
-      return <YearColumns year={year} allMonths={allMonths} colors={colors} p={p} money={money} />;
+      return <CopperYear months={months} p={p} money={money} />;
     case 'midnight':
       return <MidnightYear year={year} months={months} allMonths={allMonths} p={p} money={money} />;
     case 'evergreen':
       return <YearGauges months={months} categories={categories} p={p} money={money} />;
     case 'forest':
-      return <YearHeatmap year={year} allMonths={allMonths} p={p} money={money} />;
+      return <ForestYear months={months} p={p} money={money} />;
     default:
       return <YearRing year={year} months={months} p={p} money={money} />;
   }
@@ -308,56 +208,6 @@ function YearRing({ year, months, p, money }: { year: number; months: YearMonth[
   );
 }
 
-/** Copper: twelve months side by side, split by category. */
-function YearColumns({ year, allMonths, colors, p, money }: { year: number; allMonths: MonthRecord[]; colors: Map<string, string>; p: Palette; money: Money }) {
-  const ids = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
-  const named = [...colors.keys()];
-  const data = ids.map((id) => {
-    const m = allMonths.find((x) => x.id === id);
-    const totals = m ? categoryTotals(m) : [];
-    const parts = named.map((name) => totals.filter((c) => c.name === name).reduce((s, c) => s + c.spent, 0));
-    const other = totals.filter((c) => !colors.has(c.name)).reduce((s, c) => s + c.spent, 0);
-    return { id, parts, other, total: parts.reduce((s, v) => s + v, 0) + other };
-  });
-  const top = Math.max(1, ...data.map((d) => d.total));
-  const w = useChartWidth();
-  const h = 170;
-  const gapX = 6;
-  const colW = (w - 11 * gapX) / 12;
-  const hottest = [...data].sort((a, b) => b.total - a.total)[0];
-  return (
-    <ChartCard
-      title={tr('Which months ran hot?')}
-      caption={hottest && hottest.total > 0 ? tr('{month} cost the most: {amount}', { month: getMonthLabel(hottest.id, appLocale()), amount: money(hottest.total) }) : undefined}
-      summary={data.filter((d) => d.total > 0).map((d) => `${getMonthLabel(d.id, appLocale())}, ${money(d.total)}`).join('; ')}
-      p={p}
-    >
-      <Svg width={w} height={h}>
-        {data.map((d, i) => {
-          let yTop = h;
-          const segments = [...d.parts.map((v, k) => ({ v, color: colors.get(named[k]) ?? p.seriesOther })), { v: d.other, color: p.seriesOther }].filter((s) => s.v > 0);
-          return (
-            <G key={d.id}>
-              {segments.map((s, k) => {
-                const sh = (s.v / top) * h;
-                yTop -= sh;
-                return <Rect key={k} x={i * (colW + gapX)} y={yTop} width={colW} height={Math.max(0, sh - 2)} rx={k === segments.length - 1 ? 3 : 1} fill={s.color} />;
-              })}
-            </G>
-          );
-        })}
-      </Svg>
-      <View style={[styles.axis, { gap: gapX }]}>
-        {data.map((d) => <Text key={d.id} style={[styles.tiny, { width: colW, textAlign: 'center', color: p.textTertiary }]}>{monthLetter(d.id)}</Text>)}
-      </View>
-      <View style={styles.legendWrap}>
-        {named.map((name) => <Key key={name} color={colors.get(name)!} label={name} p={p} />)}
-        <Key color={p.seriesOther} label={tr('Other')} p={p} />
-      </View>
-    </ChartCard>
-  );
-}
-
 /** Evergreen: one big gauge for the year, and the biggest categories under it. */
 function YearGauges({ months, categories, p, money }: { months: YearMonth[]; categories: CategoryYear[]; p: Palette; money: Money }) {
   const planned = months.reduce((s, m) => s + (m.exists ? m.planned : 0), 0);
@@ -392,55 +242,6 @@ function YearGauges({ months, categories, p, money }: { months: YearMonth[]; cat
       </ChartCard>
       <CategoryGauges rows={categories.map((c2) => ({ name: c2.name, planned: c2.plannedToDate, spent: c2.spentPlanned }))} title={tr('Each category so far this year')} p={p} money={money} />
     </>
-  );
-}
-
-/** Forest: every day of the year, shaded by everyday spending. */
-function YearHeatmap({ year, allMonths, p, money }: { year: number; allMonths: MonthRecord[]; p: Palette; money: Money }) {
-  const w = useChartWidth();
-  const rows = Array.from({ length: 12 }, (_, i) => {
-    const id = `${year}-${String(i + 1).padStart(2, '0')}`;
-    const m = allMonths.find((x) => x.id === id);
-    const first = new Date(year, i, 1);
-    const count = new Date(year, i + 1, 0).getDate();
-    const spent = new Array(count).fill(0) as number[];
-    if (m) {
-      for (const d of everydaySpending(m, { start: first, end: new Date(year, i, count) })) spent[d.date.getDate() - 1] = d.spent;
-    }
-    return { id, spent, exists: !!m };
-  });
-  const values = rows.flatMap((r) => r.spent).filter((v) => v > 0).sort((a, b) => a - b);
-  // Shade by rank, so one huge day doesn't wash the rest out.
-  const cap = values[Math.floor(values.length * 0.9)] ?? 1;
-  const labelW = 16;
-  const gap = 2;
-  const cell = (w - labelW - gap * 30) / 31;
-  const todayKey = toDateKey(new Date());
-  const total = values.reduce((s, v) => s + v, 0);
-  const days = values.length;
-  return (
-    <ChartCard title={tr('Every day of {year}', { year })} caption={days ? tr('{n} days with everyday spending · {amount} a day on those days', { n: days, amount: money(total / days) }) : undefined} p={p}>
-      <View>
-        {rows.map((r) => (
-          <View key={r.id} style={[styles.heatRow, { marginBottom: gap }]}>
-            <Text style={[styles.tiny, { width: labelW, color: p.textTertiary }]}>{monthLetter(r.id)}</Text>
-            <Svg width={w - labelW} height={cell}>
-              {r.spent.map((v, d) => {
-                const key = `${r.id}-${String(d + 1).padStart(2, '0')}`;
-                const future = key > todayKey;
-                const level = v <= 0 ? 0 : 0.3 + 0.7 * Math.min(1, v / cap);
-                return <Rect key={d} x={d * (cell + gap)} y={0} width={cell} height={cell} rx={2} fill={future || !r.exists ? fade(p.fill, 0.4) : level === 0 ? p.fill : fade(p.accent, level)} />;
-              })}
-            </Svg>
-          </View>
-        ))}
-      </View>
-      <View style={[styles.legendRow, { alignItems: 'center' }]}>
-        <Text style={[styles.tiny, { color: p.textTertiary }]}>{tr('Less')}</Text>
-        {[0, 0.35, 0.6, 1].map((l) => <View key={l} style={[styles.swatch, { backgroundColor: l === 0 ? p.fill : fade(p.accent, l) }]} />)}
-        <Text style={[styles.tiny, { color: p.textTertiary }]}>{tr('More')}</Text>
-      </View>
-    </ChartCard>
   );
 }
 
