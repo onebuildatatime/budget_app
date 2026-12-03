@@ -14,6 +14,8 @@ import { GoalFormSheet } from './GoalsScreen';
 import { cleanAmountInput, toAmount } from './CategorySheet';
 import { SwipeToDelete } from '../ui/SwipeToDelete';
 import { deleteWithUndo } from '../ui/deleteWithUndo';
+import { lineKey } from '../logic/carryLines';
+import { categoryIdentity } from '../logic/yearInsights';
 import { tr } from '../i18n';
 import { usualSubcategory } from '../logic/smart';
 
@@ -95,7 +97,10 @@ export function CategoryScreen({
   };
 
   /** Removes a subcategory with its budget and goal link; its transactions stay in the category. */
-  const deleteSubcategory = (name: string) =>
+  const deleteSubcategory = (name: string) => {
+    // Remembered, so last month's line isn't carried back in.
+    const store = useBudgetStore.getState();
+    store.updateSettings({ tidySkip: [...(store.settings.tidySkip ?? []), lineKey(monthId, categoryIdentity(category), name)].slice(-500) });
     deleteWithUndo(name, (s) => {
       const { [name]: _budget, ...budgets } = category.subcategoryBudgets ?? {};
       const { [name]: _goal, ...links } = category.subcategoryGoals ?? {};
@@ -114,6 +119,7 @@ export function CategoryScreen({
         ),
       };
     });
+  };
   /** Sets a subcategory's own budget; 0 removes it. */
   const setSubBudget = (name: string, amount: number) => {
     const { [name]: _old, ...rest } = category.subcategoryBudgets ?? {};
