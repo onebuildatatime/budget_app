@@ -20,7 +20,8 @@ import {
 import { appLocale } from '../logic/locale';
 import { applyRebalance, foldSuggestion, rebalance, type Fold, type Rebalance } from '../logic/rebalance';
 import { combineInAllMonths } from '../logic/sameCategory';
-import { fillUsualLines, monthUnbudgeted, type UnbudgetedLine } from '../logic/lineBudgets';
+import { applyRaises, yearRaises } from '../logic/yearPlan';
+import { fillUsualLines, monthUnbudgeted, noLineKey, type UnbudgetedLine } from '../logic/lineBudgets';
 import { categoryIdentity } from '../logic/yearInsights';
 import { budgetMonthFor } from '../logic/period';
 import { triggerHaptic } from '../utils/haptics';
@@ -72,7 +73,7 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
       plan: plan && !skip?.includes(planKey!) ? { ...plan, key: planKey! } : null,
       fold: foldSuggestion(months, monthId, skip),
       // Lines with no budget yet (after an import), for the month under way or ahead.
-      lines: compareMonthIds(monthId, budgetMonthFor()) >= 0 ? monthUnbudgeted(months, monthId) : [],
+      lines: compareMonthIds(monthId, budgetMonthFor()) >= 0 ? monthUnbudgeted(months, monthId, skip) : [],
     };
   }, [months, monthId, skip]);
 
@@ -290,46 +291,97 @@ function monthReview(months: MonthRecord[], monthId: string) {
   return { over: over.map((r) => ({ name: r.c.name, by: r.by, saving: saving(r.c) })), under: under.map((r) => ({ name: r.c.name, by: r.by, saving: saving(r.c) })), suggest };
 }
 
-/** Plans next year's empty months from history: each category gets what it usually took in that month. */
+/**
+ * Plans next year from this one: its empty months start as a copy of the latest lived month. Categories that cost
+ * more than planned all year can start at what they really cost instead, so the new year doesn't begin over budget.
+ */
 function YearPlanCard({ year, p }: { year: number; p: Palette }) {
   const months = useBudgetStore((s) => s.months);
   const code = useBudgetStore((s) => s.preferences.currencyCode);
+  const money = (n: number) => currencyWhole(n, code);
+  const [real, setReal] = useState(true);
   // The budget to start from: the latest month with real spending, which is the plan you actually live by.
   const source = useMemo(
     () => [...months].filter((m) => m.categories.length && m.transactions.length).sort((a, b) => compareMonthIds(b.id, a.id))[0],
     [months],
   );
-  const empty = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`).filter((id) => {
+  // Only categories that carry on into the new year (a finished repayment isn't planned again).
+  const raises = useMemo(
+    () => (source ? yearRaises(months, year - 1, budgetMonthFor()).filter((r) => source.categories.some((c) => categoryIdentity(c) === r.identity)) : []),
+    [months, year, source],
+  );
+  const ids = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+  const empty = ids.filter((id) => {
     const existing = months.find((x) => x.id === id);
     return !existing || (existing.categories.length === 0 && existing.transactions.length === 0);
   });
-  if (!source || !empty.length) return null; // nothing left to plan
+  // Months of that year already planned but not yet lived, which a raise can still reach.
+  const ahead = ids.filter((id) => !empty.includes(id) && months.some((m) => m.id === id && m.transactions.length === 0));
+  const pending = applyRaises(months, ahead, raises).some((m, i) => m !== months[i]);
+  if (!source || (!empty.length && !pending)) return null; // nothing left to plan
+  const use = real && raises.length > 0;
   const each = getTotalPlanned(source);
+  const extra = raises.reduce((s, r) => s + Math.max(0, r.to - (source.categories.find((c) => categoryIdentity(c) === r.identity)?.planned ?? 0)), 0);
+  const done = (message: string, before: typeof months) => {
+    triggerHaptic('success');
+    useToast.getState().show(message, 'success', { label: tr('Undo'), run: () => useBudgetStore.getState().updateState({ months: before }) });
+  };
   const apply = () => {
     const state = useBudgetStore.getState();
     const before = state.months;
     let next = state.months;
     for (const id of empty) next = [...next.filter((x) => x.id !== id), { ...copyMonth(source, id, false, state.goals), recurringPending: true }];
+    if (use) next = applyRaises(next, [...empty, ...ahead], raises);
     state.updateState({ months: [...next].sort((a, b) => compareMonthIds(a.id, b.id)) });
-    triggerHaptic('success');
-    useToast.getState().show(trn(empty.length, '{n} month planned', '{n} months planned'), 'success', {
-      label: tr('Undo'),
-      run: () => useBudgetStore.getState().updateState({ months: before }),
-    });
+    done(trn(empty.length, '{n} month planned', '{n} months planned'), before);
+  };
+  const update = () => {
+    const before = useBudgetStore.getState().months;
+    useBudgetStore.getState().updateState({ months: applyRaises(before, ahead, raises) });
+    done(tr('{year}’s plan updated', { year }), before);
   };
   return (
     <Card p={p} icon="layers" title={tr('Plan {year} ahead', { year })}>
-      <Text style={[t.caption, { color: p.textSecondary }]}>
-        {tr('Each month starts as a copy of your {month} budget ({amount}), so it fits your income. Adjust any month later.', { month: getMonthLabel(source.id, appLocale()), amount: currencyWhole(each, code) })}
-      </Text>
-      <Pressable
-        onPress={apply}
-        style={({ pressed }) => [styles.planButton, { backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]}
-        accessibilityRole="button"
-      >
-        <Feather name="zap" size={16} color={p.onAccent} />
-        <Text style={[t.bodyStrong, { color: p.onAccent }]}>{trn(empty.length, 'Plan {n} month', 'Plan {n} months')}</Text>
-      </Pressable>
+      {raises.length > 0 && (
+        <>
+          <Text style={[t.body, { color: p.text }]}>
+            {trn(raises.length, 'In {last}, {n} category cost more than planned, on average:', 'In {last}, {n} categories cost more than planned, on average:', { last: year - 1 })}
+          </Text>
+          {raises.map((r) => (
+            <Row key={r.identity} p={p} left={r.name} sub={tr('Planned {planned} a month, really {spent}', { planned: money(r.planned), spent: money(r.spent) })} right={money(r.to)} tone="warning" />
+          ))}
+        </>
+      )}
+      {empty.length > 0 ? (
+        <>
+          {raises.length > 0 && (
+            <View style={styles.choice}>
+              <Pressable onPress={() => setReal(true)} style={[styles.choiceButton, { borderColor: real ? p.accent : p.hairline, backgroundColor: real ? p.fill : 'transparent' }]} accessibilityRole="radio" accessibilityState={{ selected: real }}>
+                <Text style={[t.caption, { color: real ? p.text : p.textSecondary, fontWeight: '700' }]}>{tr('What you really spend')}</Text>
+                <Text style={[t.caption, { color: p.textTertiary }]}>{tr('{amount} a month', { amount: money(each + extra) })}</Text>
+              </Pressable>
+              <Pressable onPress={() => setReal(false)} style={[styles.choiceButton, { borderColor: !real ? p.accent : p.hairline, backgroundColor: !real ? p.fill : 'transparent' }]} accessibilityRole="radio" accessibilityState={{ selected: !real }}>
+                <Text style={[t.caption, { color: !real ? p.text : p.textSecondary, fontWeight: '700' }]}>{tr('As {month}', { month: getMonthLabel(source.id, appLocale()) })}</Text>
+                <Text style={[t.caption, { color: p.textTertiary }]}>{tr('{amount} a month', { amount: money(each) })}</Text>
+              </Pressable>
+            </View>
+          )}
+          <Text style={[t.caption, { color: p.textSecondary }]}>
+            {use
+              ? tr('Each month starts as a copy of {month}, with these categories at what they really cost. That’s {extra} more a month, so check it fits your income.', { month: getMonthLabel(source.id, appLocale()), extra: money(extra) })
+              : tr('Each month starts as a copy of your {month} budget ({amount}), so it fits your income. Adjust any month later.', { month: getMonthLabel(source.id, appLocale()), amount: money(each) })}
+          </Text>
+          <Pressable onPress={apply} style={({ pressed }) => [styles.planButton, { backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
+            <Feather name="zap" size={16} color={p.onAccent} />
+            <Text style={[t.bodyStrong, { color: p.onAccent }]}>{trn(empty.length, 'Plan {n} month', 'Plan {n} months')}</Text>
+          </Pressable>
+        </>
+      ) : (
+        <Pressable onPress={update} style={({ pressed }) => [styles.planButton, { backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
+          <Feather name="trending-up" size={16} color={p.onAccent} />
+          <Text style={[t.bodyStrong, { color: p.onAccent }]}>{tr('Use these in {year}’s plan', { year })}</Text>
+        </Pressable>
+      )}
     </Card>
   );
 }
@@ -419,32 +471,61 @@ function RebalanceCard({ plan, monthId, p, money }: { plan: Rebalance & { key: s
   );
 }
 
-/** After an import, lines often have no budget: one place to check them all and give each what it usually costs. */
+/**
+ * After an import, lines often have no budget: one place to check them. Each line can get what it usually costs, or
+ * be marked as needing no budget, so it isn't asked about again; or all of them at once.
+ */
 function LinesCard({ monthId, lines, p, money }: { monthId: string; lines: { category: Category; lines: UnbudgetedLine[] }[]; p: Palette; money: (n: number) => string }) {
-  const useAll = () => {
+  const fill = (entries: [Category, UnbudgetedLine[]][], message: string) => {
     const before = useBudgetStore.getState().months;
-    const fill = new Map(lines.map((x) => [categoryIdentity(x.category), x.lines]));
-    useBudgetStore.getState().updateState({ months: fillUsualLines(before, monthId, fill) });
+    const map = new Map(entries.map(([c, l]) => [categoryIdentity(c), l]));
+    useBudgetStore.getState().updateState({ months: fillUsualLines(before, monthId, map) });
     triggerHaptic('success');
-    useToast.getState().show(tr('Lines budgeted'), 'success', { label: tr('Undo'), run: () => useBudgetStore.getState().updateState({ months: before }) });
+    useToast.getState().show(message, 'success', { label: tr('Undo'), run: () => useBudgetStore.getState().updateState({ months: before }) });
   };
+  const useAll = () => fill(lines.map((x) => [x.category, x.lines]), tr('Lines budgeted'));
+  const useOne = (c: Category, l: UnbudgetedLine) => fill([[c, [l]]], tr('{name}: {amount} a month', { name: l.name, amount: money(l.usual) }));
+  const noBudget = (c: Category, l: UnbudgetedLine) => {
+    const key = noLineKey(c, l.name);
+    dismiss(key);
+    triggerHaptic('light');
+    useToast.getState().show(tr('{name} won’t be asked about again', { name: l.name }), 'success', {
+      label: tr('Undo'),
+      run: () => {
+        const s = useBudgetStore.getState();
+        s.updateSettings({ tidySkip: (s.settings.tidySkip ?? []).filter((k) => k !== key) });
+      },
+    });
+  };
+  const count = lines.reduce((s, x) => s + x.lines.length, 0);
   return (
     <Card p={p} icon="list" title={tr('Check {month}’s plan', { month: getMonthLabel(monthId, appLocale()) })}>
-      <Text style={[t.body, { color: p.text }]}>{tr('These lines have no budget of their own yet. Give each what it usually costs, here and in the months after?')}</Text>
+      <Text style={[t.body, { color: p.text }]}>{tr('These lines have no budget of their own yet. Give each what it usually costs, here and in the months after, or say it doesn’t need one.')}</Text>
       {lines.map((x) => (
-        <Row
-          key={x.category.id}
-          p={p}
-          left={x.category.name}
-          sub={x.lines.map((l) => `${l.name} ${money(l.usual)}`).join(' · ')}
-          right={money(x.lines.reduce((s, l) => s + l.usual, 0))}
-        />
+        <View key={x.category.id} style={{ gap: space.xs }}>
+          <Text style={[t.caption, { color: p.textSecondary, fontWeight: '600', marginTop: space.sm }]}>{x.category.name}</Text>
+          {x.lines.map((l) => (
+            <View key={l.name} style={[styles.lineRow, { borderColor: p.hairline }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[t.body, { color: p.text }]} numberOfLines={1}>{l.name}</Text>
+                <Text style={[t.caption, { color: p.textTertiary }]}>{tr('Usually {amount}', { amount: money(l.usual) })}</Text>
+              </View>
+              <Pressable onPress={() => noBudget(x.category, l)} hitSlop={6} style={styles.lineAction} accessibilityRole="button" accessibilityLabel={tr('{name} needs no budget', { name: l.name })}>
+                <Text style={[t.caption, { color: p.textSecondary, fontWeight: '600' }]}>{tr('No budget')}</Text>
+              </Pressable>
+              <Pressable onPress={() => useOne(x.category, l)} hitSlop={6} style={({ pressed }) => [styles.lineAction, styles.lineSet, { backgroundColor: pressed ? p.fill : 'transparent', borderColor: p.accent }]} accessibilityRole="button" accessibilityLabel={tr('Budget {amount} for {name}', { name: l.name, amount: money(l.usual) })}>
+                <Text style={[t.caption, { color: p.accent, fontWeight: '700' }]}>{tr('Set {amount}', { amount: money(l.usual) })}</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
       ))}
-      <Pressable onPress={useAll} style={({ pressed }) => [styles.planButton, { backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
-        <Feather name="check" size={16} color={p.onAccent} />
-        <Text style={[t.bodyStrong, { color: p.onAccent }]}>{tr('Use the usual amounts')}</Text>
-      </Pressable>
-      <Text style={[t.caption, { color: p.textSecondary }]}>{tr('To set them yourself, open the category from Home.')}</Text>
+      {count > 1 && (
+        <Pressable onPress={useAll} style={({ pressed }) => [styles.planButton, { backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
+          <Feather name="check" size={16} color={p.onAccent} />
+          <Text style={[t.bodyStrong, { color: p.onAccent }]}>{tr('Set all to the usual amounts')}</Text>
+        </Pressable>
+      )}
     </Card>
   );
 }
@@ -553,6 +634,11 @@ const styles = StyleSheet.create({
   stepButton: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.sm },
   notNow: { paddingHorizontal: space.sm, minHeight: 44, justifyContent: 'center' },
+  choice: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
+  choiceButton: { flex: 1, borderWidth: 1, borderRadius: 12, padding: space.sm, gap: 2 },
+  lineRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs, borderTopWidth: StyleSheet.hairlineWidth },
+  lineAction: { minHeight: 36, paddingHorizontal: space.sm, justifyContent: 'center' },
+  lineSet: { borderWidth: 1, borderRadius: 10 },
   planButton: { marginTop: space.sm, minHeight: 46, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
 });
 
@@ -571,7 +657,7 @@ export function useAttention(monthId: string): string[] {
     if (plan && !skip?.includes(planKey!)) {
       lines.push(plan.raise.length ? tr('Rebalance your budget') : plan.unmet[0] ? tr('{name} usually needs more than planned', { name: plan.unmet[0].name }) : tr('Rebalance your budget'));
     }
-    const open = compareMonthIds(monthId, budgetMonthFor()) >= 0 ? monthUnbudgeted(months, monthId).length : 0;
+    const open = compareMonthIds(monthId, budgetMonthFor()) >= 0 ? monthUnbudgeted(months, monthId, skip).length : 0;
     if (open) lines.push(trn(open, '{n} category has lines without a budget', '{n} categories have lines without a budget'));
     const fold = foldSuggestion(months, monthId, skip);
     if (fold) lines.push(tr('{from} is hardly used', { from: fold.drop.name }));

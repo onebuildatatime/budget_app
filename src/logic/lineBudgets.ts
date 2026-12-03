@@ -4,19 +4,22 @@ import { categoryIdentity } from './yearInsights';
 
 export type UnbudgetedLine = { name: string; usual: number };
 
+/** A line someone said needs no budget of its own: it isn't asked about again, in any month. */
+export const noLineKey = (category: Category, name: string) => `noline:${categoryIdentity(category)}:${name.trim().toLowerCase()}`;
+
 /** A category's lines with no budget of their own that usually cost something (a month from a file, carried lines). */
-export function unbudgetedLines(months: MonthRecord[], monthId: string, category: Category): UnbudgetedLine[] {
+export function unbudgetedLines(months: MonthRecord[], monthId: string, category: Category, skip: string[] = []): UnbudgetedLine[] {
   return category.subcategories
-    .filter((name) => !((category.subcategoryBudgets?.[name] ?? 0) > 0))
+    .filter((name) => !((category.subcategoryBudgets?.[name] ?? 0) > 0) && !skip.includes(noLineKey(category, name)))
     .map((name) => ({ name, usual: usualSubcategory(months, name, monthId) ?? 0 }))
     .filter((x) => x.usual > 0);
 }
 
 /** Every category of a month with such lines. */
-export function monthUnbudgeted(months: MonthRecord[], monthId: string): { category: Category; lines: UnbudgetedLine[] }[] {
+export function monthUnbudgeted(months: MonthRecord[], monthId: string, skip: string[] = []): { category: Category; lines: UnbudgetedLine[] }[] {
   const month = months.find((m) => m.id === monthId);
   if (!month) return [];
-  return month.categories.map((category) => ({ category, lines: unbudgetedLines(months, monthId, category) })).filter((x) => x.lines.length > 0);
+  return month.categories.map((category) => ({ category, lines: unbudgetedLines(months, monthId, category, skip) })).filter((x) => x.lines.length > 0);
 }
 
 /**

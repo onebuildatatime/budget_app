@@ -37,3 +37,11 @@ test('lines without a budget get what they usually cost, here and after, leaving
   assert.deepEqual(out[3].categories[0].subcategoryBudgets, { Rent: 742 });
   assert.equal(out[1], months[1], 'the past is left alone');
 });
+
+test('a line marked as needing no budget is not asked about again, in any month', async () => {
+  const { monthUnbudgeted, noLineKey } = await import('../src/logic/lineBudgets');
+  const paid = (id: string, amount: number) => ({ id, categoryId: `c-${id.slice(0, 7)}`, subcategory: 'Gym', amount, note: '', happenedAt: `${id.slice(0, 7)}-05T12:00:00Z`, recurring: false });
+  const months = [{ ...month('2026-10', ['Gym']), transactions: [paid('2026-10a', 29.99)] }, { ...month('2026-11', ['Gym']), transactions: [paid('2026-11a', 29.99)] }, month('2026-12', ['Gym'])];
+  assert.equal(monthUnbudgeted(months, '2026-12').length, 1);
+  assert.deepEqual(monthUnbudgeted(months, '2026-12', [noLineKey(months[2].categories[0], ' gym ')]), []);
+});
