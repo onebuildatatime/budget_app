@@ -110,3 +110,11 @@ test('an amount alone suggests the category it usually goes to', async () => {
   const busy = { ...nov, transactions: [...nov.transactions, t('7', 'f', 5, '2026-11-03')] };
   assert.deepEqual(categoriesByUse([oct, busy], busy).map((c) => c.id), ['f', 'g']);
 });
+
+test('the add sheet offers subcategories the category had in recent months', async () => {
+  const { subcategoriesWithHistory } = await import('../src/logic/smart');
+  const m = (id: string, subs: string[]): MonthRecord => ({ ...month(id, 10), categories: [cat(`rec-${id}`, 'Recurring', 900, subs)] });
+  const nov = m('2026-11', ['Rent', 'Insurance', 'Gym']);
+  const dec = m('2026-12', ['Gym', 'Transport']);
+  assert.deepEqual(subcategoriesWithHistory([nov, dec], dec, 'rec-2026-12'), ['Gym', 'Transport', 'Rent', 'Insurance']);
+});

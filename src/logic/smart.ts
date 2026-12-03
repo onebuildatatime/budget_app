@@ -417,3 +417,23 @@ export function categoriesByUse(months: MonthRecord[], month: MonthRecord): Cate
     .sort((a, b) => b.n - a.n || a.i - b.i)
     .map((x) => x.c);
 }
+
+/**
+ * A category's subcategories for the add sheet: this month's own, then the ones it had in the last three months
+ * (a month made from a file may list only the lines it planned, so "Rent" would otherwise vanish).
+ */
+export function subcategoriesWithHistory(months: MonthRecord[], month: MonthRecord, categoryId: string | undefined): string[] {
+  const category = month.categories.find((c) => c.id === categoryId);
+  if (!category) return [];
+  const names = [...category.subcategories];
+  const seen = new Set(names.map((s) => s.toLowerCase()));
+  const identity = categoryIdentity(category);
+  const from = addMonthId(month.id, -3);
+  const earlier = months.filter((m) => m.id >= from && m.id < month.id).sort((a, b) => b.id.localeCompare(a.id));
+  for (const m of earlier) {
+    const same = m.categories.find((c) => categoryIdentity(c) === identity);
+    if (!same) continue;
+    for (const s of same.subcategories) if (!seen.has(s.toLowerCase())) (seen.add(s.toLowerCase()), names.push(s));
+  }
+  return names;
+}

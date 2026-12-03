@@ -8,9 +8,9 @@ import { budgetAlert } from '../logic/alerts';
 import { useToast } from '../ui/Toast';
 import { clampToPeriod, addDays, isoForDay, monthPeriod, sameDay, tripPeriod } from '../logic/period';
 import { tagLabel, transactionTags } from '../logic/yearInsights';
-import { categoriesByUse, favourites, guessByAmount, learnCategories, suggestCategory } from '../logic/smart';
+import { categoriesByUse, favourites, guessByAmount, learnCategories, subcategoriesWithHistory, suggestCategory } from '../logic/smart';
 import { categoryIdentity } from '../logic/yearInsights';
-import { createId, currency, INCOME_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID, type Transaction } from '../../budgetModel';
+import { createId, currency, INCOME_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID, type Category, type Transaction } from '../../budgetModel';
 import { triggerHaptic } from '../utils/haptics';
 import type { ExpenseDraft } from '../logic/links';
 import { usePalette, type as t, space } from '../ui/theme';
@@ -113,7 +113,7 @@ export function AddTransactionSheet({
     }
   }, [visible, transaction, draft, accounts, periodKey]);
 
-  const subcategories = month?.categories.find((c) => c.id === categoryId)?.subcategories ?? [];
+  const subcategories = useMemo(() => (month ? subcategoriesWithHistory(months, month, categoryId) : []), [months, month, categoryId]);
   const suggestion = useMemo(
     () => (kind === 'expense' && !editing && month && note.trim() ? suggestCategory(note, month, learned) : null),
     [kind, editing, month, note, learned],
@@ -171,6 +171,14 @@ export function AddTransactionSheet({
     });
   };
 
+  /** A subcategory picked from an earlier month joins this month's category. */
+  const withSubcategory = (categories: Category[], tx?: Transaction) =>
+    !tx?.subcategory
+      ? categories
+      : categories.map((c) =>
+          c.id === tx.categoryId && !c.subcategories.some((s) => s.toLowerCase() === tx.subcategory!.toLowerCase()) ? { ...c, subcategories: [...c.subcategories, tx.subcategory!] } : c,
+        );
+
   const writeTransactions = (
     update: (list: Transaction[]) => Transaction[],
     before?: Transaction,
@@ -179,7 +187,7 @@ export function AddTransactionSheet({
     if (!month) return;
     updateState({
       months: months.map((m) =>
-        m.id === month.id ? { ...m, transactions: update(m.transactions), updatedAt: Date.now() } : m,
+        m.id === month.id ? { ...m, categories: withSubcategory(m.categories, after), transactions: update(m.transactions), updatedAt: Date.now() } : m,
       ),
       goals: applyGoalContribution(goals, month.categories, before, after),
     });
