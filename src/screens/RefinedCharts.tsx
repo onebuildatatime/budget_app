@@ -79,6 +79,8 @@ function Range({ id, rows, sun, title, caption, p, money, short, compact = false
   const jitter = (i: number, k: number) => (((i * 37 + k * 17) % 11) - 5) * 0.9;
   const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
   const over = rows.filter((r) => r.planned > 0 && isOver(r.spent, r.planned));
+  // The year names only its three furthest-over months; twelve exact amounts would crowd the ridge.
+  const named = new Set(compact ? [...over].sort((a, b) => b.spent - b.planned - (a.spent - a.planned)).slice(0, 3).map((r) => r.name) : rows.map((r) => r.name));
   // Taller peaks drawn first, so smaller ones stand in front of them.
   const order = rows.map((r, i) => ({ r, i })).sort((a, b) => b.r.spent - a.r.spent);
   const sunY = lerp(top + 6, ground - 6, sun);
@@ -157,7 +159,7 @@ function Range({ id, rows, sun, title, caption, p, money, short, compact = false
           return (
             <G key={`label-${r.name}`}>
               <SvgText x={cx} y={ground + 15} textAnchor="middle" fill="#C9CED2" fontSize={compact ? 9 : 10}>{short(r)}</SvgText>
-              <SvgText x={compact && i === 0 ? 2 : compact && i === n - 1 ? W - 2 : cx} y={ground + 29 + (compact && i % 2 ? 11 : 0)} textAnchor={compact && i === 0 ? 'start' : compact && i === n - 1 ? 'end' : 'middle'} fill={out ? '#FF9C90' : '#F5F0EA'} fontSize={compact ? 8.5 : 10} fontWeight="700">{value}</SvgText>
+              {named.has(r.name) && <SvgText x={compact && i === 0 ? 2 : compact && i === n - 1 ? W - 2 : cx} y={ground + 29 + (compact && i % 2 ? 11 : 0)} textAnchor={compact && i === 0 ? 'start' : compact && i === n - 1 ? 'end' : 'middle'} fill={out ? '#FF9C90' : '#F5F0EA'} fontSize={compact ? 8.5 : 10} fontWeight="700">{value}</SvgText>}
             </G>
           );
         })}
