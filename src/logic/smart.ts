@@ -1,5 +1,6 @@
 import { compareMonthIds, transactionLabel, type Category, type MonthRecord } from '../../budgetModel';
 import { categoryIdentity } from './yearInsights';
+import { goalIdFor } from './goals';
 import { daysLeftInPeriod, monthPeriod } from './period';
 
 /**
@@ -238,8 +239,19 @@ export function unusualPayments(months: MonthRecord[], fromMonth: string) {
     return new Set(similar.map((x) => x.monthId)).size >= 3;
   };
   for (const l of lines) groups.set(group(l), [...(groups.get(group(l)) ?? []), l.amount]);
+  // Planned, not unusual: a payment of exactly its line's budget (Styling €166) or one paying into a goal.
+  const planned = new Set<string>();
+  for (const m of months) {
+    if (m.id < fromMonth) continue;
+    const byId = new Map(m.categories.map((c) => [c.id, c]));
+    for (const tx of m.transactions) {
+      const c = byId.get(tx.categoryId);
+      const line = c && tx.subcategory ? c.subcategoryBudgets?.[tx.subcategory] : undefined;
+      if ((line !== undefined && Math.abs(line - tx.amount) < 0.005) || goalIdFor(c, tx)) planned.add(tx.id);
+    }
+  }
   return lines
-    .filter((l) => l.monthId >= fromMonth)
+    .filter((l) => l.monthId >= fromMonth && !planned.has(l.id))
     .map((l) => {
       const all = groups.get(group(l)) ?? [];
       const usual = median(all);
