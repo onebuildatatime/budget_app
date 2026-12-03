@@ -23,6 +23,8 @@ export type HeroData = {
   income?: number;
   unassigned?: number;
   daysLeft: number | null;
+  /** Day-to-day money only (no bills, saving or planned payments), for the pace. */
+  pace?: { spent: number; planned: number };
   /** How far through the period today is, 0–1, or null outside it. */
   progress: number | null;
   /** Extra caption lines: conversion, trip status, money per day. */
@@ -80,8 +82,9 @@ export function HomeHero({ layout, data }: { layout: HomeLayout['hero']; data: H
   }
 
   if (layout === 'pace') {
-    const expected = data.progress !== null ? data.planned * data.progress : null;
-    const under = expected !== null ? expected - data.spent : null;
+    const pace = data.pace ?? { spent: data.spent, planned: data.planned };
+    const expected = data.progress !== null && pace.planned > 0 ? pace.planned * data.progress : null;
+    const under = expected !== null ? expected - pace.spent : null;
     return (
       <View style={[styles.card, { backgroundColor: p.hero, borderColor: p.heroBorder }]}>
         <View style={styles.between}>
@@ -302,8 +305,11 @@ export function CategoryRows({
   onOpen,
   onPin,
   pinned,
+  paceRatio,
 }: {
   summaries: CategorySummary[];
+  /** Each category's day-to-day share spent (null: bills or planned payments only), for "Ahead of pace". */
+  paceRatio?: Map<string, number | null>;
   layout: HomeLayout;
   progress: number | null;
   currencyCode: string;
@@ -319,7 +325,8 @@ export function CategoryRows({
     // Red only when clearly over; a euro or two over shows as a warning.
     const over = !noBudget && isOver(s.spent, s.category.planned);
     const slightly = !noBudget && !over && s.left < -0.005;
-    const ahead = layout.paceMarker && progress !== null && !over && s.ratio > progress + 0.15;
+    const everyday = paceRatio ? paceRatio.get(s.category.id) ?? null : s.ratio;
+    const ahead = layout.paceMarker && progress !== null && !over && everyday !== null && everyday > progress + 0.15;
     // Where this category ends the month at its current pace, when that's clearly over its budget.
     const leftLabel = noBudget ? tr('No budget set yet') : over ? tr('{amount} over', { amount: money(-s.left) }) : slightly ? tr('{amount} over', { amount: money(-s.left) }) : tr('{amount} left', { amount: money(s.left) });
     const tint = iconTints(p)[index % 3];

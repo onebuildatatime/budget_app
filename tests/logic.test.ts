@@ -350,3 +350,18 @@ test('daily plan leaves planned payments out of day-to-day spending', async () =
   assert.equal(plan.days[0], 12, 'the rent-sized payment and the planned cleaning are not day-to-day spending');
   assert.equal(Math.round(plan.baseAllowance * 30), 800 - 382, 'the daily share is what is left after them');
 });
+
+test('pace counts day-to-day money only: bills, savings and planned payments are left out', async () => {
+  const { everydayPace } = await import('../src/logic/daily');
+  const c = (id: string, name: string, planned: number, extra = {}) => ({ id, name, planned, subcategories: [], bucket: 'wants' as const, themeId: 'citrus' as const, recurring: false, ...extra });
+  const tx = (id: string, categoryId: string, amount: number) => ({ id, categoryId, amount, note: '', happenedAt: '2026-12-01T12:00:00Z', recurring: false });
+  const month = {
+    id: '2026-12', currencyCode: 'EUR' as const, monthlyLimit: '0', updatedAt: 0,
+    categories: [c('e', 'Events', 270), c('l', 'Lifestyle', 432.56), c('r', 'Recurring', 936), c('s', 'Savings', 193, { bucket: 'savings' })],
+    transactions: [tx('1', 'e', 120), tx('2', 'e', 150), tx('3', 'l', 166), tx('4', 'l', 20), tx('5', 'r', 742), tx('6', 's', 193)],
+  };
+  const pace = everydayPace(month);
+  assert.deepEqual([pace.spent, pace.planned], [20, 266.56]);
+  assert.equal(pace.ratio.get('e'), null, 'Christmas and the anniversary paid in one go aren’t ahead of pace');
+  assert.equal(pace.ratio.get('r'), null);
+});

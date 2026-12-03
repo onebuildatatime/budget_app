@@ -114,3 +114,33 @@ export function dailyPlan(month: MonthRecord, period: Period, today = new Date()
     bills,
   };
 }
+
+/**
+ * Pace on day-to-day money only. Bills, saving and planned payments (rent, a fund contribution, Christmas paid on
+ * the 1st) are paid in one go, so counting them makes a month look ahead of pace when it isn't. Each category's
+ * `ratio` is its day-to-day share spent, or null when it has no day-to-day money (a bill or saving category, or one
+ * whose plan is all planned payments).
+ */
+export function everydayPace(month: MonthRecord): { spent: number; planned: number; ratio: Map<string, number | null> } {
+  const planned = plannedPayment(month);
+  const ratio = new Map<string, number | null>();
+  let totalSpent = 0;
+  let totalPlanned = 0;
+  for (const c of month.categories) {
+    const payments = month.transactions.filter((tx) => tx.kind !== 'income' && tx.categoryId === c.id);
+    const lumps = payments.filter(planned).reduce((sum, tx) => sum + tx.amount, 0);
+    const spent = payments.reduce((sum, tx) => sum + tx.amount, 0) - lumps;
+    const plan = c.planned - lumps;
+    // Bills by flag or by name, and a category spent exactly to plan (all paid, nothing day-to-day left), aren't pace.
+    const bills = c.recurring || c.bucket === 'savings' || /recurring|fixed|bills?\b|rent\b|subscriptions?/i.test(c.name);
+    const done = Math.abs(spent + lumps - c.planned) < 0.005;
+    if (bills || done || plan <= 0.005) {
+      ratio.set(c.id, null);
+      continue;
+    }
+    ratio.set(c.id, spent / plan);
+    totalSpent += spent;
+    totalPlanned += plan;
+  }
+  return { spent: Math.round(totalSpent * 100) / 100, planned: Math.round(totalPlanned * 100) / 100, ratio };
+}

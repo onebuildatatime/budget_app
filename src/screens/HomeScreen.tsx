@@ -20,7 +20,7 @@ import { MonthSwitcher } from '../ui/MonthSwitcher';
 import { BudgetPill } from '../ui/BudgetPill';
 import { appLocale } from '../logic/locale';
 import { tr, trn } from '../i18n';
-import { dailyPlan } from '../logic/daily';
+import { dailyPlan, everydayPace } from '../logic/daily';
 import { TodayHome } from './TodayHome';
 import { CategoryRows, HomeHero, type HeroData } from './HomeLayouts';
 import { looks } from '../ui/looks';
@@ -137,6 +137,7 @@ export function HomeScreen({
   }
 
   const summaries = getCategorySummaries(month);
+  const pace = everydayPace(month);
   const planned = getTotalPlanned(month);
   const spent = getTotalSpent(month);
   const left = planned - spent;
@@ -174,6 +175,7 @@ export function HomeScreen({
     income,
     unassigned: income === undefined ? undefined : income - planned,
     daysLeft,
+    pace: { spent: pace.spent, planned: pace.planned },
     progress: daysLeft === null ? null : (totalDays - daysLeft + 1) / totalDays,
     notes: [
       ...(trip && book?.conversion && planned > 0 ? [`≈ ${currency(Math.abs(left) * book.conversion.rate, book.conversion.currencyCode)}`] : []),
@@ -201,6 +203,7 @@ export function HomeScreen({
             onOpen={onOpenCategory}
             onPin={togglePin}
             pinned={pinnedIds}
+            paceRatio={pace.ratio}
           />
         )}
         {recent.length > 0 && (
