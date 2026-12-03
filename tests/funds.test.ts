@@ -19,3 +19,10 @@ test('a goal works as a sinking fund: what was spent from it comes off what’s 
   const state = normalizeBudgetAppState({ version: 5, goals: [styling], months: [] });
   assert.deepEqual(state?.goals[0].spends, styling.spends, 'payments from a fund survive saving and loading');
 });
+
+test('small amounts keep their cents, big ones are whole', async () => {
+  const { currencyWhole } = await import('../budgetModel');
+  assert.equal(currencyWhole(29.99, 'EUR', 'en-IE'), '€29.99');
+  assert.equal(currencyWhole(1079.6, 'EUR', 'en-IE'), '€1,080');
+  assert.equal(currencyWhole(30, 'EUR', 'en-IE'), '€30');
+});
