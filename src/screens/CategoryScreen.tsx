@@ -15,6 +15,7 @@ import { cleanAmountInput, toAmount } from './CategorySheet';
 import { SwipeToDelete } from '../ui/SwipeToDelete';
 import { deleteWithUndo } from '../ui/deleteWithUndo';
 import { lineKey } from '../logic/carryLines';
+import { fillUsualLines, unbudgetedLines } from '../logic/lineBudgets';
 import { categoryIdentity } from '../logic/yearInsights';
 import { tr } from '../i18n';
 import { usualSubcategory } from '../logic/smart';
@@ -225,30 +226,11 @@ export function CategoryScreen({
   };
 
   // Lines without a budget of their own (a month from a file, or lines carried over), with what each usually costs.
-  const unbudgeted = category.subcategories
-    .filter((name) => !((category.subcategoryBudgets?.[name] ?? 0) > 0))
-    .map((name) => ({ name, usual: usualSubcategory(months, name, monthId) ?? 0 }))
-    .filter((x) => x.usual > 0);
+  const unbudgeted = unbudgetedLines(months, monthId, category);
   const unbudgetedTotal = unbudgeted.reduce((sum, x) => sum + x.usual, 0);
   /** Gives each line without a budget what it usually costs, in this month and the ones after it. */
   const fillUsual = () => {
-    const identity = categoryIdentity(category);
-    updateState({
-      months: months.map((m) => {
-        if (m.id < monthId) return m;
-        let changed = false;
-        const categories = m.categories.map((c) => {
-          if (categoryIdentity(c) !== identity) return c;
-          const budgets = { ...(c.subcategoryBudgets ?? {}) };
-          for (const { name, usual } of unbudgeted) {
-            const line = c.subcategories.find((x) => x.toLowerCase() === name.toLowerCase());
-            if (line && !((budgets[line] ?? 0) > 0)) (budgets[line] = usual), (changed = true);
-          }
-          return changed ? { ...c, subcategoryBudgets: budgets } : c;
-        });
-        return changed ? { ...m, categories, updatedAt: Date.now() } : m;
-      }),
-    });
+    updateState({ months: fillUsualLines(months, monthId, new Map([[categoryIdentity(category), unbudgeted]])) });
     triggerHaptic('success');
   };
 

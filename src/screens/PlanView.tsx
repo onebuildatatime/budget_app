@@ -20,6 +20,8 @@ import {
 import { appLocale } from '../logic/locale';
 import { applyRebalance, foldSuggestion, rebalance, type Fold, type Rebalance } from '../logic/rebalance';
 import { combineInAllMonths } from '../logic/sameCategory';
+import { fillUsualLines, monthUnbudgeted, type UnbudgetedLine } from '../logic/lineBudgets';
+import { categoryIdentity } from '../logic/yearInsights';
 import { budgetMonthFor } from '../logic/period';
 import { triggerHaptic } from '../utils/haptics';
 import { useToast } from '../ui/Toast';
@@ -69,6 +71,8 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
     return {
       plan: plan && !skip?.includes(planKey!) ? { ...plan, key: planKey! } : null,
       fold: foldSuggestion(months, monthId, skip),
+      // Lines with no budget yet (after an import), for the month under way or ahead.
+      lines: compareMonthIds(monthId, budgetMonthFor()) >= 0 ? monthUnbudgeted(months, monthId) : [],
     };
   }, [months, monthId, skip]);
 
@@ -89,7 +93,8 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
-      {(!!data.review || data.unusual.length > 0 || incomeOff || changed.length > 0 || !!suggestions.plan || !!suggestions.fold) && <Group title={tr('Needs attention')} p={p} />}
+      {(!!data.review || data.unusual.length > 0 || incomeOff || changed.length > 0 || !!suggestions.plan || !!suggestions.fold || suggestions.lines.length > 0) && <Group title={tr('Needs attention')} p={p} />}
+      {suggestions.lines.length > 0 && <LinesCard monthId={monthId} lines={suggestions.lines} p={p} money={money} />}
       {suggestions.plan && <RebalanceCard plan={suggestions.plan} monthId={monthId} p={p} money={money} />}
       {suggestions.fold && <FoldCard fold={suggestions.fold} p={p} />}
       {income > 0 && planned > 0 && Math.abs(income - planned) >= 1 && (
@@ -380,7 +385,7 @@ function RebalanceCard({ plan, monthId, p, money }: { plan: Rebalance & { key: s
           {moves.length
             ? tr('{name} still usually needs {amount} more.', { name: u.name, amount: money(u.by) })
             : savings
-              ? tr('{name} usually takes {usual}, {amount} more than planned, and went over most months. Only savings has room to give.', { name: u.name, usual: money(u.usual), amount: money(u.by) })
+              ? tr('{name} usually takes {usual}, {amount} more than planned. Only savings has room.', { name: u.name, usual: money(u.usual), amount: money(u.by) })
               : tr('{name} usually takes {usual}, {amount} more than planned, and went over most months. No other category has room to give, so it needs more income or less spending.', { name: u.name, usual: money(u.usual), amount: money(u.by) })}
         </Text>
       ))}
@@ -410,6 +415,36 @@ function RebalanceCard({ plan, monthId, p, money }: { plan: Rebalance & { key: s
           <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Or raise {name} to {amount} and plan more than before', { name: short.name, amount: money(short.planned + need.by) })}</Text>
         </Pressable>
       )}
+    </Card>
+  );
+}
+
+/** After an import, lines often have no budget: one place to check them all and give each what it usually costs. */
+function LinesCard({ monthId, lines, p, money }: { monthId: string; lines: { category: Category; lines: UnbudgetedLine[] }[]; p: Palette; money: (n: number) => string }) {
+  const useAll = () => {
+    const before = useBudgetStore.getState().months;
+    const fill = new Map(lines.map((x) => [categoryIdentity(x.category), x.lines]));
+    useBudgetStore.getState().updateState({ months: fillUsualLines(before, monthId, fill) });
+    triggerHaptic('success');
+    useToast.getState().show(tr('Lines budgeted'), 'success', { label: tr('Undo'), run: () => useBudgetStore.getState().updateState({ months: before }) });
+  };
+  return (
+    <Card p={p} icon="list" title={tr('Check {month}’s plan', { month: getMonthLabel(monthId, appLocale()) })}>
+      <Text style={[t.body, { color: p.text }]}>{tr('These lines have no budget of their own yet. Give each what it usually costs, here and in the months after?')}</Text>
+      {lines.map((x) => (
+        <Row
+          key={x.category.id}
+          p={p}
+          left={x.category.name}
+          sub={x.lines.map((l) => `${l.name} ${money(l.usual)}`).join(' · ')}
+          right={money(x.lines.reduce((s, l) => s + l.usual, 0))}
+        />
+      ))}
+      <Pressable onPress={useAll} style={({ pressed }) => [styles.planButton, { backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
+        <Feather name="check" size={16} color={p.onAccent} />
+        <Text style={[t.bodyStrong, { color: p.onAccent }]}>{tr('Use the usual amounts')}</Text>
+      </Pressable>
+      <Text style={[t.caption, { color: p.textSecondary }]}>{tr('To set them yourself, open the category from Home.')}</Text>
     </Card>
   );
 }
@@ -536,6 +571,8 @@ export function useAttention(monthId: string): string[] {
     if (plan && !skip?.includes(planKey!)) {
       lines.push(plan.raise.length ? tr('Rebalance your budget') : plan.unmet[0] ? tr('{name} usually needs more than planned', { name: plan.unmet[0].name }) : tr('Rebalance your budget'));
     }
+    const open = compareMonthIds(monthId, budgetMonthFor()) >= 0 ? monthUnbudgeted(months, monthId).length : 0;
+    if (open) lines.push(trn(open, '{n} category has lines without a budget', '{n} categories have lines without a budget'));
     const fold = foldSuggestion(months, monthId, skip);
     if (fold) lines.push(tr('{from} is hardly used', { from: fold.drop.name }));
     const unusual = unusualPayments(months, addMonths(monthId, -2)).length;

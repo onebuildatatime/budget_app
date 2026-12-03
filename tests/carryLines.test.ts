@@ -24,3 +24,16 @@ test('a line the user removed stays removed', () => {
   const out = carryLines(months, '2026-12', new Set([lineKey('2026-12', '#recurring', 'Charity')]));
   assert.deepEqual(out[2].categories[0].subcategories, ['Rent']);
 });
+
+test('lines without a budget get what they usually cost, here and after, leaving set budgets alone', async () => {
+  const { monthUnbudgeted, fillUsualLines } = await import('../src/logic/lineBudgets');
+  const paid = (id: string, sub: string, amount: number) => ({ id, categoryId: `c-${id.slice(0, 7)}`, subcategory: sub, amount, note: '', happenedAt: `${id.slice(0, 7)}-05T12:00:00Z`, recurring: false });
+  const m = (id: string, budgets: Record<string, number>, tx: ReturnType<typeof paid>[] = []): MonthRecord => ({ ...month(id, ['Rent', 'Gym']), transactions: tx, categories: [{ ...month(id, ['Rent', 'Gym']).categories[0], subcategoryBudgets: budgets }] });
+  const months = [m('2026-10', {}, [paid('2026-10a', 'Rent', 742)]), m('2026-11', {}, [paid('2026-11a', 'Rent', 742)]), m('2026-12', { Gym: 30 }), m('2027-01', {})];
+  const open = monthUnbudgeted(months, '2026-12');
+  assert.deepEqual(open.map((x) => x.lines), [[{ name: 'Rent', usual: 742 }]]);
+  const out = fillUsualLines(months, '2026-12', new Map([['#recurring', open[0].lines]]));
+  assert.deepEqual(out[2].categories[0].subcategoryBudgets, { Gym: 30, Rent: 742 });
+  assert.deepEqual(out[3].categories[0].subcategoryBudgets, { Rent: 742 });
+  assert.equal(out[1], months[1], 'the past is left alone');
+});
