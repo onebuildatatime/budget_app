@@ -65,6 +65,7 @@ export function AddTransactionSheet({
   const [subcategory, setSubcategory] = useState<string | undefined>();
   /** A goal whose saved money pays for this (a sinking fund), instead of this month's budget. */
   const [fundId, setFundId] = useState<string | null>(null);
+  const [showFunds, setShowFunds] = useState(false);
   const [accountId, setAccountId] = useState<string | undefined>();
   const [date, setDate] = useState(() => new Date());
   const [recurring, setRecurring] = useState(false);
@@ -91,6 +92,7 @@ export function AddTransactionSheet({
     setConfirmDelete(false);
     setShowDatePicker(false);
     setFundId(null);
+    setShowFunds(false);
     setPicked(!!transaction || !!draft?.categoryId);
     setGuessed(null);
     setShowDetails(!!transaction && (!!transaction.note || !!transaction.recurring || !!transaction.subcategory || (accounts.length > 1 && !!transaction.accountId)));
@@ -359,7 +361,13 @@ export function AddTransactionSheet({
           </ScrollView>
         )}
 
-        {kind === 'expense' && !editing && !trip && goals.length > 0 && (
+        {kind === 'expense' && !editing && !trip && goals.length > 0 && !showFunds && (
+          <Pressable onPress={() => setShowFunds(true)} hitSlop={8} accessibilityRole="button" style={[styles.detailsToggle, { paddingVertical: 0 }]}>
+            <Feather name="target" size={13} color={p.accent} />
+            <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Pay from a fund')}</Text>
+          </Pressable>
+        )}
+        {kind === 'expense' && !editing && !trip && goals.length > 0 && showFunds && (
           <View style={{ gap: space.xs }}>
             <Text style={[t.caption, { color: p.textSecondary, paddingHorizontal: space.xl }]}>{tr('Paid from')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>

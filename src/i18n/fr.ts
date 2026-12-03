@@ -262,6 +262,7 @@ export const fr: Dictionary = {
   "Category": "Catégorie",
   "Categories": "Catégories",
   "Subcategories": "Sous-catégories",
+  "Pay from a fund": "Payer avec une cagnotte",
   "{saved} saved · {spent} spent from it": "{saved} épargné · {spent} dépensé",
   "Paid from {name}: {amount} left": "Payé avec {name} : reste {amount}",
   "Paid from": "Payé avec",
