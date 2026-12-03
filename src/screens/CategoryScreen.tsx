@@ -202,6 +202,34 @@ export function CategoryScreen({
     );
   };
 
+  // Lines without a budget of their own (a month from a file, or lines carried over), with what each usually costs.
+  const unbudgeted = category.subcategories
+    .filter((name) => !((category.subcategoryBudgets?.[name] ?? 0) > 0))
+    .map((name) => ({ name, usual: usualSubcategory(months, name, monthId) ?? 0 }))
+    .filter((x) => x.usual > 0);
+  const unbudgetedTotal = unbudgeted.reduce((sum, x) => sum + x.usual, 0);
+  /** Gives each line without a budget what it usually costs, in this month and the ones after it. */
+  const fillUsual = () => {
+    const identity = categoryIdentity(category);
+    updateState({
+      months: months.map((m) => {
+        if (m.id < monthId) return m;
+        let changed = false;
+        const categories = m.categories.map((c) => {
+          if (categoryIdentity(c) !== identity) return c;
+          const budgets = { ...(c.subcategoryBudgets ?? {}) };
+          for (const { name, usual } of unbudgeted) {
+            const line = c.subcategories.find((x) => x.toLowerCase() === name.toLowerCase());
+            if (line && !((budgets[line] ?? 0) > 0)) (budgets[line] = usual), (changed = true);
+          }
+          return changed ? { ...c, subcategoryBudgets: budgets } : c;
+        });
+        return changed ? { ...m, categories, updatedAt: Date.now() } : m;
+      }),
+    });
+    triggerHaptic('success');
+  };
+
   // The summary bar is split by subcategory, so it shows where the money went as well as how much.
   const scale = Math.max(category.planned, spent, 1);
   const segments = [...groups.map((g) => g.spent), unsortedSpent].filter((v) => v > 0);
@@ -287,6 +315,20 @@ export function CategoryScreen({
         >
           {tr('Subcategories')}
         </SectionLabel>
+
+        {unbudgeted.length > 0 && (
+          <View style={[styles.cardWrap, styles.card, { borderColor: p.hairline, backgroundColor: p.elevated, padding: space.lg, gap: space.sm }]}>
+            <Text style={[t.body, { color: p.text }]}>
+              {unbudgeted.length === 1
+                ? tr('{name} has no budget of its own yet. It usually costs {amount}.', { name: unbudgeted[0].name, amount: money(unbudgeted[0].usual) })
+                : tr('{n} lines have no budget of their own yet. What they usually cost comes to {amount}.', { n: unbudgeted.length, amount: money(unbudgetedTotal) })}
+            </Text>
+            <Pressable onPress={fillUsual} hitSlop={8} accessibilityRole="button" style={styles.inlineLink}>
+              <Feather name="check-circle" size={15} color={p.accent} />
+              <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Use the usual amounts')}</Text>
+            </Pressable>
+          </View>
+        )}
 
         {adding && (
           <View style={[styles.cardWrap, styles.card, styles.addRow, { borderColor: p.hairline, backgroundColor: p.elevated }]}>
