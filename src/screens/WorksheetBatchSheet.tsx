@@ -9,6 +9,7 @@ import { tr, trn } from '../i18n';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/primitives';
 import { usePalette, type as t, space } from '../ui/theme';
+import { backupBefore } from '../ui/safetyBackup';
 
 const monthName = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 15).toLocaleDateString(appLocale(), { month: 'long', year: 'numeric' });
 
@@ -34,6 +35,7 @@ export function WorksheetBatchSheet({ files, onClose, onImported, createBudget =
       if (!intoCurrent && !name.trim()) throw new Error(tr('Enter a name.'));
       const state = useBudgetStore.getState();
       const fresh = planWorksheetMonths(files, intoCurrent ? state.months : [], currency, chosen);
+      if (intoCurrent) backupBefore('import');
       const count = fresh.reduce((sum, plan) => sum + (plan.skipped ? 0 : plan.rows.length), 0);
       if (intoCurrent) state.updateState({ months: applyWorksheetMonths(state.months, fresh, currency) });
       else {

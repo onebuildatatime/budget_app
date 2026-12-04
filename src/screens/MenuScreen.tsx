@@ -6,7 +6,8 @@ import { currency, currencyOptions, getMonthLabel } from '../../budgetModel';
 import { buildBackup, parseBackup, transactionsCsv, type BackupData } from '../logic/backup';
 import { materializeBooks } from '../logic/books';
 import { exportYearFile } from '../logic/yearFile';
-import { pickTextFile, shareTextFile } from '../logic/files';
+import { listBackups, pickTextFile, readBackupFile, shareTextFile, type BackupEntry } from '../logic/files';
+import { backupBefore } from '../ui/safetyBackup';
 import { formatTripRange, toDateKey, budgetMonthFor, monthPeriod, suggestedStartDay } from '../logic/period';
 import { triggerHaptic } from '../utils/haptics';
 import { biometricLabel, canUseLock, cancelWeeklySummary, isNative, scheduleWeeklySummary, unlock } from '../logic/device';
@@ -101,6 +102,27 @@ export function MenuScreen({
       const state = useBudgetStore.getState();
       await shareTextFile(`budget-buddy-transactions-${today}.csv`, transactionsCsv(materializeBooks(state), state.accounts), 'text/csv');
       return tr('Transactions exported.');
+    });
+
+  const [recent, setRecent] = useState<BackupEntry[]>([]);
+  useEffect(() => {
+    if (sheet !== 'backup') return;
+    try {
+      setRecent(listBackups().slice(0, 6));
+    } catch {
+      setRecent([]);
+    }
+  }, [sheet]);
+  const when = (at: Date, withTime: boolean) =>
+    at.toLocaleString(appLocale(), withTime ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' });
+  const lastBackup = settings.lastBackupAt
+    ? when(new Date(settings.lastBackupAt), true)
+    : settings.lastAutoBackup
+      ? when(fromDateKey(settings.lastAutoBackup), false)
+      : null;
+  const openBackup = (entry: BackupEntry) =>
+    run(async () => {
+      setPending(parseBackup(await readBackupFile(entry.name)));
     });
 
   const chooseBackup = () =>
@@ -208,7 +230,7 @@ export function MenuScreen({
         <Row
           icon="archive"
           label={tr('Backups')}
-          detail={settings.autoBackup ? tr('Automatic, daily') : tr('Back up or restore everything')}
+          detail={lastBackup ? tr('Last backup: {when}', { when: lastBackup }) : settings.autoBackup ? tr('Automatic, daily') : tr('Back up or restore everything')}
           onPress={() => setSheet('backup')}
         />
         <Divider inset={space.xl + 32} />
@@ -318,7 +340,21 @@ export function MenuScreen({
             onChange={(on) => updateSettings({ autoBackup: on })}
           />
           <Row icon="upload-cloud" label={tr('Back up everything')} detail={tr('All budgets, goals and accounts in one file')} onPress={() => { setSheet(null); backUp(); }} />
-          <Row icon="download-cloud" label={tr('Restore from a backup')} onPress={() => { setSheet(null); chooseBackup(); }} />
+          {recent.length > 0 && (
+            <>
+              <Text style={[t.caption, { color: p.textSecondary, marginTop: space.md, marginBottom: space.xs }]}>{tr('On this phone · tap one to restore it')}</Text>
+              {recent.map((entry) => (
+                <Row
+                  key={entry.name}
+                  icon={entry.kind === 'daily' ? 'clock' : 'shield'}
+                  label={when(entry.at, entry.kind !== 'daily')}
+                  detail={entry.kind === 'import' ? tr('Before an import') : entry.kind === 'restore' ? tr('Before a restore') : tr('Daily backup')}
+                  onPress={() => { setSheet(null); openBackup(entry); }}
+                />
+              ))}
+            </>
+          )}
+          <Row icon="download-cloud" label={tr('Restore from a backup')} detail={recent.length ? tr('Choose a file from elsewhere') : undefined} onPress={() => { setSheet(null); chooseBackup(); }} />
         </View>
       </Sheet>
       <Sheet visible={sheet === 'export'} onClose={() => setSheet(null)}>
@@ -345,12 +381,13 @@ export function MenuScreen({
               })}
             </Text>
             <Text style={[t.body, { color: p.warning, marginTop: space.md }]}>
-              {tr('Everything currently in the app will be replaced. Back up first if you might need it.')}
+              {isNative ? tr('Everything currently in the app will be replaced. A copy of it is kept in Backups first, so you can go back.') : tr('Everything currently in the app will be replaced. Back up first if you might need it.')}
             </Text>
             <View style={{ gap: space.sm, marginTop: space.xl }}>
               <Button
                 label={tr('Replace with backup')}
                 onPress={() => {
+                  backupBefore('restore');
                   restoreBackup(pending);
                   setPending(null);
                   triggerHaptic('success');

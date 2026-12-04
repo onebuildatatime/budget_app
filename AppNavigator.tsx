@@ -363,7 +363,7 @@ function runAutoBackup() {
   if (!isNative || !state.onboarded || !state.settings.autoBackup || state.settings.lastAutoBackup === today) return;
   try {
     writeAutoBackup(JSON.stringify(buildBackup(state)), today);
-    state.updateSettings({ lastAutoBackup: today });
+    state.updateSettings({ lastAutoBackup: today, lastBackupAt: Date.now() });
   } catch {
     // A failed automatic backup must never interrupt the app; the next launch retries.
   }

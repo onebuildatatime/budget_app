@@ -14,6 +14,7 @@ import { Button } from '../ui/primitives';
 import { usePalette, type as t, space } from '../ui/theme';
 import { budgetMonthFor } from '../logic/period';
 import { mergeBookMonths, type MergeMode } from '../logic/books';
+import { backupBefore } from '../ui/safetyBackup';
 
 export function CsvImportSheet({ table, onClose, onImported, createBudget = false }: { table: CsvTable; onClose: () => void; onImported: (count: number, planOnly: boolean) => void; createBudget?: boolean }) {
   const p = usePalette();
@@ -93,6 +94,8 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
       const currentMonths = newBudget ? starter : currentIsTrip ? state.months : [...state.months, ...starter.filter((candidate) => !state.months.some((month) => month.id === candidate.id))];
       if (planOnly && isWorksheet && !isValidMonthId(targetMonth)) throw new Error(tr('Enter a valid budget month in YYYY-MM format.'));
       const currentRows = planOnly && isWorksheet ? [] : prepareCsvImport(table, mapping, currentMonths, currentCurrency, positiveIsIncome, dateOrder, decimal, isWorksheet ? targetMonth : undefined);
+      // Whatever lands in the budget already open gets a copy of it first.
+      if (!createBudget && (intoCurrent || !table.worksheet)) backupBefore('import');
       if (createBudget) {
         const newMonths = table.worksheet ? createWorksheetBudget(currentRows, currentCurrency, table.worksheet, targetMonth) : createCsvStarterBudget(currentRows, currentCurrency);
         state.startWith({ name: tr('Personal'), currencyCode: currentCurrency, months: newMonths, kind: 'monthly' }, []);

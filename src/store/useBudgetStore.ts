@@ -41,6 +41,8 @@ export type AppSettings = {
   lock: boolean;
   autoBackup: boolean;
   lastAutoBackup?: string;
+  /** When any backup on this phone was last written (daily or before a change). */
+  lastBackupAt?: number;
   language: LanguageChoice;
   /** Names put together in Insights' money map, so a year shows them as one block. */
   spendGroups: Record<string, string>;

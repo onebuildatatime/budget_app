@@ -9,10 +9,7 @@ import { tr, trn } from '../i18n';
 import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/primitives';
 import { usePalette, type as t, space } from '../ui/theme';
-import { isNative } from '../logic/device';
-import { buildBackup } from '../logic/backup';
-import { writeAutoBackup } from '../logic/files';
-import { toDateKey } from '../logic/period';
+import { backupBefore } from '../ui/safetyBackup';
 
 const monthName = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 15).toLocaleDateString(appLocale(), { month: 'long', year: 'numeric' });
 
@@ -71,6 +68,7 @@ export function YearFileSheet({ name: fileName, rows, rowNumbers, onClose, onImp
     try {
       if (!currencyOptions.some((option) => option.code === currency)) throw new Error(tr('Enter a valid three-letter currency code.'));
       if (!intoCurrent && !name.trim()) throw new Error(tr('Enter a name.'));
+      if (intoCurrent) backupBefore('import');
       const state = useBudgetStore.getState();
       // Built again from the latest data, so nothing changed since the preview is lost.
       const result = buildYearImport(parsed.records, { months: intoCurrent ? state.months : [], goals: state.goals, accounts: state.accounts }, currency);
@@ -80,17 +78,6 @@ export function YearFileSheet({ name: fileName, rows, rowNumbers, onClose, onImp
         if (createBudget) state.startWith(next, result.accounts);
         else state.createBudget(next);
         useBudgetStore.getState().updateState({ goals: result.goals, accounts: result.accounts });
-      }
-      // A big import gets its own backup straight away, whatever day the last one was.
-      try {
-        const now = useBudgetStore.getState();
-        if (isNative && now.settings.autoBackup) {
-          const today = toDateKey(new Date());
-          writeAutoBackup(JSON.stringify(buildBackup(now)), today);
-          now.updateSettings({ lastAutoBackup: today });
-        }
-      } catch {
-        // The daily backup tries again later.
       }
       const latest = result.summary.map((m) => m.monthId).sort().at(-1);
       if (latest) useImportNavigation.getState().showImport({ budgetId: useBudgetStore.getState().activeBudgetId, monthId: latest });
