@@ -7,8 +7,3 @@ export function isOver(spent: number, planned: number): boolean {
   if (planned <= 0) return false;
   return spent - planned > Math.max(5, planned * 0.02);
 }
-
-/** Over by a little: past the plan but within the tolerance of `isOver`. */
-export function isSlightlyOver(spent: number, planned: number): boolean {
-  return planned > 0 && spent > planned + 0.005 && !isOver(spent, planned);
-}

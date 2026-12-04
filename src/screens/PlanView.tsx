@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
-import { addMonths, compareMonthIds, currencyWhole, getMonthLabel, getTotalPlanned, type Category, type MonthRecord } from '../../budgetModel';
+import { addMonths, compareMonthIds, currency, getMonthLabel, getTotalPlanned, type Category, type MonthRecord } from '../../budgetModel';
 import { copyMonth } from '../logic/rollover';
 import { monthlyNeeded } from '../logic/goals';
 import {
@@ -35,7 +35,7 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
   const months = useBudgetStore((s) => s.months);
   const goals = useBudgetStore((s) => s.goals);
   const code = useBudgetStore((s) => s.preferences.currencyCode);
-  const money = (n: number) => currencyWhole(n, code);
+  const money = (n: number) => currency(n, code);
   const year = Number(monthId.slice(0, 4));
   const [extra, setExtra] = useState(0);
   const [showAll, setShowAll] = useState(false);
@@ -295,7 +295,7 @@ function monthReview(months: MonthRecord[], monthId: string) {
 function YearPlanCard({ year, p }: { year: number; p: Palette }) {
   const months = useBudgetStore((s) => s.months);
   const code = useBudgetStore((s) => s.preferences.currencyCode);
-  const money = (n: number) => currencyWhole(n, code);
+  const money = (n: number) => currency(n, code);
   const [real, setReal] = useState(true);
   // The budget to start from: the latest month with real spending, which is the plan you actually live by.
   const source = useMemo(

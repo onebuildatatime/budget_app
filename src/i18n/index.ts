@@ -61,8 +61,6 @@ export function setLanguage(choice: LanguageChoice | undefined): boolean {
   return true;
 }
 
-export const currentLanguage = () => current;
-
 /** Locale tag for dates, month names and numbers, following the chosen language. */
 export const appLocale = () => locale;
 

@@ -33,7 +33,6 @@ let startDay = 1;
 export const setMonthStartDay = (day: number) => {
   startDay = Number.isInteger(day) && day >= 1 && day <= 28 ? day : 1;
 };
-export const getMonthStartDay = () => startDay;
 
 /** The budget month a date belongs to: the next calendar month once the start day has passed. */
 export function budgetMonthFor(date = new Date()): string {

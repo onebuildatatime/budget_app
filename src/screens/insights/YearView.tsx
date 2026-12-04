@@ -5,7 +5,7 @@ import { YearSignature, categoryColors } from '../LookCharts';
 import { View, Text, ScrollView, Pressable, TextInput } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../../store/useBudgetStore';
-import { compareMonthIds, currency, currencyWhole, transactionLabel, type MonthRecord, getMonthLabel } from '../../../budgetModel';
+import { compareMonthIds, currency, transactionLabel, type MonthRecord, getMonthLabel } from '../../../budgetModel';
 import { budgetMonthFor } from '../../logic/period';
 import { categoryYears, yearFlow, yearMonths, yearPatterns, type YearPatterns } from '../../logic/yearInsights';
 import { appLocale } from '../../logic/locale';
@@ -22,9 +22,7 @@ export function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: numb
   const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
   const months = useMemo(() => yearMonths(allMonths, year), [allMonths, year]);
   const patterns = useMemo(() => yearPatterns(allMonths, year), [allMonths, year]);
-  // Whole amounts in the overview; search results and a category's details keep the cents.
-  const money = useCallback((n: number) => currencyWhole(n, currencyCode), [currencyCode]);
-  const exact = useCallback((n: number) => currency(n, currencyCode), [currencyCode]);
+  const money = useCallback((n: number) => currency(n, currencyCode), [currencyCode]);
   const totals = months.reduce((acc, m) => ({ spent: acc.spent + m.spent, saved: acc.saved + m.saved, goals: acc.goals + m.toGoals }), { spent: 0, saved: 0, goals: 0 });
   const years = [...new Set(allMonths.map((m) => Number(m.id.slice(0, 4))))];
   const today = budgetMonthFor();
@@ -52,7 +50,7 @@ export function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: numb
 
       <Story text={storyLine} p={p} />
 
-      <YearSearch months={allMonths} year={year} money={exact} p={p} />
+      <YearSearch months={allMonths} year={year} money={money} p={p} />
 
       <View style={[styles.card, { backgroundColor: p.hero, borderColor: p.heroBorder }]}>
         <View style={styles.stats}>
@@ -79,7 +77,7 @@ export function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: numb
 
       <SectionLabel>{tr('Patterns')}</SectionLabel>
       <PatternList patterns={patterns} money={money} p={p} limit={3} />
-      <CategoryYearSheet row={selected} year={year} money={exact} p={p} onClose={() => setOpenCategory(null)} />
+      <CategoryYearSheet row={selected} year={year} money={money} p={p} onClose={() => setOpenCategory(null)} />
     </ScrollView>
   );
 }

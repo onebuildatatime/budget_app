@@ -4,7 +4,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { arcPath } from '../ui/arcs';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { currencyWhole, type CategorySummary } from '../../budgetModel';
+import { currency, type CategorySummary } from '../../budgetModel';
 import type { HomeLayout } from '../ui/looks';
 import { usePalette, type as t, space, toneColor, type Palette } from '../ui/theme';
 import { ProgressBar } from '../ui/primitives';
@@ -55,7 +55,7 @@ export function Ring({ size, width, progress, color, track, start = 0, sweep = 3
 
 export function HomeHero({ layout, data }: { layout: HomeLayout['hero']; data: HeroData }) {
   const p = usePalette();
-  const money = (n: number) => currencyWhole(n, data.currencyCode);
+  const money = (n: number) => currency(n, data.currencyCode);
   const amountColor = data.negative ? p.heroNegative : p.heroAmount;
   const barColor = isOver(data.spent, data.planned) ? p.negative : data.ratio >= 0.85 ? p.warning : p.positive;
   const notes = data.notes.map((note) => (
@@ -281,12 +281,17 @@ const icons: [RegExp, keyof typeof Feather.glyphMap][] = [
   [/eat|dining|restaurant|food|coffee|lunch/i, 'coffee'],
   [/transport|getting there|car|fuel|train|taxi/i, 'navigation'],
   [/utilit|electric|energy/i, 'zap'],
-  [/health|insurance|doctor|pharmacy/i, 'heart'],
+  [/health|wellness|insurance|doctor|pharmacy|medic/i, 'heart'],
+  [/gym|fitness|sport|workout/i, 'activity'],
+  [/fixed|recurring|bills?\b|subscription/i, 'repeat'],
+  [/planned|goal/i, 'target'],
+  [/family|support|parent/i, 'users'],
+  [/lifestyle|personal/i, 'smile'],
   [/phone|internet/i, 'smartphone'],
   [/gift/i, 'gift'],
   [/shop|cloth|outfit/i, 'shopping-bag'],
   [/entertain|fun|going out|activit|lift|equipment/i, 'film'],
-  [/travel|trip|holiday/i, 'map'],
+  [/travel|trip|holiday|flight/i, 'map'],
   [/child|kid/i, 'users'],
   [/study|school|book/i, 'book-open'],
   [/debt|loan|credit/i, 'credit-card'],
@@ -321,7 +326,7 @@ export function CategoryRows({
   pinned?: Set<string>;
 }) {
   const p = usePalette();
-  const money = (n: number) => currencyWhole(n, currencyCode);
+  const money = (n: number) => currency(n, currencyCode);
   const rows = summaries.map((s, index) => {
     const noBudget = s.category.planned <= 0;
     // Red only when clearly over; a euro or two over shows as a warning.

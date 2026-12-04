@@ -140,7 +140,6 @@ function CategoryGauges({ rows, title, p, money }: { rows: { name: string; plann
 
 export const YearSignature = React.memo(function YearSignature({ year, months, categories, allMonths, p, money }: { year: number; months: YearMonth[]; categories: CategoryYear[]; allMonths: MonthRecord[]; p: Palette; money: Money }) {
   const look = useBudgetStore((s) => s.settings.look) as LookId;
-  const colors = React.useMemo(() => categoryColors(allMonths, p.series), [allMonths, p.series]);
   const known = months.filter((m) => m.exists);
   if (!known.length) return null;
   switch (look) {

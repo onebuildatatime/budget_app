@@ -5,7 +5,6 @@ import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
 import { daysBetween, daysLeftInPeriod, formatTripRange, monthPeriod, tripLength, tripPeriod } from '../logic/period';
 import {
   currency,
-  currencyWhole,
   getCategorySummaries,
   getMonthLabel,
   getTotalPlanned,
@@ -161,7 +160,7 @@ export function HomeScreen({
     if (today < start) {
       const until = daysBetween(today, start);
       return trn(until, 'Starts in {n} day · about {amount} a day', 'Starts in {n} days · about {amount} a day', {
-        amount: currencyWhole(left / tripLength(trip), currencyCode),
+        amount: currency(left / tripLength(trip), currencyCode),
       });
     }
     return tr('This trip has ended');
@@ -185,7 +184,7 @@ export function HomeScreen({
       ...(trip && book?.conversion && planned > 0 ? [`≈ ${currency(Math.abs(left) * book.conversion.rate, book.conversion.currencyCode)}`] : []),
       ...(planned > 0 && layout.hero === 'ring' ? [tr('Based on assigned categories')] : []),
       ...(planned > 0 && tripNote ? [tripNote] : []),
-      ...(daysLeft !== null && left > 0 && layout.hero !== 'pace' ? [tr('About {amount} a day', { amount: currencyWhole(left / daysLeft, currencyCode) })] : []),
+      ...(daysLeft !== null && left > 0 && layout.hero !== 'pace' ? [tr('About {amount} a day', { amount: currency(left / daysLeft, currencyCode) })] : []),
     ],
     currencyCode,
   };
@@ -241,7 +240,7 @@ export function HomeScreen({
           <View style={styles.category}>
             <View style={styles.categoryLine}>
               <Text style={[t.body, { color: p.textSecondary, flex: 1 }]}>{tr('Uncategorised')}</Text>
-              <Text style={[t.amount, { color: p.textSecondary }]}>{currencyWhole(uncategorised, currencyCode)}</Text>
+              <Text style={[t.amount, { color: p.textSecondary }]}>{currency(uncategorised, currencyCode)}</Text>
             </View>
           </View>
         )}

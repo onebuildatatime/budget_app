@@ -163,14 +163,6 @@ export type BudgetAppState = {
   updatedAt: number;
 };
 
-export type QuickPreset = {
-  name: string;
-  planned: number;
-  bucket: CategoryBucket;
-  themeId: ThemeId;
-  recurring: boolean;
-};
-
 export const categoryBucketOrder: CategoryBucket[] = ['needs', 'wants', 'savings'];
 export const bankAccountKindOrder: BankAccountKind[] = ['spending', 'recurring', 'savings', 'investing'];
 export const bankAccountKindMeta: Record<
@@ -230,10 +222,8 @@ export type CategorySummary = {
 };
 
 export const LOCAL_STORAGE_KEY = 'budget-buddy:app-state:v2';
-export const LEGACY_STORAGE_KEY = 'budget-buddy:dashboard-state:v1';
 export const INCOME_CATEGORY_ID = '__income__';
 export const UNCATEGORIZED_CATEGORY_ID = '__uncategorized__';
-export const getUserStorageKey = (userId: string) => `${LOCAL_STORAGE_KEY}:user:${userId}`;
 export const defaultCurrencyCode: CurrencyCode = 'USD';
 export const defaultLanguageCode: LanguageCode = 'en';
 
@@ -376,19 +366,6 @@ export const featuredCurrencyCodes: CurrencyCode[] = [
   'CHF',
   'CNY',
   'SGD',
-];
-
-export const featuredLanguageCodes: LanguageCode[] = [
-  'en',
-  'fr',
-  'nl',
-  'de',
-  'es',
-  'pt',
-  'hi',
-  'ja',
-  'zh',
-  'ar',
 ];
 
 export const appThemes: Record<AppThemeId, AppTheme> = {
@@ -1063,15 +1040,6 @@ export const categoryThemes: Record<
 
 export const themeCycle: ThemeId[] = ['citrus', 'apricot', 'clay', 'sun', 'ember'];
 
-export const quickPresets: QuickPreset[] = [
-  { name: 'Rent', planned: 850, bucket: 'needs', themeId: 'clay', recurring: true },
-  { name: 'Groceries', planned: 500, bucket: 'needs', themeId: 'citrus', recurring: false },
-  { name: 'Bills', planned: 180, bucket: 'needs', themeId: 'apricot', recurring: true },
-  { name: 'Coffee', planned: 90, bucket: 'wants', themeId: 'sun', recurring: false },
-  { name: 'Streaming', planned: 60, bucket: 'wants', themeId: 'ember', recurring: true },
-  { name: 'Transport', planned: 140, bucket: 'needs', themeId: 'apricot', recurring: true },
-];
-
 type LegacyBudget = {
   id: string;
   name: string;
@@ -1109,8 +1077,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const toFiniteNumber = (value: unknown, fallback = 0) =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
-
-export const clamp = (value: number) => Math.min(Math.max(value, 0), 1);
 
 export const normalizeCurrencyCode = (
   value: unknown,
@@ -1169,8 +1135,6 @@ export const currency = (
   }).format(value);
 };
 
-/** Kept for the overview screens; amounts are never rounded, so it is the same as `currency`. */
-export const currencyWhole = currency;
 
 export const createId = (prefix: string) =>
   `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -1216,134 +1180,6 @@ export const getDaysInMonth = (monthId: string) => {
 };
 
 export const getDayOfMonth = (date: Date) => date.getDate();
-
-export const getMonthName = (monthId: string, locale = getLocaleTag()) =>
-  new Intl.DateTimeFormat(locale, {
-    month: 'long',
-  }).format(parseMonthId(monthId));
-
-export const getMonogram = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('');
-
-export const categoryGlyphs = {
-  bag: '👜',
-  baby: '👶',
-  book: '📚',
-  car: '🚗',
-  cart: '🛒',
-  cup: '☕',
-  dot: '•',
-  fuel: '⛽',
-  game: '🎮',
-  gift: '🎁',
-  gym: '🏋️',
-  heart: '❤️',
-  home: '🏠',
-  invest: '📈',
-  movie: '🎬',
-  music: '🎵',
-  pet: '🐾',
-  plane: '✈️',
-  plus: '💊',
-  repeat: '🔄',
-  savings: '💰',
-  wifi: '📱',
-} as const;
-
-export const getCategoryGlyph = (name: string) => {
-  const normalized = name.trim().toLowerCase();
-
-  if (/(grocery|food|market|farm|produce|supermarket)/.test(normalized)) {
-    return 'cart';
-  }
-
-  if (/(rent|mortgage|home|house|utilities|electric|water|gas bill|household)/.test(normalized)) {
-    return 'home';
-  }
-
-  if (/(fuel|petrol|diesel)/.test(normalized)) {
-    return 'fuel';
-  }
-
-  if (/(transport|train|bus|car|uber|taxi|metro|commute|parking)/.test(normalized)) {
-    return 'car';
-  }
-
-  if (/(flight|travel|holiday|vacation|trip|airport|hotel)/.test(normalized)) {
-    return 'plane';
-  }
-
-  if (/(coffee|dining|restaurant|snack|bar|eat out|takeaway|takeout|lunch|dinner|brunch)/.test(normalized)) {
-    return 'cup';
-  }
-
-  if (/(subscription|stream|netflix|spotify|phone|tech|internet|software)/.test(normalized)) {
-    return 'wifi';
-  }
-
-  if (/(music|concert|gig|festival)/.test(normalized)) {
-    return 'music';
-  }
-
-  if (/(movie|cinema|theatre|show|entertainment)/.test(normalized)) {
-    return 'movie';
-  }
-
-  if (/(game|gaming|console|esport)/.test(normalized)) {
-    return 'game';
-  }
-
-  if (/(gym|fitness|sport|yoga|pilates|swim|run|workout)/.test(normalized)) {
-    return 'gym';
-  }
-
-  if (/(health|pharmacy|doctor|medical|dentist|hospital|clinic|medicine|supplement|vitamin|wellness)/.test(normalized)) {
-    return 'heart';
-  }
-
-  if (/(shopping|clothes|fashion|style|apparel|footwear|accessories)/.test(normalized)) {
-    return 'bag';
-  }
-
-  if (/(gift|present|donation|charity)/.test(normalized)) {
-    return 'gift';
-  }
-
-  if (/(book|course|education|school|tuition|study|class|learn)/.test(normalized)) {
-    return 'book';
-  }
-
-  if (/(pet|dog|cat|vet|animal)/.test(normalized)) {
-    return 'pet';
-  }
-
-  if (/(baby|child|kid|childcare|nursery|nappy|diaper)/.test(normalized)) {
-    return 'baby';
-  }
-
-  if (/(invest|stock|fund|brokerage|crypto|etf|isa|pension|retire)/.test(normalized)) {
-    return 'invest';
-  }
-
-  if (/(save|saving|emergency|deposit|reserve)/.test(normalized)) {
-    return 'savings';
-  }
-
-  if (/(health|pharmacy|doctor|wellness|gym|medicine|pill|prescription)/.test(normalized)) {
-    return 'plus';
-  }
-
-  if (/(recurring|bills?|fixed costs?|monthly charges?|regular payments?)/.test(normalized)) {
-    return 'repeat';
-  }
-
-  return 'dot';
-};
 
 export const getBudgetTone = (ratio: number): BudgetTone => {
   if (ratio > 1) {
@@ -1736,18 +1572,6 @@ export const transactionLabel = (tx: Pick<Transaction, 'note' | 'raw'>): string 
   return note;
 };
 
-export const copyMonthBudget = (sourceMonth: MonthRecord, targetMonthId: string): MonthRecord => ({
-  id: targetMonthId,
-  currencyCode: sourceMonth.currencyCode,
-  monthlyLimit: sourceMonth.monthlyLimit,
-  categories: sourceMonth.categories.map((category) => ({
-    ...copiedCategory(category),
-    id: createId('cat'),
-  })),
-  transactions: [],
-  updatedAt: Date.now(),
-});
-
 export const createInitialBudgetState = (referenceDate = new Date()): BudgetAppState => {
   const monthId = getMonthId(referenceDate);
 
@@ -2029,19 +1853,6 @@ const getWeekBucket = (date: Date) => {
   return 3;
 };
 
-export const getWeeklyTotals = (transactions: Transaction[]) =>
-  transactions.filter((transaction) => transaction.kind !== 'income').reduce<
-    [number, number, number, number]
-  >(
-    (totals, transaction) => {
-      const bucket = getWeekBucket(new Date(transaction.happenedAt));
-      const nextTotals = [...totals] as [number, number, number, number];
-      nextTotals[bucket] += transaction.amount;
-      return nextTotals;
-    },
-    [0, 0, 0, 0],
-  );
-
 export const getCategorySummaries = (month: MonthRecord): CategorySummary[] =>
   month.categories.map((category) => {
     const transactions = month.transactions.filter(
@@ -2076,17 +1887,6 @@ export const getTotalSpent = (month: MonthRecord) =>
 export const getTotalIncome = (month: MonthRecord) =>
   month.transactions
     .filter((transaction) => transaction.kind === 'income')
-    .reduce((sum, transaction) => sum + transaction.amount, 0);
-
-export const getTopCategory = (summaries: CategorySummary[]) =>
-  summaries.reduce<CategorySummary | null>(
-    (currentTop, summary) => (!currentTop || summary.spent > currentTop.spent ? summary : currentTop),
-    null,
-  );
-
-export const getPaceDrivenSpend = (month: MonthRecord) =>
-  month.transactions
-    .filter((transaction) => transaction.kind !== 'income' && !transaction.recurring)
     .reduce((sum, transaction) => sum + transaction.amount, 0);
 
 export const getProjectedCategorySpend = (
@@ -2129,9 +1929,3 @@ export const getProjectedSpend = (month: MonthRecord, referenceDate = new Date()
     0,
   );
 };
-
-export const formatTransactionDate = (happenedAt: string, locale = getLocaleTag()) =>
-  new Intl.DateTimeFormat(locale, {
-    month: 'short',
-    day: 'numeric',
-  }).format(new Date(happenedAt));

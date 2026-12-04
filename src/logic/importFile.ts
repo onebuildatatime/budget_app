@@ -3,7 +3,7 @@ import { File } from 'expo-file-system';
 import * as DocumentPicker from 'expo-document-picker';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { isYearFile } from './yearFile';
-import { parseCsvRows, splitWorksheets, tableFromRows, type CsvTable, type ImportedFile } from './csvImport';
+import { parseCsvRows, splitWorksheets, tableFromRows, type ImportedFile } from './csvImport';
 import { pdfWorksheetRows, type PdfWord } from './pdfImport';
 import { xlsxRows } from './xlsxImport';
 import { t } from '../i18n';
@@ -36,12 +36,6 @@ async function readImportRows(uri: string, name: string, file?: Blob): Promise<{
     return { rows: nonEmpty(xlsxRows(bytes)) };
   }
   return parseCsvRows(file ? await file.text() : await new File(uri).text());
-}
-
-/** Reads a CSV, Excel (.xlsx) or PDF export into an import table. */
-export async function readImportTable(uri: string, name: string, file?: Blob): Promise<CsvTable> {
-  const { rows, rowNumbers } = await readImportRows(uri, name, file);
-  return tableFromRows(rows, rowNumbers);
 }
 
 /** Reads a file into one import per worksheet, so a yearly file becomes its months. */

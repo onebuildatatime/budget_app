@@ -4,7 +4,7 @@ import { MonthSignature } from '../LookCharts';
 import { View, Text, ScrollView, Pressable, TextInput } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../../store/useBudgetStore';
-import { addMonths, currencyWhole, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../../budgetModel';
+import { addMonths, currency, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../../budgetModel';
 import { formatTripRange, monthPeriod, tripPeriod } from '../../logic/period';
 import { categoryChanges, categoryShares, dailyTotals } from '../../logic/trends';
 import { withoutTransaction } from '../../logic/goals';
@@ -43,8 +43,7 @@ export function MonthView({
   const [sort, setSort] = useState<'recent' | 'highest'>('recent');
   const month = months.find((m) => m.id === monthId);
   const previous = trip ? undefined : months.find((m) => m.id === addMonths(monthId, -1));
-  // Whole amounts in this overview; payments keep their cents.
-  const money = useCallback((n: number) => currencyWhole(n, currencyCode), [currencyCode]);
+  const money = useCallback((n: number) => currency(n, currencyCode), [currencyCode]);
   // The month's figures, worked out once per change of data rather than on every keystroke in search.
   const figures = useMemo(() => {
     if (!month) return null;

@@ -2,7 +2,7 @@ import React from 'react';
 import { isOver } from '../logic/over';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { currencyWhole, type MonthRecord } from '../../budgetModel';
+import { currency, type MonthRecord } from '../../budgetModel';
 import { dailyPlan, type Envelope } from '../logic/daily';
 import type { Period } from '../logic/period';
 import { appLocale } from '../logic/locale';
@@ -55,7 +55,7 @@ export function TodayHome({
   const p = usePalette();
   const plan = dailyPlan(month, period);
   if (!plan) return null;
-  const money = (n: number) => currencyWhole(n, currencyCode);
+  const money = (n: number) => currency(n, currencyCode);
   const locale = appLocale();
   const totalDays = plan.days.length;
   const over = plan.safeToday < 0;
