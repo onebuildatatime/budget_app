@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import type { MonthRecord } from '../../budgetModel';
 import { isOver } from '../logic/over';
@@ -8,14 +8,14 @@ import type { YearMonth } from '../logic/yearInsights';
 import { appLocale } from '../logic/locale';
 import { type as t, space, type Palette } from '../ui/theme';
 import { tr, trn } from '../i18n';
-import { ChartCard, categoryTotals, rowsSummary, useChartWidth, type Money } from './chartKit';
+import { ChartCard, MonthTaps, categoryTotals, rowsSummary, useChartWidth, type Money, type OnMonth } from './chartKit';
 
 /**
  * Refined's Insights: a range of mountains at dusk. Each budget (or month) is a peak as tall as what was spent; a
  * band of mist sits at its budget, and a peak rising above the mist is tipped in red.
  */
 
-type Row = { name: string; planned: number; spent: number };
+type Row = { name: string; planned: number; spent: number; id?: string };
 
 export function RefinedMonth({ month, p, money }: { month: MonthRecord; p: Palette; money: Money }) {
   const budgets = categoryTotals(month).filter((c) => c.planned > 0).sort((a, b) => b.planned - a.planned).slice(0, 8);
@@ -40,10 +40,10 @@ export function RefinedMonth({ month, p, money }: { month: MonthRecord; p: Palet
   );
 }
 
-export function RefinedYear({ months, p, money }: { months: YearMonth[]; p: Palette; money: Money }) {
+export function RefinedYear({ months, p, money, onMonth }: { months: YearMonth[]; p: Palette; money: Money; onMonth?: OnMonth }) {
   const rows = months
     .filter((m) => m.exists && (m.spent > 0 || m.planned > 0))
-    .map((m) => ({ name: new Date(Number(m.monthId.slice(0, 4)), Number(m.monthId.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'short' }), planned: m.planned, spent: m.spent }));
+    .map((m) => ({ name: new Date(Number(m.monthId.slice(0, 4)), Number(m.monthId.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'short' }), planned: m.planned, spent: m.spent, id: m.monthId }));
   if (!rows.length) return null;
   return (
     <Range
@@ -56,6 +56,7 @@ export function RefinedYear({ months, p, money }: { months: YearMonth[]; p: Pale
       p={p}
       money={money}
       short={(r) => r.name}
+      onMonth={onMonth}
     />
   );
 }
@@ -64,7 +65,7 @@ export function RefinedYear({ months, p, money }: { months: YearMonth[]; p: Pale
 const ROCK = ['#36434F', '#2C3741', '#3D4B57', '#313D48', '#404F5B', '#2F3A44'];
 const RED = '#E2584E';
 
-function Range({ id, rows, sun, title, caption, p, money, short, compact = false }: { id: string; rows: Row[]; sun: number; title: string; caption: string; p: Palette; money: Money; short: (r: Row) => string; compact?: boolean }) {
+function Range({ id, rows, sun, title, caption, p, money, short, compact = false, onMonth }: { id: string; rows: Row[]; sun: number; title: string; caption: string; p: Palette; money: Money; short: (r: Row) => string; compact?: boolean; onMonth?: OnMonth }) {
   const W = useChartWidth();
   // The year's twelve exact amounts sit on two staggered rows, so neighbours never overlap.
   const H = compact ? 248 : 236;
@@ -87,6 +88,7 @@ function Range({ id, rows, sun, title, caption, p, money, short, compact = false
   const far = Array.from({ length: 13 }, (_, k) => `${(k / 12) * W},${ground - 40 - ((k * 29) % 23) - (k % 3) * 6}`).join(' L ');
   return (
     <ChartCard title={title} caption={caption} summary={rowsSummary(rows, money)} p={p}>
+      <View>
       <Svg width={W} height={H}>
         <Defs>
           <LinearGradient id={g('sky')} x1="0" y1="0" x2="0" y2="1">
@@ -164,6 +166,8 @@ function Range({ id, rows, sun, title, caption, p, money, short, compact = false
           );
         })}
       </Svg>
+      <MonthTaps slots={rows.map((r) => r.id ?? null)} height={H} onMonth={onMonth} />
+      </View>
       <Text style={[t.body, { color: over.length ? p.negative : p.text, fontWeight: '600', textAlign: 'center', marginTop: space.md }]}>
         {over.length ? trn(over.length, '{n} peak above the mist', '{n} peaks above the mist') : tr('Every peak is under the mist')}
       </Text>

@@ -10,7 +10,7 @@ import { appLocale } from '../logic/locale';
 import { fade } from '../ui/arcs';
 import { type as t, space, type Palette } from '../ui/theme';
 import { tr } from '../i18n';
-import { ChartCard, Key, categoryTotals, monthLetter, pct, rowsSummary, useChartWidth, type Money } from './chartKit';
+import { ChartCard, Key, MonthTaps, categoryTotals, monthLetter, pct, rowsSummary, useChartWidth, type Money, type OnMonth } from './chartKit';
 
 /**
  * Midnight's charts: the night sky and the city under it. The month is a skyline of budgets, a flow of the money
@@ -43,10 +43,10 @@ export function MidnightMonth({ month, colors, p, money }: { month: MonthRecord;
   );
 }
 
-export function MidnightYear({ year, months, allMonths, p, money }: { year: number; months: YearMonth[]; allMonths: MonthRecord[]; p: Palette; money: Money }) {
+export function MidnightYear({ year, months, allMonths, p, money, onMonth }: { year: number; months: YearMonth[]; allMonths: MonthRecord[]; p: Palette; money: Money; onMonth?: OnMonth }) {
   return (
     <>
-      <YearSkyline months={months} p={p} money={money} />
+      <YearSkyline months={months} p={p} money={money} onMonth={onMonth} />
       <WeeklyRhythm year={year} allMonths={allMonths} p={p} money={money} />
     </>
   );
@@ -289,7 +289,7 @@ function PaymentSky({ month, colors, p, money }: { month: MonthRecord; colors: M
  * The year as a skyline: each month a tower as tall as what was spent, under a dashed horizon at that month's
  * budget. Windows below the horizon glow like lamps; anything above it glows red.
  */
-function YearSkyline({ months, p, money }: { months: YearMonth[]; p: Palette; money: Money }) {
+function YearSkyline({ months, p, money, onMonth }: { months: YearMonth[]; p: Palette; money: Money; onMonth?: OnMonth }) {
   const w = useChartWidth();
   const known = months.filter((m) => m.exists && (m.spent > 0 || m.planned > 0));
   if (!known.length) return null;
@@ -347,6 +347,7 @@ function YearSkyline({ months, p, money }: { months: YearMonth[]; p: Palette; mo
           <Path d={horizon} stroke={p.textSecondary} strokeWidth={1.5} strokeDasharray="4 4" fill="none" />
           <Line x1={0} x2={w} y1={ground + 0.5} y2={ground + 0.5} stroke={p.hairline} strokeWidth={1} />
         </Svg>
+        <MonthTaps slots={months.map((m) => (m.exists && m.spent > 0 ? m.monthId : null))} height={ground + 1} onMonth={onMonth} />
       </View>
       <View style={[styles.axis, { justifyContent: 'space-around' }]}>
         {months.map((m) => <Text key={m.monthId} style={[styles.tiny, { color: p.textTertiary, width: slot, textAlign: 'center' }]}>{monthLetter(m.monthId)}</Text>)}

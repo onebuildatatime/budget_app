@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
 import type { MonthRecord } from '../../budgetModel';
 import type { YearMonth } from '../logic/yearInsights';
@@ -8,7 +8,7 @@ import { budgetMonthFor, monthPeriod } from '../logic/period';
 import { appLocale } from '../logic/locale';
 import { type as t, space, type Palette } from '../ui/theme';
 import { tr, trn } from '../i18n';
-import { ChartCard, categoryTotals, monthShort, rowsSummary, useChartWidth, type Money } from './chartKit';
+import { ChartCard, categoryTotals, monthLong, monthShort, rowsSummary, useChartWidth, type Money, type OnMonth } from './chartKit';
 
 /**
  * Copper's charts: things from a shop. The month is a till receipt and a string of price tags; the year is a wall
@@ -33,8 +33,8 @@ export function CopperMonth({ month, p, money }: { month: MonthRecord; p: Palett
   );
 }
 
-export function CopperYear({ months, p, money }: { months: YearMonth[]; p: Palette; money: Money }) {
-  return <WallCalendar months={months} p={p} money={money} />;
+export function CopperYear({ months, p, money, onMonth }: { months: YearMonth[]; p: Palette; money: Money; onMonth?: OnMonth }) {
+  return <WallCalendar months={months} p={p} money={money} onMonth={onMonth} />;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -153,7 +153,7 @@ function PriceTags({ month, p, money }: { month: MonthRecord; p: Palette; money:
 // Year
 
 /** Twelve tear-off pages: what each month cost in big type, and how far over or under budget it ran. */
-function WallCalendar({ months, p, money }: { months: YearMonth[]; p: Palette; money: Money }) {
+function WallCalendar({ months, p, money, onMonth }: { months: YearMonth[]; p: Palette; money: Money; onMonth?: OnMonth }) {
   const now = budgetMonthFor();
   const lived = months.filter((m) => m.exists && m.monthId < now && m.planned > 0);
   const over = lived.filter((m) => isOver(m.spent, m.planned));
@@ -180,7 +180,14 @@ function WallCalendar({ months, p, money }: { months: YearMonth[]; p: Palette; m
                   ? `+${money(m.spent - m.planned)}`
                   : tr('{amount} under', { amount: money(m.planned - m.spent) });
           return (
-            <View key={m.monthId} style={[styles.page, { opacity: empty ? 0.35 : 1 }]}>
+            <Pressable
+              key={m.monthId}
+              disabled={!onMonth || !m.exists}
+              onPress={() => onMonth?.(m.monthId)}
+              accessibilityRole="button"
+              accessibilityLabel={monthLong(m.monthId)}
+              style={({ pressed }) => [styles.page, { opacity: empty ? 0.35 : pressed ? 0.7 : 1 }]}
+            >
               <View style={[styles.pageTop, { backgroundColor: current ? '#9DB59A' : '#C98042' }]}>
                 <View style={[styles.ring, { left: '25%' }]} />
                 <View style={[styles.ring, { right: '25%' }]} />
@@ -188,7 +195,7 @@ function WallCalendar({ months, p, money }: { months: YearMonth[]; p: Palette; m
               </View>
               <Text style={styles.pageAmount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{empty ? ' ' : money(m.spent)}</Text>
               <Text style={[styles.pageNote, { color: out && !current ? RED : current ? FADED : GREEN }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{note}</Text>
-            </View>
+            </Pressable>
           );
         })}
       </View>

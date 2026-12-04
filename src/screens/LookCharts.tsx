@@ -13,7 +13,7 @@ import { MidnightMonth, MidnightYear } from './MidnightCharts';
 import { RefinedMonth, RefinedYear } from './RefinedCharts';
 import { CopperMonth, CopperYear } from './CopperCharts';
 import { ForestMonth, ForestYear } from './ForestCharts';
-import { ChartCard, Key, categoryColors, categoryTotals, monthLetter, pct, rowsSummary, useChartWidth, type Money } from './chartKit';
+import { ChartCard, Key, categoryColors, categoryTotals, monthLetter, pct, rowsSummary, useChartWidth, type Money, type OnMonth } from './chartKit';
 
 export { categoryColors } from './chartKit';
 
@@ -138,28 +138,28 @@ function CategoryGauges({ rows, title, p, money }: { rows: { name: string; plann
 // ---------------------------------------------------------------------------------------------------------------
 // Year
 
-export const YearSignature = React.memo(function YearSignature({ year, months, categories, allMonths, p, money }: { year: number; months: YearMonth[]; categories: CategoryYear[]; allMonths: MonthRecord[]; p: Palette; money: Money }) {
+export const YearSignature = React.memo(function YearSignature({ year, months, categories, allMonths, p, money, onMonth }: { year: number; months: YearMonth[]; categories: CategoryYear[]; allMonths: MonthRecord[]; p: Palette; money: Money; onMonth?: OnMonth }) {
   const look = useBudgetStore((s) => s.settings.look) as LookId;
   const known = months.filter((m) => m.exists);
   if (!known.length) return null;
   switch (look) {
     case 'refined':
-      return <RefinedYear months={months} p={p} money={money} />;
+      return <RefinedYear months={months} p={p} money={money} onMonth={onMonth} />;
     case 'copper':
-      return <CopperYear months={months} p={p} money={money} />;
+      return <CopperYear months={months} p={p} money={money} onMonth={onMonth} />;
     case 'midnight':
-      return <MidnightYear year={year} months={months} allMonths={allMonths} p={p} money={money} />;
+      return <MidnightYear year={year} months={months} allMonths={allMonths} p={p} money={money} onMonth={onMonth} />;
     case 'evergreen':
       return <YearGauges months={months} categories={categories} p={p} money={money} />;
     case 'forest':
-      return <ForestYear months={months} p={p} money={money} />;
+      return <ForestYear months={months} p={p} money={money} onMonth={onMonth} />;
     default:
-      return <YearRing year={year} months={months} p={p} money={money} />;
+      return <YearRing year={year} months={months} p={p} money={money} onMonth={onMonth} />;
   }
 });
 
 /** Circle: the year as a ring of months, each filling toward its budget. */
-function YearRing({ year, months, p, money }: { year: number; months: YearMonth[]; p: Palette; money: Money }) {
+function YearRing({ year, months, p, money, onMonth }: { year: number; months: YearMonth[]; p: Palette; money: Money; onMonth?: OnMonth }) {
   const size = 230;
   const c = size / 2;
   const r = 86;
@@ -183,7 +183,8 @@ function YearRing({ year, months, p, money }: { year: number; months: YearMonth[
             const share = m.planned > 0 ? Math.min(1, m.spent / m.planned) : m.spent > 0 ? 1 : 0;
             const over = isOver(m.spent, m.planned);
             return (
-              <G key={m.monthId}>
+              <G key={m.monthId} onPress={onMonth && m.exists ? () => onMonth(m.monthId) : undefined}>
+                <Path d={arcPath(c, c, r, from, to)} stroke={p.fill} strokeWidth={width + 14} strokeOpacity={0.01} fill="none" />
                 <Path d={arcPath(c, c, r, from, to)} stroke={p.fill} strokeWidth={width} fill="none" />
                 {share > 0.01 && <Path d={arcPath(c, c, r, from, from + 25 * share)} stroke={over ? p.negative : m.planned > 0 ? p.accent : p.seriesOther} strokeWidth={width} fill="none" />}
                 {over && <OverStripes d={arcPath(c, c, r, from, to)} width={width} p={p} />}

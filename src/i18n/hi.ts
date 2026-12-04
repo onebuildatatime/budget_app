@@ -316,8 +316,6 @@ export const hi: Dictionary = {
   "The four seasons": "चार मौसम",
   "The year by season: what each cost, and how far over or under budget it ran.": "मौसम के हिसाब से साल: हर एक का खर्च, और बजट से कितना ऊपर या नीचे।",
   "Still to come": "अभी आना है",
-  "{months} · {amount} over": "{months} · {amount} ज़्यादा",
-  "{months} · {amount} under": "{months} · {amount} कम",
   "{season} cost the most, mostly {month}": "{season} सबसे महँगा रहा, ज़्यादातर {month}",
   "{season} cost the most": "{season} सबसे महँगा रहा",
   "{year}’s plan updated": "{year} की योजना अपडेट हुई",

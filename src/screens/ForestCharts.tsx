@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { MonthRecord } from '../../budgetModel';
 import type { YearMonth } from '../logic/yearInsights';
@@ -9,7 +9,7 @@ import { budgetMonthFor, monthPeriod } from '../logic/period';
 import { appLocale } from '../logic/locale';
 import { type as t, space, type Palette } from '../ui/theme';
 import { tr } from '../i18n';
-import { ChartCard, monthShort, type Money } from './chartKit';
+import { ChartCard, monthLong, monthShort, type Money, type OnMonth } from './chartKit';
 import { useChartWidth } from './chartKit';
 
 /**
@@ -37,8 +37,8 @@ export function ForestMonth({ month, p, money }: { month: MonthRecord; p: Palett
   );
 }
 
-export function ForestYear({ months, p, money }: { months: YearMonth[]; p: Palette; money: Money }) {
-  return <Seasons months={months} p={p} money={money} />;
+export function ForestYear({ months, p, money, onMonth }: { months: YearMonth[]; p: Palette; money: Money; onMonth?: OnMonth }) {
+  return <Seasons months={months} p={p} money={money} onMonth={onMonth} />;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -196,7 +196,7 @@ const SEASONS = [
 ];
 
 /** The year in four seasons: what each cost and how far over or under budget it ran. Big numbers, no axes. */
-function Seasons({ months, p, money }: { months: YearMonth[]; p: Palette; money: Money }) {
+function Seasons({ months, p, money, onMonth }: { months: YearMonth[]; p: Palette; money: Money; onMonth?: OnMonth }) {
   const now = budgetMonthFor();
   const seasons = SEASONS.map((s) => {
     const ms = months.filter((m) => m.exists && s.months.includes(Number(m.monthId.slice(5, 7))) && m.monthId <= now);
@@ -204,7 +204,7 @@ function Seasons({ months, p, money }: { months: YearMonth[]; p: Palette; money:
     const spent = ms.reduce((sum, m) => sum + m.spent, 0);
     const diff = finished.reduce((sum, m) => sum + (m.spent - m.planned), 0);
     const planned = finished.reduce((sum, m) => sum + m.planned, 0);
-    const names = s.months.map((n) => ms.find((m) => Number(m.monthId.slice(5, 7)) === n)).filter(Boolean).map((m) => monthShort(m!.monthId));
+    const names = s.months.map((n) => ms.find((m) => Number(m.monthId.slice(5, 7)) === n)).filter(Boolean).map((m) => m!.monthId);
     return { ...s, spent, diff, planned, names, has: ms.length > 0 };
   });
   const known = seasons.filter((s) => s.has && s.spent > 0);
@@ -226,14 +226,23 @@ function Seasons({ months, p, money }: { months: YearMonth[]; p: Palette; money:
           <View key={s.key} style={[styles.season, { backgroundColor: s.bg, opacity: s.has ? 1 : 0.4 }, s === top && { borderColor: LIME, borderWidth: 2 }]}>
             <Text style={[styles.seasonName, { color: s.fg }]}>{s.name().toUpperCase()}</Text>
             <Text style={[styles.seasonAmount, { color: s.fg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{s.has ? money(s.spent) : '–'}</Text>
+            {s.has && (
+              <View style={styles.seasonMonths}>
+                {s.names.map((id) => (
+                  <Pressable key={id} disabled={!onMonth} onPress={() => onMonth?.(id)} hitSlop={4} accessibilityRole="button" accessibilityLabel={monthLong(id)} style={({ pressed }) => [styles.monthChip, { borderColor: s.fg, opacity: pressed ? 0.6 : 1 }]}>
+                    <Text style={[styles.seasonNote, { color: s.fg }]}>{monthShort(id)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
             <Text style={[styles.seasonNote, { color: s.fg }]} numberOfLines={2}>
               {!s.has
                 ? tr('Still to come')
                 : s.planned <= 0
-                  ? s.names.join(', ')
+                  ? ''
                   : isOver(s.planned + s.diff, s.planned)
-                    ? tr('{months} · {amount} over', { months: s.names.join(', '), amount: money(s.diff) })
-                    : tr('{months} · {amount} under', { months: s.names.join(', '), amount: money(Math.max(0, -s.diff)) })}
+                    ? tr('{amount} over', { amount: money(s.diff) })
+                    : tr('{amount} under', { amount: money(Math.max(0, -s.diff)) })}
             </Text>
           </View>
         ))}
@@ -254,4 +263,6 @@ const styles = StyleSheet.create({
   seasonName: { fontSize: 12, fontWeight: '800', letterSpacing: 1 },
   seasonAmount: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
   seasonNote: { fontSize: 12, fontVariant: ['tabular-nums'] },
+  seasonMonths: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginVertical: 3 },
+  monthChip: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
 });

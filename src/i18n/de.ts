@@ -316,8 +316,6 @@ export const de: Dictionary = {
   "The four seasons": "Die vier Jahreszeiten",
   "The year by season: what each cost, and how far over or under budget it ran.": "Das Jahr nach Jahreszeiten: was jede gekostet hat und wie weit über oder unter dem Budget.",
   "Still to come": "Kommt noch",
-  "{months} · {amount} over": "{months} · {amount} drüber",
-  "{months} · {amount} under": "{months} · {amount} darunter",
   "{season} cost the most, mostly {month}": "{season} war am teuersten, vor allem {month}",
   "{season} cost the most": "{season} war am teuersten",
   "{year}’s plan updated": "Plan für {year} aktualisiert",

@@ -79,7 +79,6 @@ export function InsightsScreen({
         <View style={pane('year')}>
           <YearView
             year={year}
-            monthId={monthId}
             onYear={setYear}
             p={p}
             onOpenMonth={(id) => {

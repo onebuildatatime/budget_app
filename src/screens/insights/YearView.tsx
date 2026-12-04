@@ -17,7 +17,7 @@ import { tr, trn } from '../../i18n';
 import { styles } from './styles';
 import { Story, yearLine, Stat, Pattern } from './shared';
 
-export function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: number; monthId: string; onYear: (y: number) => void; onOpenMonth: (id: string) => void; p: Palette }) {
+export function YearView({ year, onYear, onOpenMonth, p }: { year: number; onYear: (y: number) => void; onOpenMonth: (id: string) => void; p: Palette }) {
   const allMonths = useBudgetStore((s) => s.months);
   const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
   const months = useMemo(() => yearMonths(allMonths, year), [allMonths, year]);
@@ -64,7 +64,7 @@ export function YearView({ year, monthId, onYear, onOpenMonth, p }: { year: numb
         </Text>
       </View>
 
-      <YearSignature year={year} months={months} categories={categories} allMonths={allMonths} p={p} money={money} />
+      <YearSignature year={year} months={months} categories={categories} allMonths={allMonths} p={p} money={money} onMonth={onOpenMonth} />
 
       {categories.length > 0 && (
         <>

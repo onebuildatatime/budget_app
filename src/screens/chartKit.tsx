@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import type { MonthRecord } from '../../budgetModel';
 import { isOver } from '../logic/over';
 import { appLocale } from '../logic/locale';
@@ -9,6 +9,27 @@ import { tr } from '../i18n';
 /** The pieces every look's charts are built from: the card, the legend key, colours per category and the words. */
 
 export type Money = (n: number) => string;
+/** Opens a month from a year chart. */
+export type OnMonth = (monthId: string) => void;
+
+/**
+ * Invisible tap areas laid over a year chart, one column per month, so tapping a month's mark opens that month.
+ * `slots` give each column's month (null: nothing to open) left to right, sharing the width evenly.
+ */
+export function MonthTaps({ slots, height, onMonth }: { slots: (string | null)[]; height: number; onMonth?: OnMonth }) {
+  if (!onMonth) return null;
+  return (
+    <View style={[StyleSheet.absoluteFill, { height, flexDirection: 'row' }]}>
+      {slots.map((id, i) =>
+        id ? (
+          <Pressable key={id} style={{ flex: 1 }} onPress={() => onMonth(id)} accessibilityRole="button" accessibilityLabel={monthLong(id)} />
+        ) : (
+          <View key={`none-${i}`} style={{ flex: 1 }} pointerEvents="none" />
+        ),
+      )}
+    </View>
+  );
+}
 
 /** A colour per category for good: the look's chart colours go to the categories with the most spending over all
  * your history, so a category keeps its colour from month to month and year to year. */
@@ -72,6 +93,7 @@ export function rowsSummary(rows: { name: string; spent: number; planned: number
 
 export const pct = (n: number) => `${Math.round(n * 100)}%`;
 export const monthLetter = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'narrow' });
+export const monthLong = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'long' });
 export const monthShort = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'short' });
 
 /** Spending per category in a month (expenses only), with its plan. */
