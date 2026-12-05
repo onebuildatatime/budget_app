@@ -62,7 +62,8 @@ export function YearFileSheet({ name: fileName, rows, rowNumbers, onClose, onImp
   const review = plan?.summary.reduce((s, m) => s + m.review, 0) ?? 0;
   const newMonths = plan?.summary.filter((m) => !m.existing).length ?? 0;
   const corrected = plan?.notes.corrected ?? 0;
-  const nothingNew = !!plan && plan.added === 0 && newMonths === 0 && corrected === 0;
+  const linesPlanned = plan?.notes.linesPlanned ?? 0;
+  const nothingNew = !!plan && plan.added === 0 && newMonths === 0 && corrected === 0 && linesPlanned === 0;
 
   const commit = () => {
     try {
@@ -89,6 +90,7 @@ export function YearFileSheet({ name: fileName, rows, rowNumbers, onClose, onImp
 
   const noteLines: string[] = [];
   if (notes) {
+    if (notes.linesPlanned) noteLines.push(trn(notes.linesPlanned, '{n} line gets its budget from the file.', '{n} lines get their budget from the file.'));
     if (notes.corrected) noteLines.push(trn(notes.corrected, '{n} payment imported before is filed differently in the file and moves to match it.', '{n} payments imported before are filed differently in the file and move to match it.'));
     if (notes.duplicates) noteLines.push(trn(notes.duplicates, '{n} record was imported before and is skipped.', '{n} records were imported before and are skipped.'));
     if (notes.candidates) noteLines.push(trn(notes.candidates, '{n} transaction matches one already in this budget by date, amount and category. It is added; check for doubles.', '{n} transactions match ones already in this budget by date, amount and category. They are added; check for doubles.'));
@@ -195,7 +197,7 @@ export function YearFileSheet({ name: fileName, rows, rowNumbers, onClose, onImp
         {!!error && <Text accessibilityRole="alert" style={[t.caption, { color: p.negative }]}>{error}</Text>}
         {!parsed.errors.length && (
           <Button
-            label={nothingNew ? tr('Nothing new to import') : !plan?.added && corrected ? trn(corrected, 'Correct {n} payment', 'Correct {n} payments') : trn(plan?.added ?? 0, 'Import {n} record', 'Import {n} records')}
+            label={nothingNew ? tr('Nothing new to import') : !plan?.added && corrected ? trn(corrected, 'Correct {n} payment', 'Correct {n} payments') : !plan?.added && linesPlanned ? trn(linesPlanned, 'Plan {n} line', 'Plan {n} lines') : trn(plan?.added ?? 0, 'Import {n} record', 'Import {n} records')}
             onPress={commit}
             disabled={!plan || nothingNew}
           />

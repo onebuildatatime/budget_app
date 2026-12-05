@@ -49,3 +49,22 @@ test('importing a corrected file again moves payments filed elsewhere before, an
   assert.deepEqual(oct.transactions.map((x) => [x.categoryId, x.subcategory]), [[house.id, 'Groceries']]);
   assert.deepEqual(life.subcategories, []);
 });
+
+test('a file that only plans lines for a month already here adds them with their budgets, and counts as new', async () => {
+  const { parseCsvRows } = await import('../src/logic/csvImport');
+  const { parseYearFile, buildYearImport } = await import('../src/logic/yearFile');
+  const head = 'schema_version,record_type,record_id,budget_month,date,name,amount,currency,category_id,subcategory_id,transaction_kind';
+  const text = [
+    head,
+    '1,subcategory_budget,sb-r,2026-10,,Groceries,172,EUR,household,household/groceries,',
+    '1,subcategory_budget,sb-e,2026-10,,Electricity,39,EUR,household,household/electricity,',
+  ].join('\n');
+  const { rows, rowNumbers } = parseCsvRows(text);
+  const plan = buildYearImport(parseYearFile(rows, rowNumbers).records, { months: [month('2026-10')], goals: [], accounts: [] }, 'EUR');
+  const house = plan.months[0].categories.find((c) => c.key === 'household')!;
+  assert.equal(plan.added, 0);
+  assert.equal(plan.notes.linesPlanned, 2);
+  assert.deepEqual(house.subcategoryBudgets, { Groceries: 172, Electricity: 39 });
+  assert.deepEqual(house.subcategories, ['Groceries', 'Electricity']);
+  assert.equal(house.planned, 500);
+});

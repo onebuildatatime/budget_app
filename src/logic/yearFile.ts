@@ -165,6 +165,8 @@ export type YearImportNotes = {
   plansKept: number;
   /** Payments imported before whose category or line the file now gives differently: moved to match the file. */
   corrected: number;
+  /** Lines in months already here that the file adds, or gives a budget they didn't have. */
+  linesPlanned: number;
 };
 export type YearImport = { months: MonthRecord[]; goals: Goal[]; accounts: BankAccount[]; summary: YearMonthSummary[]; notes: YearImportNotes; added: number };
 
@@ -179,7 +181,7 @@ const SAVINGS = /sav|invest|emergency|pension|retire/i;
  */
 export function buildYearImport(records: YearRecord[], into: { months: MonthRecord[]; goals: Goal[]; accounts: BankAccount[] }, currency: string): YearImport {
   const of = (type: RecordType) => records.filter((r) => r.raw.record_type === type).map((r) => r.raw);
-  const notes: YearImportNotes = { duplicates: 0, candidates: 0, unknownBudgets: 0, mapped: {}, kept: 0, plansKept: 0, corrected: 0 };
+  const notes: YearImportNotes = { duplicates: 0, candidates: 0, unknownBudgets: 0, mapped: {}, kept: 0, plansKept: 0, corrected: 0, linesPlanned: 0 };
 
   // Goals and accounts are matched by name, so a file never adds a second "Holiday".
   const goals = [...into.goals];
@@ -269,8 +271,10 @@ export function buildYearImport(records: YearRecord[], into: { months: MonthReco
     for (const raw of inMonth('category_budget')) addCategory(raw, true);
     for (const raw of inMonth('subcategory_budget')) {
       const parent = month.categories.find((c) => c.key === (raw.category_id ?? raw.parent_id))!;
+      const isNew = !parent.subcategories.some((s) => key(s) === key(raw.name.trim()));
       const { category, name } = withSub(parent, raw.name.trim());
       if (raw.amount === undefined) notes.unknownBudgets += 1;
+      if (existing && (isNew || (raw.amount !== undefined && category.subcategoryBudgets?.[name] === undefined))) notes.linesPlanned += 1;
       update(category, (c) => ({
         ...c,
         subRaw: { ...c.subRaw, [name]: raw },
