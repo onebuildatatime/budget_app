@@ -332,6 +332,7 @@ export function CategoryScreen({
           // Without its own budget, the bar measures against what it usually takes (a fund topped up each month
           // fills up), else shows its share of the category's plan.
           // A finished month is history: its lines show what was paid, with no budget to ask for.
+          // A line in a category with a plan is covered by it (a sheet plans categories, not each line): no prompt.
           const usual = g.budget > 0 || finished ? null : usualSubcategory(months, g.name, monthId, 6, categoryIdentity(category));
           const target = g.budget > 0 ? g.budget : usual ?? 0;
           const subRatio = target > 0 ? g.spent / target : category.planned > 0 ? g.spent / category.planned : 0;
@@ -363,7 +364,7 @@ export function CategoryScreen({
                         {done ? tr('Done') : tr('usually {amount}', { amount: money(usual) })}
                       </Text>
                     )}
-                    {g.budget <= 0 && usual === null && !finished && (
+                    {g.budget <= 0 && usual === null && !finished && category.planned <= 0 && (
                       <Pressable
                         onPress={() => {
                           // Most often the budget is what was paid (a bill or membership): set that, and open the
