@@ -3,6 +3,7 @@ import { isOver } from '../logic/over';
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
+import { budgetMonthFor } from '../logic/period';
 import { createId, currency, inferThemeId, sortTransactions, transactionLabel, type Category, type Goal, type Transaction } from '../../budgetModel';
 import { relinkGoals, withoutTransaction } from '../logic/goals';
 import { appLocale } from '../logic/locale';
@@ -43,6 +44,7 @@ export function CategoryScreen({
   const updateState = useBudgetStore((s) => s.updateState);
   const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
   const month = months.find((m) => m.id === monthId);
+  const finished = monthId < budgetMonthFor();
   const category = month?.categories.find((c) => c.id === categoryId);
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
@@ -329,7 +331,8 @@ export function CategoryScreen({
           const expanded = open === g.name;
           // Without its own budget, the bar measures against what it usually takes (a fund topped up each month
           // fills up), else shows its share of the category's plan.
-          const usual = g.budget > 0 ? null : usualSubcategory(months, g.name, monthId, 6, categoryIdentity(category));
+          // A finished month is history: its lines show what was paid, with no budget to ask for.
+          const usual = g.budget > 0 || finished ? null : usualSubcategory(months, g.name, monthId, 6, categoryIdentity(category));
           const target = g.budget > 0 ? g.budget : usual ?? 0;
           const subRatio = target > 0 ? g.spent / target : category.planned > 0 ? g.spent / category.planned : 0;
           const done = target > 0 && Math.abs(g.spent - target) < (g.budget > 0 ? 0.005 : 0.5);
@@ -360,7 +363,7 @@ export function CategoryScreen({
                         {done ? tr('Done') : tr('usually {amount}', { amount: money(usual) })}
                       </Text>
                     )}
-                    {g.budget <= 0 && usual === null && (
+                    {g.budget <= 0 && usual === null && !finished && (
                       <Pressable
                         onPress={() => {
                           // Most often the budget is what was paid (a bill or membership): set that, and open the
