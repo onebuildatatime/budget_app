@@ -204,3 +204,44 @@ export function combineInAllMonths<M extends MonthRecord>(months: M[], keep: Cat
   });
   return { months: next, changed };
 }
+
+/** A category's identity made from its name, the way yearly files write it ("Health & Wellness" → health-wellness). */
+export const keyFromName = (name: string) =>
+  name.trim().toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'category';
+
+/**
+ * Gives every category without a key one, so it can be followed across months whatever it's called that month:
+ * the key of the alike category in the nearest earlier month ("Fixed and Recurring" follows last month's
+ * "Recurring"; same name, same lines or one name inside the other), or else one made from its own name. Names are
+ * never changed. Months that change are new objects; the rest are returned as they were.
+ */
+export function linkCategoryKeys(months: MonthRecord[]): MonthRecord[] {
+  if (!months.some((m) => m.categories.some((c) => !c.key))) return months;
+  const order = [...months].sort((a, b) => a.id.localeCompare(b.id));
+  const done = new Map<string, MonthRecord>();
+  let earlier: MonthRecord | undefined;
+  for (const month of order) {
+    let next = month;
+    if (month.categories.some((c) => !c.key)) {
+      const used = new Set(month.categories.map((c) => c.key).filter(Boolean) as string[]);
+      const candidates = (earlier?.categories ?? []).map((c) => ({ c, key: c.key ?? keyFromName(c.name) }));
+      const categories = month.categories.map((c) => {
+        if (c.key) return c;
+        const own = keyFromName(c.name);
+        const same = candidates.find((x) => x.key === own || keyFromName(x.c.name) === own);
+        const alike = same ?? candidates
+          .map((x) => ({ ...x, score: categoryLikeness({ name: c.name, subcategories: c.subcategories }, { name: x.c.name, subcategories: x.c.subcategories }) }))
+          .filter((x) => x.score >= 70 && !used.has(x.key))
+          .sort((a, b) => b.score - a.score)[0];
+        let key = alike && !used.has(alike.key) ? alike.key : own;
+        if (used.has(key)) key = `${own}-${month.id}`;
+        used.add(key);
+        return { ...c, key };
+      });
+      next = { ...month, categories };
+    }
+    done.set(month.id, next);
+    if (next.categories.length) earlier = next;
+  }
+  return months.map((m) => done.get(m.id) ?? m);
+}

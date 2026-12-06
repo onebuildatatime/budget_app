@@ -38,11 +38,11 @@ export async function pickTextFile(): Promise<string | null> {
 const KEEP_AUTO_BACKUPS = 7;
 const KEEP_SAFETY_BACKUPS = 5;
 
-export type BackupKind = 'daily' | 'import' | 'restore';
+export type BackupKind = 'daily' | 'import' | 'restore' | 'delete';
 export type BackupEntry = { name: string; kind: BackupKind; at: Date };
 
 const DAILY = /^budget-buddy-(\d{4})-(\d{2})-(\d{2})\.json$/;
-const SAFETY = /^budget-buddy-before-(import|restore)-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})\.json$/;
+const SAFETY = /^budget-buddy-before-(import|restore|delete)-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})\.json$/;
 
 function backupsDir() {
   const dir = new Directory(Paths.document, 'Backups');
@@ -61,7 +61,7 @@ function writeFile(dir: Directory, name: string, text: string) {
  * Saves what the app holds right before an import or a restore changes it, next to the daily backups, and keeps
  * the newest few. Unlike the daily backup it never replaces an earlier one from the same day. Native only.
  */
-export function writeSafetyBackup(text: string, reason: 'import' | 'restore', now = new Date()) {
+export function writeSafetyBackup(text: string, reason: 'import' | 'restore' | 'delete', now = new Date()) {
   if (Platform.OS === 'web') return;
   const dir = backupsDir();
   const pad = (n: number) => String(n).padStart(2, '0');

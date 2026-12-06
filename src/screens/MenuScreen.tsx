@@ -348,7 +348,7 @@ export function MenuScreen({
                   key={entry.name}
                   icon={entry.kind === 'daily' ? 'clock' : 'shield'}
                   label={when(entry.at, entry.kind !== 'daily')}
-                  detail={entry.kind === 'import' ? tr('Before an import') : entry.kind === 'restore' ? tr('Before a restore') : tr('Daily backup')}
+                  detail={entry.kind === 'import' ? tr('Before an import') : entry.kind === 'restore' ? tr('Before a restore') : entry.kind === 'delete' ? tr('Before deleting a budget') : tr('Daily backup')}
                   onPress={() => { setSheet(null); openBackup(entry); }}
                 />
               ))}

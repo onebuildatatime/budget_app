@@ -433,6 +433,7 @@ export const es: Dictionary = {
   "On this phone · tap one to restore it": "En este teléfono · toca una para restaurarla",
   "Before an import": "Antes de una importación",
   "Before a restore": "Antes de una restauración",
+  "Before deleting a budget": "Antes de eliminar un presupuesto",
   "Daily backup": "Copia diaria",
   "Choose a file from elsewhere": "Elegir un archivo de otro sitio",
   "Everything currently in the app will be replaced. A copy of it is kept in Backups first, so you can go back.": "Todo lo que hay ahora en la app se reemplazará. Antes se guarda una copia en Copias de seguridad para que puedas volver atrás.",

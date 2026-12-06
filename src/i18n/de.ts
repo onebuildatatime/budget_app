@@ -433,6 +433,7 @@ export const de: Dictionary = {
   "On this phone · tap one to restore it": "Auf diesem iPhone · zum Wiederherstellen tippen",
   "Before an import": "Vor einem Import",
   "Before a restore": "Vor einer Wiederherstellung",
+  "Before deleting a budget": "Vor dem Löschen eines Budgets",
   "Daily backup": "Tägliche Sicherung",
   "Choose a file from elsewhere": "Eine Datei von woanders wählen",
   "Everything currently in the app will be replaced. A copy of it is kept in Backups first, so you can go back.": "Alles, was jetzt in der App ist, wird ersetzt. Vorher wird eine Kopie unter Sicherungen aufbewahrt, damit du zurückkannst.",

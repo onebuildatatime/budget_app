@@ -8,6 +8,7 @@ import { appLocale } from '../logic/locale';
 import { useToast } from '../ui/Toast';
 import { formatTripRange, budgetMonthFor } from '../logic/period';
 import { triggerHaptic } from '../utils/haptics';
+import { backupBefore } from '../ui/safetyBackup';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Sheet } from '../ui/Sheet';
 import { Button, Chip } from '../ui/primitives';
@@ -166,7 +167,7 @@ function ConfirmDeleteBudget({ book, onCancel, onDeleted }: { book: BudgetBook; 
     <View style={[styles.content, { gap: space.md }]}>
       <Text style={[t.title, { color: p.text }]}>{tr('Delete {name}?', { name: book.name })}</Text>
       <Text style={[t.body, { color: p.textSecondary }]}>{tr('This permanently removes this budget and its transactions. Shared accounts and goal balances stay unchanged.')}</Text>
-      <Pressable accessibilityRole="button" onPress={() => { deleteBudget(book.id); triggerHaptic('success'); onDeleted(); }} style={styles.delete}>
+      <Pressable accessibilityRole="button" onPress={() => { backupBefore('delete'); deleteBudget(book.id); triggerHaptic('success'); onDeleted(); }} style={styles.delete}>
         <Text style={[t.bodyStrong, { color: p.negative }]}>{tr('Delete budget')}</Text>
       </Pressable>
       <Button label={tr('Cancel')} variant="secondary" onPress={onCancel} />

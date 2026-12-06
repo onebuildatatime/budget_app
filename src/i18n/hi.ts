@@ -433,6 +433,7 @@ export const hi: Dictionary = {
   "On this phone · tap one to restore it": "इस फ़ोन पर · वापस लाने के लिए किसी पर टैप करें",
   "Before an import": "इम्पोर्ट से पहले",
   "Before a restore": "रीस्टोर से पहले",
+  "Before deleting a budget": "बजट मिटाने से पहले",
   "Daily backup": "रोज़ का बैकअप",
   "Choose a file from elsewhere": "कहीं और से फ़ाइल चुनें",
   "Everything currently in the app will be replaced. A copy of it is kept in Backups first, so you can go back.": "ऐप में अभी जो कुछ है, वह बदल दिया जाएगा। पहले उसकी एक कॉपी बैकअप में रखी जाती है, ताकि आप वापस जा सकें।",
