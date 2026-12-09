@@ -47,6 +47,8 @@ test('bills that repeat are found, with a price change', () => {
 test('a payment far above its usual is unusual; a repeated one is not', () => {
   const unusual = unusualPayments(months12(), '2026-06');
   assert.deepEqual(unusual.map((u) => u.note), ['Bed and sofa']);
+  const at = unusual[0].monthId;
+  assert.deepEqual(unusualPayments(months12(), '2026-01', '2026-01').map((u) => u.note).filter((n) => n === 'Bed and sofa'), at === '2026-01' ? ['Bed and sofa'] : [], 'months after the one viewed are left out');
 });
 
 test('favourites and the weekly text', () => {

@@ -30,7 +30,7 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
     const lastMonth = addMonths(monthId, -1);
     return {
       recurring: recurringPayments(months, monthId),
-      unusual: unusualPayments(months, addMonths(monthId, -2)).slice(0, 5),
+      unusual: unusualPayments(months, addMonths(monthId, -2), monthId).slice(0, 5),
       income: usualIncome(months, monthId),
       review: monthReview(months, lastMonth),
       lastMonth,
@@ -559,7 +559,7 @@ export function useAttention(monthId: string): string[] {
     // stay in Insights › Plan.
     const fold = foldSuggestion(months, monthId, skip);
     if (fold) lines.push(tr('{from} is hardly used', { from: fold.drop.name }));
-    const unusual = unusualPayments(months, addMonths(monthId, -2)).length;
+    const unusual = unusualPayments(months, addMonths(monthId, -2), monthId).length;
     if (unusual) lines.push(trn(unusual, '{n} unusual payment', '{n} unusual payments'));
     const changed = recurringPayments(months, monthId).filter((r) => r.change !== 0).length;
     if (changed) lines.push(trn(changed, '{n} bill changed price', '{n} bills changed price'));

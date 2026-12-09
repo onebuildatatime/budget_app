@@ -206,7 +206,8 @@ const addMonthId = (id: string, delta: number) => {
 };
 
 /** Payments much bigger than usual for their subcategory (or category): at least three times the median and €100. */
-export function unusualPayments(months: MonthRecord[], fromMonth: string) {
+/** Only payments from `fromMonth` to `toMonth` (both included) are listed; every month counts towards "usual". */
+export function unusualPayments(months: MonthRecord[], fromMonth: string, toMonth = '9999-12') {
   const lines = expenseLines(months);
   const groups = new Map<string, number[]>();
   const group = (l: Line) => `${l.identity}|${(l.subcategory ?? '').toLowerCase()}`;
@@ -223,7 +224,7 @@ export function unusualPayments(months: MonthRecord[], fromMonth: string) {
   // Planned, not unusual: a payment of exactly its line's budget (Styling €166) or one paying into a goal.
   const planned = new Set<string>();
   for (const m of months) {
-    if (m.id < fromMonth) continue;
+    if (m.id < fromMonth || m.id > toMonth) continue;
     const byId = new Map(m.categories.map((c) => [c.id, c]));
     for (const tx of m.transactions) {
       const c = byId.get(tx.categoryId);
@@ -232,7 +233,7 @@ export function unusualPayments(months: MonthRecord[], fromMonth: string) {
     }
   }
   return lines
-    .filter((l) => l.monthId >= fromMonth && !planned.has(l.id))
+    .filter((l) => l.monthId >= fromMonth && l.monthId <= toMonth && !planned.has(l.id))
     .map((l) => {
       const all = groups.get(group(l)) ?? [];
       const usual = median(all);
