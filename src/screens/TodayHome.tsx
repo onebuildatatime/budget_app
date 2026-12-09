@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { isOver } from '../logic/over';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { currency, type MonthRecord } from '../../budgetModel';
+import { currency, getTotalPlanned, getTotalSpent, type MonthRecord } from '../../budgetModel';
 import { dailyPlan, type Envelope } from '../logic/daily';
 import type { Period } from '../logic/period';
 import { appLocale } from '../logic/locale';
@@ -56,6 +56,8 @@ export function TodayHome({
   notice?: React.ReactNode;
 }) {
   const p = usePalette();
+  // The month-end estimate is a guess from the pace so far: shown when asked for, not as a headline.
+  const [showForecast, setShowForecast] = useState(false);
   const plan = dailyPlan(month, period);
   if (!plan) return null;
   const money = (n: number) => currency(n, currencyCode);
@@ -68,7 +70,10 @@ export function TodayHome({
   const max = Math.max(plan.baseAllowance * 1.8, 1);
   const lineBottom = Math.min(barHeight, (plan.baseAllowance / max) * barHeight);
   const trip = tripName !== undefined;
-  const bigText = money(Math.abs(plan.safeToday));
+  // The headline is the same as every other look's: what's left of the plan. The day's share is an estimate under it.
+  const planned = getTotalPlanned(month);
+  const left = planned - getTotalSpent(month);
+  const bigText = money(Math.abs(left));
   const dayCount = tr('Day {day} of {total}', { day: String(plan.todayIndex + 1), total: String(totalDays) });
   const dayMonth = (d: Date) => d.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
   const dayAt = (i: number) => new Date(period.start.getFullYear(), period.start.getMonth(), period.start.getDate() + i);
@@ -94,17 +99,17 @@ export function TodayHome({
         <View style={[styles.hero, { backgroundColor: p.hero, borderColor: p.heroBorder }]}>
           <View style={styles.heroTop}>
             <View style={{ flex: 1, gap: 4 }}>
-              <Text style={[t.body, styles.heroLabel, { color: p.onHeroMuted }]}>{over ? tr('Over today’s share') : tr('Safe to spend today')}</Text>
-              <Text style={[t.number, styles.big, { color: over ? p.heroNegative : p.heroAmount, fontSize: bigSize(bigText), lineHeight: bigSize(bigText) * 1.05, marginBottom: -bigSize(bigText) * 0.22 }]} numberOfLines={1}>
+              <Text style={[t.body, styles.heroLabel, { color: p.onHeroMuted }]}>{left < 0 ? tr('Over budget') : trip ? tr('Left for this trip') : tr('Left to spend')}</Text>
+              <Text style={[t.number, styles.big, { color: left < 0 ? p.heroNegative : p.heroAmount, fontSize: bigSize(bigText), lineHeight: bigSize(bigText) * 1.05, marginBottom: -bigSize(bigText) * 0.22 }]} numberOfLines={1}>
                 {bigText}
               </Text>
               <Text style={[t.body, styles.heroNote, { color: p.onHero }]}>
-                {trip && plan.spentToday > 0
-                  ? tr('of {amount} · {spent} spent today', { amount: money(Math.max(plan.allowanceToday, 0)), spent: money(plan.spentToday) })
-                  : plan.setAside > 0 && !trip
-                    ? tr('of {amount} · bills and saving already set aside', { amount: money(Math.max(plan.allowanceToday, 0)) })
-                    : tr('of {amount} for today', { amount: money(Math.max(plan.allowanceToday, 0)) })}
+                {[
+                  tr('Estimated daily budget: {amount}', { amount: money(Math.max(plan.allowanceToday, 0)) }),
+                  plan.spentToday > 0 ? tr('{spent} spent today', { spent: money(plan.spentToday) }) : '',
+                ].filter(Boolean).join(' · ')}
               </Text>
+              {over && <Text style={[t.caption, { color: p.heroNegative, fontWeight: '600' }]}>{tr('{amount} over today’s estimate', { amount: money(-plan.safeToday) })}</Text>}
             </View>
             {trip && (
               <View style={[styles.badge, { backgroundColor: withAlpha(p.heroAmount, 0.14) }]}>
@@ -172,7 +177,14 @@ export function TodayHome({
         {notice}
 
         {/* A forecast needs a few days of spending to mean anything. */}
-        {plan.todayIndex >= 5 && <View style={[styles.card, styles.forecast, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
+        {plan.todayIndex >= 5 && !showForecast && (
+          <Pressable onPress={() => setShowForecast(true)} accessibilityRole="button" style={({ pressed }) => [styles.card, styles.forecast, { backgroundColor: pressed ? p.fill : p.elevated, borderColor: p.hairline }]}>
+            <Feather name="trending-up" size={18} color={p.textSecondary} />
+            <Text style={[t.body, { color: p.text, flex: 1 }]}>{trip ? tr('Estimate the end of the trip') : tr('Estimate the end of the month')}</Text>
+            <Feather name="chevron-down" size={16} color={p.textTertiary} />
+          </Pressable>
+        )}
+        {plan.todayIndex >= 5 && showForecast && <Pressable onPress={() => setShowForecast(false)} accessibilityRole="button" style={[styles.card, styles.forecast, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
           <View style={[styles.icon, { backgroundColor: plan.forecast >= 0 ? p.tint : p.warningTint }]}>
             <Feather name={plan.forecast >= 0 ? 'trending-up' : 'trending-down'} size={22} color={plan.forecast >= 0 ? p.positive : p.onWarningTint} />
           </View>
@@ -186,7 +198,7 @@ export function TodayHome({
                 : tr('{amount} over', { amount: money(-plan.forecast) })}
             </Text>
           </View>
-        </View>}
+        </Pressable>}
 
         {plan.envelopes.length > 0 && (
           <>
