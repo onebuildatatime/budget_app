@@ -24,6 +24,7 @@ import { applyRaises, yearRaises } from '../logic/yearPlan';
 import { categoryIdentity } from '../logic/yearInsights';
 import { budgetMonthFor } from '../logic/period';
 import { applyTidyItem, tidyMonth, tidySuggestions, type TidyItem } from '../logic/tidy';
+import { applyLineOffer, lineOffers, type LineOffer } from '../logic/lineCarry';
 import { triggerHaptic } from '../utils/haptics';
 import { useToast } from '../ui/Toast';
 import { type as t, space, type Palette } from '../ui/theme';
@@ -77,6 +78,7 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
   }, [months, monthId, skip]);
 
   const cleanup = useCleanup();
+  const offers = useLineOffers();
   const hasHistory = months.filter((m) => m.transactions.length > 0).length >= 3;
   if (!hasHistory) {
     return <Text style={[t.body, styles.hint, { color: p.textSecondary }]}>{tr('Smart planning appears once you have three months of spending.')}</Text>;
@@ -94,8 +96,9 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
-      {(cleanup.length > 0 || !!data.review || data.unusual.length > 0 || incomeOff || changed.length > 0 || !!suggestions.plan || !!suggestions.fold) && <Group title={tr('Needs attention')} p={p} />}
+      {(cleanup.length > 0 || offers.length > 0 || !!data.review || data.unusual.length > 0 || incomeOff || changed.length > 0 || !!suggestions.plan || !!suggestions.fold) && <Group title={tr('Needs attention')} p={p} />}
       {cleanup.length > 0 && <CleanupCard items={cleanup} p={p} money={money} />}
+      {offers.length > 0 && <LineOffersCard offers={offers} p={p} money={money} />}
       {suggestions.plan && <RebalanceCard plan={suggestions.plan} monthId={monthId} p={p} money={money} />}
       {suggestions.fold && <FoldCard fold={suggestions.fold} p={p} />}
       {income > 0 && planned > 0 && Math.abs(income - planned) >= 1 && (
@@ -502,6 +505,43 @@ function FoldCard({ fold, p }: { fold: Fold; p: Palette }) {
   );
 }
 
+/** Line budgets last month had for a category this month plans as one sum (see logic/lineCarry). */
+function useLineOffers(): LineOffer[] {
+  const months = useBudgetStore((s) => s.months);
+  const skip = useBudgetStore((s) => s.settings.tidySkip);
+  return useMemo(() => lineOffers(months, budgetMonthFor(), new Set(skip ?? [])), [months, skip]);
+}
+
+/** Each offer with its lines; nothing changes until "Use them", and "Not now" means it's never asked again. */
+function LineOffersCard({ offers, p, money }: { offers: LineOffer[]; p: Palette; money: (n: number) => string }) {
+  const use = (offer: LineOffer) => {
+    const s = useBudgetStore.getState();
+    const before = s.months;
+    s.updateState({ months: before.map((m) => (m.id === offer.monthId ? applyLineOffer(m, offer) : m)) });
+    triggerHaptic('success');
+    useToast.getState().show(tr('{name} has its line budgets', { name: offer.category }), 'success', { label: tr('Undo'), run: () => useBudgetStore.getState().updateState({ months: before }) });
+  };
+  return (
+    <Card p={p} icon="list" title={tr('Line budgets')}>
+      <Text style={[t.caption, { color: p.textSecondary }]}>{tr('These categories have a plan but no lines. The month before split the same amount like this.')}</Text>
+      {offers.map((offer) => (
+        <View key={offer.key} style={{ gap: 4, marginTop: space.sm }}>
+          <Text style={[t.bodyStrong, { color: p.text }]}>{`${offer.category} · ${getMonthLabel(offer.monthId, appLocale())}`}</Text>
+          <Text style={[t.caption, { color: p.textSecondary }]}>{offer.lines.map(([line, amount]) => `${line} ${money(amount)}`).join(' · ')}</Text>
+          <View style={styles.actions}>
+            <Pressable onPress={() => use(offer)} style={({ pressed }) => [styles.planButton, { flex: 1, marginTop: 0, backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button" accessibilityLabel={`${tr('Use them')}: ${offer.category}`}>
+              <Text style={[t.bodyStrong, { color: p.onAccent }]}>{tr('Use them')}</Text>
+            </Pressable>
+            <Pressable onPress={() => dismiss(offer.key)} hitSlop={8} style={styles.notNow} accessibilityRole="button" accessibilityLabel={`${tr('Not now')}: ${offer.category}`}>
+              <Text style={[t.bodyStrong, { color: p.textSecondary }]}>{tr('Not now')}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
 type Cleanup = TidyItem & { monthId: string };
 
 /** Changes the tidy-up only guesses at (alike categories, payments that look counted twice), waiting for a yes. */
@@ -663,10 +703,12 @@ export function useAttention(monthId: string): string[] {
   const months = useBudgetStore((s) => s.months);
   const skip = useBudgetStore((s) => s.settings.tidySkip);
   const cleanup = useCleanup().length;
+  const offers = useLineOffers().length;
   return useMemo(() => {
     if (months.filter((m) => m.transactions.length > 0).length < 3) return [];
     const lines: string[] = [];
     if (cleanup) lines.push(trn(cleanup, '{n} possible duplicate to review', '{n} possible duplicates to review'));
+    if (offers) lines.push(trn(offers, "{n} category can use last month's line budgets", "{n} categories can use last month's line budgets"));
     // The month's plan is the user's (often a sheet imported as is): Home doesn't second-guess it. Plan suggestions
     // stay in Insights › Plan.
     const fold = foldSuggestion(months, monthId, skip);
@@ -676,5 +718,5 @@ export function useAttention(monthId: string): string[] {
     const changed = recurringPayments(months, monthId).filter((r) => r.change !== 0).length;
     if (changed) lines.push(trn(changed, '{n} bill changed price', '{n} bills changed price'));
     return lines;
-  }, [months, monthId, skip, cleanup]);
+  }, [months, monthId, skip, cleanup, offers]);
 }
