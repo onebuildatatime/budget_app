@@ -31,3 +31,12 @@ The app should answer three questions without effort: *how much is left this mon
 
 ## Under the hood
 - [x] 18. **Split `budgetModel.ts`** into `src/model/` (types, constants, themes, core helpers, normalize, months, totals). `budgetModel.ts` re-exports the same 74 names, so nothing else changed.
+
+## The monthly budget, next (December 2026, after starting from December only)
+- [ ] 19. **Bill budgets remembered:** when a sheet leaves money on a bills category and last month's budget for one bill fills exactly that gap (Transport €59.50 − €56 paid = €3.50), that bill gets last month's budget.
+- [ ] 20. **Saving more isn't overspending:** a savings category above its plan shows "extra saved" in green, never "over" in red.
+- [ ] 21. **Bills still to come:** last month's bills not yet paid this month, listed in the bills category ("Engie electricity €39, not paid yet"), with the total still due on Home.
+- [ ] 22. **Clone a month:** "Copy December into January" in one tap from Home near the month's end and from the months list: same categories, lines and budgets, ready to adjust.
+- [ ] 23. **Simpler adding and editing:** change a category's or a line's budget where you see it (tap the amount), add a line with its budget in one step, and fewer screens between you and a number.
+- [ ] 24. **"Update December":** importing a sheet for a month already here updates that month by default and reviews only what changed.
+- [ ] 25. **Month-end wrap-up:** on a new month's first day, one plain screen: spent against plan, what went over or under, what was saved, and import or copy the new month.
