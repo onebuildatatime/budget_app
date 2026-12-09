@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tidyMonth } from '../src/logic/tidy';
+import { applyTidyItem, tidyMonth, tidySuggestions } from '../src/logic/tidy';
 import type { Category, MonthRecord } from '../budgetModel';
 
 const cat = (id: string, name: string, planned: number, subcategories: string[] = [], key?: string): Category =>
@@ -45,4 +45,24 @@ test('a month cleans itself up: twins, copies in the wrong category, repeated su
   assert.equal(again.month, r.month, 'nothing left to do');
   const undone = tidyMonth(m, new Set(r.keys));
   assert.equal(undone.combined + undone.removed + undone.pruned, 0, 'what the user undid stays undone');
+});
+
+test('on its own the tidy-up only makes sure fixes; guesses wait for a yes, one at a time', () => {
+  const m = month(
+    [cat('r', 'Recurring', 936.41, ['Gym'], 'recurring'), cat('x', 'Fixed and Recurring', 936.41, ['Basicfit Gym Membership']), cat('h', 'House', 500, ['Groceries', 'groceries'], 'house')],
+    [tx('a', 'h', 40, 'Groceries', 'row-7'), tx('b', 'h', 40, 'Groceries', 'row-7'), tx('g', 'r', 29.99, 'Gym', 'y1'), tx('g2', 'x', 29.99, 'Gym')],
+  );
+  const sure = tidyMonth(m, new Set(), 'sure');
+  assert.equal(sure.combined, 0);
+  assert.deepEqual(sure.month.transactions.map((x) => x.id), ['a', 'g', 'g2']); // only the same imported row twice
+  assert.deepEqual(sure.month.categories.find((c) => c.id === 'h')!.subcategories, ['Groceries']);
+  assert.equal(sure.month.categories.length, 3);
+
+  const items = tidySuggestions(sure.month, new Set());
+  assert.ok(items.some((i) => i.kind === 'combine' && i.keep === 'Recurring' && i.drop === 'Fixed and Recurring'));
+  const combine = items.find((i) => i.kind === 'combine')!;
+  const after = applyTidyItem(sure.month, combine.key, new Set());
+  assert.equal(after.categories.length, 2);
+  // Turned down, it's never offered again.
+  assert.ok(!tidySuggestions(sure.month, new Set([combine.key])).some((i) => i.key === combine.key));
 });

@@ -5,7 +5,7 @@ From the December 2026 review. One item at a time: each is built, tested, instal
 ## Safety first
 - [x] 1. **Backups you can trust.** Each backup gets its own name (to the second, never overwriting another), a failed backup says so, and a backup is saved before an iCloud copy replaces this phone's data.
 - [x] 2. **Remove the unused server code.** `functions/` (a Gemini backend the app never calls), `firebase.json` and `firestore.rules`: the app promises no servers.
-- [ ] 3. **No silent clean-up.** The background tidy keeps only exact, sure fixes (the same imported row twice). Merging alike categories and removing likely duplicates become a "Review clean-up" list you approve.
+- [x] 3. **No silent clean-up.** The background tidy keeps only exact, sure fixes (the same imported row twice). Merging alike categories and removing likely duplicates become a "Review clean-up" list you approve.
 
 ## Importing a month (the main way in)
 - [ ] 4. **Every picked file is imported**, not only the yearly one when several are chosen.

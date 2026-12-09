@@ -11,11 +11,13 @@ const checked = new WeakSet<object>();
 const SHEET_REPAIR = 'once:sheet-line-budgets';
 const CARRIED_LINES = 'once:drop-carried-lines';
 
-/** Cleans up the active budget's months and says so, with Undo. Undone changes are remembered and not redone. */
+/**
+ * Makes the active budget's sure fixes (the same imported row twice, a line repeated in other capitals) and says so,
+ * with Undo. Undone changes are remembered and not redone. Guesses from resemblance wait in Insights › Plan for review.
+ */
 export function tidyNow() {
   const state = useBudgetStore.getState();
   const skip = new Set(state.settings.tidySkip ?? []);
-  let combined = 0;
   let removed = 0;
   const keys: string[] = [];
   // One-off repairs, each run once and never again: made-up line budgets from older imports, and the empty lines an
@@ -31,10 +33,9 @@ export function tidyNow() {
   const linesCarried = carried.some((m, i) => m !== state.months[i]);
   const months = carried.map((m) => {
     if (checked.has(m)) return m;
-    const r = tidyMonth(m, skip);
+    const r = tidyMonth(m, skip, 'sure');
     checked.add(r.month);
     if (!r.keys.length) return m;
-    combined += r.combined;
     removed += r.removed;
     keys.push(...r.keys);
     return r.month;
@@ -45,12 +46,8 @@ export function tidyNow() {
   }
   const before = state.months;
   state.updateState({ months });
-  const parts = [
-    removed ? trn(removed, 'Removed {n} payment counted twice', 'Removed {n} payments counted twice') : '',
-    combined ? trn(combined, 'Combined {n} duplicate category', 'Combined {n} duplicate categories') : '',
-  ].filter(Boolean);
-  if (!parts.length) return; // Only unused subcategory names went: nothing worth a message.
-  useToast.getState().show(parts.join(' · '), 'info', {
+  if (!removed) return; // Only a line's spelling was joined: nothing worth a message.
+  useToast.getState().show(trn(removed, 'Removed {n} payment counted twice', 'Removed {n} payments counted twice'), 'info', {
     label: tr('Undo'),
     run: () => {
       const now = useBudgetStore.getState();

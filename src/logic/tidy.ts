@@ -2,27 +2,37 @@ import type { MonthRecord } from '../../budgetModel';
 import { categoryLikeness, categoryWithSubcategory, combineCategories, duplicatePayments, sameLabel } from './sameCategory';
 
 /**
- * Cleans a month up by itself, doing only what is clearly safe, so nobody has to tidy by hand:
+ * Tidies a month:
  * - folds a category into its twin (same name, or a yearly category and an alike one from a sheet), each payment
  *   going to the category that has its subcategory;
  * - removes a payment counted twice when the copy is in another category, or came from a sheet next to the
  *   yearly file's own (two identical coffees on one day stay: they may be real);
  * - drops a subcategory nothing uses that only repeats another in the same category, or that only held a copy.
- * `skip` holds the keys of changes the user undid, which are never made again.
+ * `skip` holds the keys of changes the user turned down, which are never made again.
+ *
+ * In `sure` mode only what can't be wrong happens: the same imported row twice is removed, and a line repeated in
+ * other capitals is joined. Everything else is a guess from resemblance, and is offered for review (`items`) instead.
  */
-export type TidyReport = { month: MonthRecord; combined: number; removed: number; pruned: number; keys: string[] };
+export type TidyItem =
+  | { key: string; kind: 'combine'; keep: string; drop: string }
+  | { key: string; kind: 'duplicate'; label: string; amount: number; date: string; category: string }
+  | { key: string; kind: 'line'; line: string; category: string };
+export type TidyReport = { month: MonthRecord; combined: number; removed: number; pruned: number; keys: string[]; items: TidyItem[] };
+export type TidyMode = 'all' | 'sure';
 
 const SURE = 70;
 
-export function tidyMonth(input: MonthRecord, skip: ReadonlySet<string> = new Set()): TidyReport {
+export function tidyMonth(input: MonthRecord, skip: ReadonlySet<string> = new Set(), mode: TidyMode = 'all'): TidyReport {
   let month = input;
+  const items: TidyItem[] = [];
+  const sure = mode === 'sure';
   let combined = 0;
   let removed = 0;
   let pruned = 0;
   const keys: string[] = [];
 
   // 1. Twins.
-  for (let again = true; again; ) {
+  for (let again = !sure; again; ) {
     again = false;
     const cats = month.categories;
     outer: for (let i = 0; i < cats.length; i += 1) {
@@ -49,6 +59,7 @@ export function tidyMonth(input: MonthRecord, skip: ReadonlySet<string> = new Se
         month = combineCategories(month, keep.id, drop.id);
         combined += 1;
         keys.push(key);
+        items.push({ key, kind: 'combine', keep: keep.name, drop: drop.name });
         again = true;
         break outer;
       }
@@ -59,6 +70,9 @@ export function tidyMonth(input: MonthRecord, skip: ReadonlySet<string> = new Se
   const byId = new Map(month.transactions.map((tx) => [tx.id, tx]));
   const copies = duplicatePayments(month).filter((copy) => {
     if (skip.has(`tx:${copy.id}`)) return false;
+    // The same imported row twice is sure; anything else only looks alike.
+    if (copy.importId && month.transactions.some((x) => x.id !== copy.id && x.importId === copy.importId)) return true;
+    if (sure) return false;
     const twin = month.transactions.find((x) => x.id !== copy.id && byId.has(x.id) && x.amount === copy.amount && x.happenedAt.slice(0, 10) === copy.happenedAt.slice(0, 10));
     return !!twin && (twin.categoryId !== copy.categoryId || (!!twin.importId && !copy.importId));
   });
@@ -73,6 +87,10 @@ export function tidyMonth(input: MonthRecord, skip: ReadonlySet<string> = new Se
     month = { ...month, transactions: month.transactions.filter((tx) => !gone.has(tx.id)) };
     removed = copies.length;
     keys.push(...copies.map((tx) => `tx:${tx.id}`));
+    const names = new Map(input.categories.map((c) => [c.id, c.name]));
+    for (const tx of copies) {
+      items.push({ key: `tx:${tx.id}`, kind: 'duplicate', label: tx.subcategory || tx.note || '', amount: tx.amount, date: tx.happenedAt.slice(0, 10), category: names.get(tx.categoryId) ?? '' });
+    }
   }
 
   // 3. Subcategories that only repeat another and hold no payments.
@@ -88,7 +106,7 @@ export function tidyMonth(input: MonthRecord, skip: ReadonlySet<string> = new Se
           keys.push(`sub:${c.id}:${s}`);
           return false;
         }
-        if (used.has(`${c.id}|${s.toLowerCase()}`)) return true;
+        if (sure || used.has(`${c.id}|${s.toLowerCase()}`)) return true;
         const key = `sub:${c.id}:${s.toLowerCase()}`;
         if (skip.has(key)) return true;
         // Only within the category ("Basicfit Gym Membership" next to "Gym"): the same name in two categories can be
@@ -97,6 +115,7 @@ export function tidyMonth(input: MonthRecord, skip: ReadonlySet<string> = new Se
         if (!twin && !strays.has(`${c.id}|${s.toLowerCase()}`)) return true;
         pruned += 1;
         keys.push(key);
+        items.push({ key, kind: 'line', line: s, category: c.name });
         return false;
       });
       if (kept.length === c.subcategories.length) return c;
@@ -119,5 +138,16 @@ export function tidyMonth(input: MonthRecord, skip: ReadonlySet<string> = new Se
     };
   }
 
-  return { month: combined || removed || pruned ? month : input, combined, removed, pruned, keys };
+  return { month: combined || removed || pruned ? month : input, combined, removed, pruned, keys, items };
+}
+
+/** What the tidy-up would still change in a month after its sure fixes, for the user to approve one by one. */
+export function tidySuggestions(month: MonthRecord, skip: ReadonlySet<string>): TidyItem[] {
+  return tidyMonth(month, skip, 'all').items;
+}
+
+/** Makes one suggested change, leaving the month's other suggestions as they are. */
+export function applyTidyItem(month: MonthRecord, key: string, skip: ReadonlySet<string>): MonthRecord {
+  const others = tidySuggestions(month, skip).map((item) => item.key).filter((k) => k !== key);
+  return tidyMonth(month, new Set([...skip, ...others]), 'all').month;
 }

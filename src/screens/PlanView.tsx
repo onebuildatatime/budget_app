@@ -23,6 +23,7 @@ import { combineInAllMonths } from '../logic/sameCategory';
 import { applyRaises, yearRaises } from '../logic/yearPlan';
 import { categoryIdentity } from '../logic/yearInsights';
 import { budgetMonthFor } from '../logic/period';
+import { applyTidyItem, tidyMonth, tidySuggestions, type TidyItem } from '../logic/tidy';
 import { triggerHaptic } from '../utils/haptics';
 import { useToast } from '../ui/Toast';
 import { type as t, space, type Palette } from '../ui/theme';
@@ -75,6 +76,7 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
     };
   }, [months, monthId, skip]);
 
+  const cleanup = useCleanup();
   const hasHistory = months.filter((m) => m.transactions.length > 0).length >= 3;
   if (!hasHistory) {
     return <Text style={[t.body, styles.hint, { color: p.textSecondary }]}>{tr('Smart planning appears once you have three months of spending.')}</Text>;
@@ -92,7 +94,8 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
-      {(!!data.review || data.unusual.length > 0 || incomeOff || changed.length > 0 || !!suggestions.plan || !!suggestions.fold) && <Group title={tr('Needs attention')} p={p} />}
+      {(cleanup.length > 0 || !!data.review || data.unusual.length > 0 || incomeOff || changed.length > 0 || !!suggestions.plan || !!suggestions.fold) && <Group title={tr('Needs attention')} p={p} />}
+      {cleanup.length > 0 && <CleanupCard items={cleanup} p={p} money={money} />}
       {suggestions.plan && <RebalanceCard plan={suggestions.plan} monthId={monthId} p={p} money={money} />}
       {suggestions.fold && <FoldCard fold={suggestions.fold} p={p} />}
       {income > 0 && planned > 0 && Math.abs(income - planned) >= 1 && (
@@ -499,6 +502,80 @@ function FoldCard({ fold, p }: { fold: Fold; p: Palette }) {
   );
 }
 
+type Cleanup = TidyItem & { monthId: string };
+
+/** Changes the tidy-up only guesses at (alike categories, payments that look counted twice), waiting for a yes. */
+function useCleanup(): Cleanup[] {
+  const months = useBudgetStore((s) => s.months);
+  const skip = useBudgetStore((s) => s.settings.tidySkip);
+  return useMemo(() => {
+    const skipped = new Set(skip ?? []);
+    return months.flatMap((m) => tidySuggestions(m, skipped).map((item) => ({ ...item, monthId: m.id })));
+  }, [months, skip]);
+}
+
+function cleanupText(item: Cleanup, money: (n: number) => string): { title: string; detail: string } {
+  const month = getMonthLabel(item.monthId, appLocale());
+  if (item.kind === 'combine') return { title: tr('Join {drop} into {keep}', { drop: item.drop, keep: item.keep }), detail: month };
+  if (item.kind === 'line') return { title: tr('Remove the unused line {line}', { line: item.line }), detail: `${item.category} · ${month}` };
+  return {
+    title: tr('Remove a copy of {payment}', { payment: `${item.label ? `${item.label} ` : ''}${money(item.amount)}` }),
+    detail: `${item.category} · ${new Date(`${item.date}T12:00:00`).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric', year: 'numeric' })}`,
+  };
+}
+
+/** Each guess with what it would do; nothing changes until it's applied, and "Keep" means it's never asked again. */
+function CleanupCard({ items, p, money }: { items: Cleanup[]; p: Palette; money: (n: number) => string }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items.slice(0, 4);
+  const change = (run: (months: MonthRecord[], skip: Set<string>) => MonthRecord[], message: string) => {
+    const s = useBudgetStore.getState();
+    const before = s.months;
+    s.updateState({ months: run(before, new Set(s.settings.tidySkip ?? [])) });
+    triggerHaptic('success');
+    useToast.getState().show(message, 'success', { label: tr('Undo'), run: () => useBudgetStore.getState().updateState({ months: before }) });
+  };
+  const applyOne = (item: Cleanup) =>
+    change((months, skip) => months.map((m) => (m.id === item.monthId ? { ...applyTidyItem(m, item.key, skip), updatedAt: Date.now() } : m)), tr('Done'));
+  const applyAll = () =>
+    change((months, skip) => months.map((m) => {
+      const next = tidyMonth(m, skip, 'all').month;
+      return next === m ? m : { ...next, updatedAt: Date.now() };
+    }), trn(items.length, '{n} change made', '{n} changes made'));
+  return (
+    <Card p={p} icon="check-circle" title={tr('Review clean-up')}>
+      <Text style={[t.caption, { color: p.textSecondary }]}>{tr('These look like the same thing twice. Nothing changes until you choose.')}</Text>
+      {shown.map((item) => {
+        const text = cleanupText(item, money);
+        return (
+          <View key={`${item.monthId}-${item.key}`} style={styles.cleanupRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[t.body, { color: p.text }]}>{text.title}</Text>
+              <Text style={[t.caption, { color: p.textTertiary }]}>{text.detail}</Text>
+            </View>
+            <Pressable onPress={() => dismiss(item.key)} hitSlop={12} accessibilityRole="button" accessibilityLabel={`${tr('Keep')}: ${text.title}`}>
+              <Text style={[t.caption, { color: p.textSecondary, fontWeight: '600' }]}>{tr('Keep')}</Text>
+            </Pressable>
+            <Pressable onPress={() => applyOne(item)} hitSlop={12} accessibilityRole="button" accessibilityLabel={`${tr('Apply')}: ${text.title}`}>
+              <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Apply')}</Text>
+            </Pressable>
+          </View>
+        );
+      })}
+      {items.length > 4 && (
+        <Pressable onPress={() => setAll(!all)} hitSlop={8} accessibilityRole="button">
+          <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{all ? tr('Show less') : tr('Show all {n}', { n: items.length })}</Text>
+        </Pressable>
+      )}
+      {items.length > 1 && (
+        <Pressable onPress={applyAll} style={({ pressed }) => [styles.planButton, { backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]} accessibilityRole="button">
+          <Text style={[t.bodyStrong, { color: p.onAccent }]}>{tr('Apply all')}</Text>
+        </Pressable>
+      )}
+    </Card>
+  );
+}
+
 function Group({ title, p }: { title: string; p: Palette }) {
   return <Text style={[t.overline, styles.group, { color: p.textSecondary }]}>{title}</Text>;
 }
@@ -572,6 +649,7 @@ const styles = StyleSheet.create({
   stepButton: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.sm },
   notNow: { paddingHorizontal: space.sm, minHeight: 44, justifyContent: 'center' },
+  cleanupRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, minHeight: 44 },
   choice: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
   choiceButton: { flex: 1, borderWidth: 1, borderRadius: 12, padding: space.sm, gap: 2 },
   planButton: { marginTop: space.sm, minHeight: 46, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
@@ -584,9 +662,11 @@ const styles = StyleSheet.create({
 export function useAttention(monthId: string): string[] {
   const months = useBudgetStore((s) => s.months);
   const skip = useBudgetStore((s) => s.settings.tidySkip);
+  const cleanup = useCleanup().length;
   return useMemo(() => {
     if (months.filter((m) => m.transactions.length > 0).length < 3) return [];
     const lines: string[] = [];
+    if (cleanup) lines.push(trn(cleanup, '{n} possible duplicate to review', '{n} possible duplicates to review'));
     // The month's plan is the user's (often a sheet imported as is): Home doesn't second-guess it. Plan suggestions
     // stay in Insights › Plan.
     const fold = foldSuggestion(months, monthId, skip);
@@ -596,5 +676,5 @@ export function useAttention(monthId: string): string[] {
     const changed = recurringPayments(months, monthId).filter((r) => r.change !== 0).length;
     if (changed) lines.push(trn(changed, '{n} bill changed price', '{n} bills changed price'));
     return lines;
-  }, [months, monthId, skip]);
+  }, [months, monthId, skip, cleanup]);
 }
