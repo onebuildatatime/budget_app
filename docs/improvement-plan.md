@@ -30,4 +30,4 @@ The app should answer three questions without effort: *how much is left this mon
 - [x] 17. **Needs / Wants / Savings only if you want them:** off by default (Menu › Preferences). Off, the editor lists each month's categories in their own order, the category sheet has no type picker, and the year split and money-flow chart skip the grouping.
 
 ## Under the hood
-- [ ] 18. **Split `budgetModel.ts`** (about 1,900 lines) into smaller modules, with no change in behaviour.
+- [x] 18. **Split `budgetModel.ts`** into `src/model/` (types, constants, themes, core helpers, normalize, months, totals). `budgetModel.ts` re-exports the same 74 names, so nothing else changed.
