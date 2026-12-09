@@ -427,6 +427,7 @@ export const hi: Dictionary = {
   "Before an import": "इम्पोर्ट से पहले",
   "Before a restore": "रीस्टोर से पहले",
   "Before deleting a budget": "बजट मिटाने से पहले",
+  "Extra saved": "अतिरिक्त बचत",
   "{n} paid bill has no budget. Use what was paid as its budget?": "{n} चुकाए गए बिल का बजट नहीं है। चुकाई गई राशि को बजट बनाएँ?",
   "{n} paid bills have no budget. Use what was paid as their budgets?": "{n} चुकाए गए बिलों का बजट नहीं है। चुकाई गई राशि को बजट बनाएँ?",
   "{n} budget set": "{n} बजट सेट",

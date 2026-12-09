@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { isOver } from '../logic/over';
+import { isOver, isSavingsCategory } from '../logic/over';
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
@@ -238,9 +238,10 @@ export function CategoryScreen({
   // The summary bar is split by subcategory, so it shows where the money went as well as how much.
   const scale = Math.max(category.planned, spent, 1);
   const segments = [...groups.map((g) => g.spent), unsortedSpent].filter((v) => v > 0);
-  const over = left < 0;
-  // Red only when clearly over; a little over reads as a warning.
-  const clearlyOver = isOver(spent, category.planned);
+  // Above plan in a savings category is extra saved, in green; elsewhere red only when clearly over.
+  const extraSaved = isSavingsCategory(category) && left < -0.005;
+  const over = left < 0 && !extraSaved;
+  const clearlyOver = !extraSaved && isOver(spent, category.planned);
   // Looks whose accent is the summary card's own colour (Forest & Lime) use the highlight for the button instead.
   const buttonColor = p.accent === p.hero ? p.heroAmount : p.accent;
   const buttonText = p.accent === p.hero ? p.hero : p.onAccent;
@@ -260,7 +261,7 @@ export function CategoryScreen({
         <View style={[styles.hero, { backgroundColor: p.hero, borderColor: p.heroBorder }]}>
           <View style={styles.heroTop}>
             <View style={{ flex: 1 }}>
-              <Text style={[t.caption, { color: p.onHeroMuted }]}>{over ? tr('Over budget') : tr('Left to spend')}</Text>
+              <Text style={[t.caption, { color: p.onHeroMuted }]}>{extraSaved ? tr('Extra saved') : over ? tr('Over budget') : tr('Left to spend')}</Text>
               <Text style={[t.number, styles.big, { color: clearlyOver ? p.heroNegative : over ? p.warning : p.heroAmount }]} numberOfLines={1} adjustsFontSizeToFit>
                 {money(Math.abs(left))}
               </Text>

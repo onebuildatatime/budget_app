@@ -7,3 +7,8 @@ export function isOver(spent: number, planned: number): boolean {
   if (planned <= 0) return false;
   return spent - planned > Math.max(5, planned * 0.02);
 }
+
+const SAVINGS = /sav|invest|emergency|pension|retire|spar|ahorro|épargne|epargne|poupan/i;
+
+/** A category money is put into (savings, investments): going above its plan is saving more, not overspending. */
+export const isSavingsCategory = (c: { bucket?: string; name: string }) => c.bucket === 'savings' || SAVINGS.test(c.name);

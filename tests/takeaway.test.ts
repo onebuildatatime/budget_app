@@ -12,3 +12,8 @@ test('a chart says what it shows in plain words', () => {
   assert.equal(rowsTakeaway([{ name: 'A', spent: 5, planned: 0 }], money), 'You spent €5.');
   assert.equal(rowsTakeaway([], money), undefined);
 });
+
+test('saving more than planned is not going over', () => {
+  assert.equal(rowsTakeaway([{ name: 'Savings & Investments', spent: 217.31, planned: 192.93 }, { name: 'Food', spent: 50, planned: 100 }], money),
+    'You spent €267.31 of €292.93. Most went to Savings & Investments. Nothing went over budget.');
+});

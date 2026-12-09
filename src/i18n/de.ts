@@ -427,6 +427,7 @@ export const de: Dictionary = {
   "Before an import": "Vor einem Import",
   "Before a restore": "Vor einer Wiederherstellung",
   "Before deleting a budget": "Vor dem Löschen eines Budgets",
+  "Extra saved": "Zusätzlich gespart",
   "{n} paid bill has no budget. Use what was paid as its budget?": "{n} bezahlte Rechnung hat kein Budget. Den bezahlten Betrag als Budget nehmen?",
   "{n} paid bills have no budget. Use what was paid as their budgets?": "{n} bezahlte Rechnungen haben kein Budget. Die bezahlten Beträge als Budgets nehmen?",
   "{n} budget set": "{n} Budget gesetzt",

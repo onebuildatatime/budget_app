@@ -1,5 +1,5 @@
 import React from 'react';
-import { isOver } from '../logic/over';
+import { isOver, isSavingsCategory } from '../logic/over';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { arcPath } from '../ui/arcs';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
@@ -330,12 +330,14 @@ export function CategoryRows({
   const rows = summaries.map((s, index) => {
     const noBudget = s.category.planned <= 0;
     // Red only when clearly over; a euro or two over shows as a warning.
-    const over = !noBudget && isOver(s.spent, s.category.planned);
-    const slightly = !noBudget && !over && s.left < -0.005;
+    // Putting more into savings than planned is saving more: shown in green, never as over.
+    const extraSaved = !noBudget && isSavingsCategory(s.category) && s.left < -0.005;
+    const over = !noBudget && !extraSaved && isOver(s.spent, s.category.planned);
+    const slightly = !noBudget && !extraSaved && !over && s.left < -0.005;
     const everyday = paceRatio ? paceRatio.get(s.category.id) ?? null : s.ratio;
     const ahead = layout.paceMarker && progress !== null && !over && everyday !== null && everyday > progress + 0.15;
     // Where this category ends the month at its current pace, when that's clearly over its budget.
-    const leftLabel = noBudget ? tr('No budget set yet') : over ? tr('{amount} over', { amount: money(-s.left) }) : slightly ? tr('{amount} over', { amount: money(-s.left) }) : tr('{amount} left', { amount: money(s.left) });
+    const leftLabel = noBudget ? tr('No budget set yet') : extraSaved ? tr('{amount} extra saved', { amount: money(-s.left) }) : over ? tr('{amount} over', { amount: money(-s.left) }) : slightly ? tr('{amount} over', { amount: money(-s.left) }) : tr('{amount} left', { amount: money(s.left) });
     const tint = iconTints(p)[index % 3];
     return (
       <Pressable
@@ -362,16 +364,16 @@ export function CategoryRows({
               <Text style={[t.bodyStrong, { color: p.text, flexShrink: 1 }]} numberOfLines={1}>{s.category.name}</Text>
             </View>
             {layout.amount === 'pill' && !noBudget ? (
-              <View style={[styles.pill, { backgroundColor: over ? p.negative : slightly ? p.warning : p.accent }]}>
+              <View style={[styles.pill, { backgroundColor: extraSaved ? p.positive : over ? p.negative : slightly ? p.warning : p.accent }]}>
                 <Text style={[t.caption, { color: p.onAccent, fontWeight: '700' }]}>{leftLabel}</Text>
               </View>
             ) : (
-              <Text style={[t.bodyStrong, { color: over ? p.negative : slightly || ahead ? p.warning : p.text }]}>{leftLabel}</Text>
+              <Text style={[t.bodyStrong, { color: extraSaved ? p.positive : over ? p.negative : slightly || ahead ? p.warning : p.text }]}>{leftLabel}</Text>
             )}
           </View>
           <View>
             {/* Spent exactly to plan (a bill paid, a saving made) is done, not a warning. */}
-            <ProgressBar ratio={s.ratio} color={Math.abs(s.ratio - 1) < 0.0005 ? p.positive : ahead ? p.warning : toneColor(p, s.ratio)} height={6} />
+            <ProgressBar ratio={s.ratio} color={extraSaved || Math.abs(s.ratio - 1) < 0.0005 ? p.positive : ahead ? p.warning : toneColor(p, s.ratio)} height={6} />
             {layout.paceMarker && progress !== null && <View style={[styles.marker, { left: `${progress * 100}%`, backgroundColor: p.textSecondary, height: 12, top: -3 }]} />}
           </View>
           <View style={styles.between}>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import type { MonthRecord } from '../../budgetModel';
-import { isOver } from '../logic/over';
+import { isOver, isSavingsCategory } from '../logic/over';
 import { appLocale } from '../logic/locale';
 import { type as t, space, type Palette } from '../ui/theme';
 import { tr } from '../i18n';
@@ -88,7 +88,8 @@ export function rowsSummary(rows: { name: string; spent: number; planned: number
   return rows
     .map((r) => {
       const base = r.planned > 0 ? tr('{name}, {spent} of {planned}', { name: r.name, spent: money(r.spent), planned: money(r.planned) }) : `${r.name}, ${money(r.spent)}`;
-      return isOver(r.spent, r.planned) ? `${base}, ${tr('{amount} over', { amount: money(r.spent - r.planned) })}` : base;
+      if (!isOver(r.spent, r.planned)) return base;
+      return isSavingsCategory(r) ? `${base}, ${tr('{amount} extra saved', { amount: money(r.spent - r.planned) })}` : `${base}, ${tr('{amount} over', { amount: money(r.spent - r.planned) })}`;
     })
     .join('; ');
 }
