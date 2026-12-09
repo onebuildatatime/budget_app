@@ -10,7 +10,7 @@ From the December 2026 review. One item at a time: each is built, tested, instal
 ## Importing a month (the main way in)
 - [x] 4. **Every picked file is imported**, not only the yearly one when several are chosen.
 - [x] 5. **Import review.** Before anything is written: the payments that are new, the ones that change, and the ones that look like duplicates, by name and amount.
-- [ ] 6. **Refunds reduce their category** instead of counting as income.
+- [x] 6. **Refunds reduce their category** instead of counting as income.
 - [ ] 7. **Line budgets carried over, with your OK.** When a sheet doesn't split a category into lines and last month's lines had budgets for the same total, offer them.
 - [ ] 8. **"Import next month"** on Home near the month's end.
 

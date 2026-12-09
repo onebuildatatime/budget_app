@@ -55,8 +55,8 @@ export function YearFileSheet({ name: fileName, rows, rowNumbers, onClose, onImp
     const totals = new Map<string, number>();
     for (const { raw } of parsed.records) {
       const kind = raw.transaction_kind ?? 'expense';
-      if (raw.record_type !== 'transaction' || kind === 'income' || kind === 'refund' || !raw.category_id) continue;
-      totals.set(raw.category_id, (totals.get(raw.category_id) ?? 0) + Number(raw.amount ?? 0));
+      if (raw.record_type !== 'transaction' || kind === 'income' || !raw.category_id) continue;
+      totals.set(raw.category_id, (totals.get(raw.category_id) ?? 0) + (kind === 'refund' ? -1 : 1) * Number(raw.amount ?? 0));
     }
     const all = [...totals].map(([id, spent]) => ({ name: names.get(id) ?? id, spent })).sort((a, b) => b.spent - a.spent);
     return { rows: all, total: all.reduce((sum, r) => sum + r.spent, 0) };

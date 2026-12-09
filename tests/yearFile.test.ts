@@ -65,17 +65,17 @@ test('a yearly file imports several months with plans kept apart from what happe
   const barber = jan.transactions.find((x) => x.importId === 't2')!;
   assert.equal(barber.happenedAt.slice(0, 7), '2025-12', 'a date outside the month is kept, never moved');
   const refund = jan.transactions.find((x) => x.importId === 't3')!;
-  assert.deepEqual([refund.kind, refund.categoryId], ['income', INCOME_CATEGORY_ID]);
+  assert.deepEqual([refund.kind, refund.categoryId, refund.amount], ['expense', jan.categories.find((c) => c.key === 'fun')!.id, -20], 'a refund takes money off its category');
   const transfer = jan.transactions.find((x) => x.importId === 't4')!;
   assert.deepEqual([transfer.kind, transfer.accountId], ['expense', result.accounts[0].id]);
   assert.equal(jan.transactions.find((x) => x.importId === 't1')!.raw!.source_text, '01/12/2026 massage 110.00', 'source evidence is kept');
   assert.equal(feb.transactions.find((x) => x.importId === 't6')!.note, 'Sauna', 'name is the note when there is none');
 
   assert.deepEqual(result.summary.map((s) => [s.monthId, s.transactions, s.income, s.expenses, s.outside, s.review]), [
-    ['2026-01', 5, 2520, 448, 1, 1],
+    ['2026-01', 5, 2500, 428, 1, 1],
     ['2026-02', 3, 2500, 58, 0, 0],
   ]);
-  assert.deepEqual(result.notes.mapped, { refund: 1, transfer: 1 });
+  assert.deepEqual(result.notes.mapped, { transfer: 1 });
   assert.equal(result.notes.unknownBudgets, 1);
   assert.equal(result.notes.kept, 2, 'source and annotation rows are kept with their month');
   assert.equal(jan.archive![0].source_fields_json, '{"sha256":"abc"}');

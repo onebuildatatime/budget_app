@@ -114,17 +114,20 @@ function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTabl
       const description = cell(r, 1).toLowerCase() === current.name.toLowerCase() ? '' : cell(r, 1);
       // "Select a value" is the empty choice of a Numbers pop-up menu, not an item.
       const item = /^select a value$/i.test(cell(r, 2)) ? '' : cell(r, 2);
-      if (item && spent > 0) {
+      if (item) {
         const known = current.subcategories.find((s) => s.toLowerCase() === item.toLowerCase());
         if (!known) current.subcategories.push(item);
+      }
+      if (item && spent > 0) {
+        const known = current.subcategories.find((s) => s.toLowerCase() === item.toLowerCase());
         const budgets = lineBudgets.get(current) ?? new Map<string, number>();
         const key = known ?? item;
         budgets.set(key, Math.round(((budgets.get(key) ?? 0) + number(r[4])) * 100) / 100);
         lineBudgets.set(current, budgets);
       }
       const subcategory = item ? current.subcategories.find((s) => s.toLowerCase() === item.toLowerCase()) ?? item : '';
-      // Negative lines are refunds or money moved back: they reduce the category, so import them as income.
-      transactions.push([date, String(Math.abs(spent)), spent < 0 ? 'Income' : 'Expense', current.name, description, spent < 0 ? '' : subcategory]);
+      // Negative lines are refunds or money moved back: minus payments in their category and line, which they reduce.
+      transactions.push([date, String(spent), 'Expense', current.name, description, subcategory]);
       rowNumbers.push(sourceLines[rowIndex]);
     } else if (r.some((value) => value.trim())) throw invalid();
   }
@@ -395,7 +398,9 @@ export function prepareCsvImport(table: CsvTable, map: CsvMapping, months: Month
     const kind = map.amount === null ? (debit ? 'expense' : 'income') : type ? type as 'income' | 'expense' : (amount > 0) === positiveIsIncome ? 'income' : 'expense';
     const subcategory = kind === 'expense' ? value('subcategory') : '';
     const sourceRow = table.rowNumbers?.[index];
-    return { date, amount: Math.abs(amount), kind, category: value('category'), ...(subcategory ? { subcategory } : {}), note: value('note'), monthId, ...(sourceRow ? { sourceRow } : {}) };
+    // A worksheet's minus line is a refund: it stays minus, in its category.
+    const refund = !!table.worksheet && kind === 'expense' && amount < 0;
+    return { date, amount: refund ? amount : Math.abs(amount), kind, category: value('category'), ...(subcategory ? { subcategory } : {}), note: value('note'), monthId, ...(sourceRow ? { sourceRow } : {}) };
   });
 }
 

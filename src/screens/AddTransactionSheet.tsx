@@ -69,6 +69,8 @@ export function AddTransactionSheet({
   const [accountId, setAccountId] = useState<string | undefined>();
   const [date, setDate] = useState(() => new Date());
   const [recurring, setRecurring] = useState(false);
+  /** Money back on something bought: taken off its category, not income. */
+  const [refund, setRefund] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
@@ -98,7 +100,8 @@ export function AddTransactionSheet({
     setShowDetails(!!transaction && (!!transaction.note || !!transaction.recurring || !!transaction.subcategory || (accounts.length > 1 && !!transaction.accountId)));
     if (transaction) {
       setKind(transaction.kind === 'income' ? 'income' : 'expense');
-      setAmount(toAmountString(transaction.amount));
+      setAmount(toAmountString(Math.abs(transaction.amount)));
+      setRefund(transaction.kind !== 'income' && transaction.amount < 0);
       setNote(transaction.note ?? '');
       setCategoryId(transaction.kind === 'income' ? undefined : transaction.categoryId);
       setSubcategory(transaction.subcategory);
@@ -107,6 +110,7 @@ export function AddTransactionSheet({
       setRecurring(!!transaction.recurring);
     } else {
       setKind('expense');
+      setRefund(false);
       setAmount(draft?.amount ?? '');
       setNote(draft?.note ?? '');
       setShowDetails(!!draft?.note || !!draft?.subcategory);
@@ -161,7 +165,7 @@ export function AddTransactionSheet({
 
   const value = parseFloat(amount);
   const categoryValid = kind === 'income' || categoryId === UNCATEGORIZED_CATEGORY_ID || month?.categories.some((c) => c.id === categoryId);
-  const fund = kind === 'expense' && !editing ? goals.find((g) => g.id === fundId) : undefined;
+  const fund = kind === 'expense' && !editing && !refund ? goals.find((g) => g.id === fundId) : undefined;
   const canSave = Number.isFinite(value) && value > 0 && (!!fund || !!categoryValid) && !!month;
 
   const press = (key: (typeof KEYS)[number]) => {
@@ -217,7 +221,7 @@ export function AddTransactionSheet({
       categoryId: kind === 'expense' ? categoryId! : INCOME_CATEGORY_ID,
       subcategory: kind === 'expense' ? subcategory : undefined,
       accountId,
-      amount: value,
+      amount: kind === 'expense' && refund ? -value : value,
       note: note.trim(),
       happenedAt: isoForDay(date),
       recurring: !trip && recurring,
@@ -463,7 +467,21 @@ export function AddTransactionSheet({
           </Pressable>
         )}
 
-        {showDetails && !trip && (
+        {showDetails && kind === 'expense' && !fund && (
+          <View style={styles.repeatRow}>
+            <Feather name="corner-down-left" size={16} color={p.textSecondary} />
+            <Text style={[t.body, { color: p.text, flex: 1 }]}>{tr('Refund')}</Text>
+            <Switch
+              value={refund}
+              onValueChange={(on) => { setRefund(on); if (on) setRecurring(false); }}
+              trackColor={{ true: p.accent, false: p.hairline }}
+              accessibilityLabel={tr('Refund')}
+              accessibilityHint={tr('Money back: it comes off this category.')}
+            />
+          </View>
+        )}
+
+        {showDetails && !trip && !refund && (
           <View style={styles.repeatRow}>
             <Feather name="repeat" size={16} color={p.textSecondary} />
             <Text style={[t.body, { color: p.text, flex: 1 }]}>{tr('Repeats every month')}</Text>

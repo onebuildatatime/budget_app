@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import { currency, transactionLabel, type Transaction } from '../../budgetModel';
 import { usePalette, type as t, space } from './theme';
 import { appLocale } from '../logic/locale';
+import { isRefund } from '../logic/refunds';
 import { tr } from '../i18n';
 
 export function TransactionRow({
@@ -21,6 +22,8 @@ export function TransactionRow({
 }) {
   const p = usePalette();
   const income = transaction.kind === 'income';
+  const refund = isRefund(transaction);
+  const back = income || refund;
   const note = transactionLabel(transaction);
   const title = note || (income ? tr('Income') : transaction.subcategory || categoryName);
   const date = new Date(transaction.happenedAt).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' });
@@ -31,7 +34,7 @@ export function TransactionRow({
       : transaction.subcategory
         ? categoryName
         : null;
-  const subtitle = [context, showDate ? date : null]
+  const subtitle = [refund ? tr('Refund') : null, context, showDate ? date : null]
     .filter(Boolean)
     .join(' · ');
 
@@ -43,9 +46,9 @@ export function TransactionRow({
     >
       <View style={[styles.icon, { backgroundColor: p.fill }]}>
         <Feather
-          name={income ? 'arrow-down-left' : 'arrow-up-right'}
+          name={back ? 'arrow-down-left' : 'arrow-up-right'}
           size={16}
-          color={income ? p.positive : p.textSecondary}
+          color={back ? p.positive : p.textSecondary}
         />
       </View>
       <View style={styles.body}>
@@ -61,9 +64,9 @@ export function TransactionRow({
           </View>
         )}
       </View>
-      <Text style={[t.amount, { color: income ? p.positive : p.text }]}>
-        {income ? '+' : '−'}
-        {currency(transaction.amount, currencyCode)}
+      <Text style={[t.amount, { color: back ? p.positive : p.text }]}>
+        {back ? '+' : '−'}
+        {currency(Math.abs(transaction.amount), currencyCode)}
       </Text>
     </Pressable>
   );

@@ -158,7 +158,7 @@ export type YearImportNotes = {
   /** Transactions already in the budget with the same date, amount and category, but no record_id: added, worth a look. */
   candidates: number;
   unknownBudgets: number;
-  /** Original kinds the app stores as income (refund) or expense (transfer, investment). */
+  /** Original kinds the app stores as income (a refund without a category) or expense (transfer, investment). */
   mapped: Record<string, number>;
   /** Source and annotation rows: kept with the month, not shown. */
   kept: number;
@@ -290,7 +290,7 @@ export function buildYearImport(records: YearRecord[], into: { months: MonthReco
         sum.duplicates += 1;
         notes.duplicates += 1;
         // A file corrected since the last import (a payment filed under the wrong category or line) moves it.
-        const kind = raw.record_type === 'income' || raw.transaction_kind === 'income' || raw.transaction_kind === 'refund' ? 'income' : 'expense';
+        const kind = raw.record_type === 'income' || raw.transaction_kind === 'income' || (raw.transaction_kind === 'refund' && !raw.category_id) ? 'income' : 'expense';
         const previous = month.transactions.find((x) => x.importId === raw.record_id);
         if (previous && kind === 'expense' && raw.category_id) {
           const was = month.categories.find((c) => c.id === previous.categoryId);
@@ -305,7 +305,9 @@ export function buildYearImport(records: YearRecord[], into: { months: MonthReco
               category = result.category;
               subcategory = result.name;
             }
-            month.transactions = month.transactions.map((x) => (x === previous ? { ...x, categoryId: category.id, subcategory, raw } : x));
+            // A refund stored as income by an older version goes back to its category as a minus payment.
+            const back = raw.transaction_kind === 'refund' ? { kind: 'expense' as const, amount: -Math.abs(previous.amount) } : {};
+            month.transactions = month.transactions.map((x) => (x === previous ? { ...x, ...back, categoryId: category.id, subcategory, raw } : x));
             notes.corrected += 1;
             // The old line goes when nothing is left in it and it has no budget of its own.
             if (was && previous.subcategory) {
@@ -322,22 +324,24 @@ export function buildYearImport(records: YearRecord[], into: { months: MonthReco
         continue;
       }
       const original = raw.record_type === 'income' ? 'income' : raw.transaction_kind ?? 'expense';
-      const kind = original === 'income' || original === 'refund' ? 'income' : 'expense';
-      if (original !== kind) notes.mapped[original] = (notes.mapped[original] ?? 0) + 1;
+      // A refund goes back to its category as a minus payment; one without a category can only be income.
+      const refund = original === 'refund' && !!raw.category_id;
+      const kind = original === 'income' || (original === 'refund' && !refund) ? 'income' : 'expense';
+      if (original !== kind && !refund) notes.mapped[original] = (notes.mapped[original] ?? 0) + 1;
       const date = raw.date ?? raw.period_start ?? monthRaw?.period_start ?? `${monthId}-01`;
       if (date.slice(0, 7) !== monthId) sum.outside += 1;
       let categoryId = INCOME_CATEGORY_ID;
       let subcategory: string | undefined;
-      if (raw.category_id && (kind === 'expense' || original === 'refund')) {
+      if (raw.category_id && kind === 'expense') {
         let category = month.categories.find((c) => c.key === raw.category_id) ?? addCategory(firstSeen.get(raw.category_id)!, false);
         if (raw.subcategory_id && subName.has(raw.subcategory_id)) {
           const result = withSub(category, subName.get(raw.subcategory_id)!);
           category = result.category.subRaw?.[result.name] ? result.category : update(result.category, (c) => ({ ...c, subRaw: { ...c.subRaw, [result.name]: { subcategory_id: raw.subcategory_id } } }));
           subcategory = result.name;
         }
-        if (kind === 'expense') categoryId = category.id;
+        categoryId = category.id;
       }
-      const amount = Number(raw.amount);
+      const amount = refund ? -Math.abs(Number(raw.amount)) : Number(raw.amount);
       const happenedAt = noon(date);
       if (month.transactions.some((x) => !x.importId && x.amount === amount && x.categoryId === categoryId && x.happenedAt.slice(0, 10) === happenedAt.slice(0, 10))) notes.candidates += 1;
       const transaction: Transaction = {
@@ -476,6 +480,7 @@ export function exportYearFile(months: MonthRecord[], goals: Goal[], accounts: B
       const originalKind = raw?.transaction_kind;
       const kind = income ? undefined
         : x.kind === 'income' ? (originalKind === 'refund' ? 'refund' : 'income')
+        : x.amount < 0 ? 'refund'
         : originalKind === 'transfer' || originalKind === 'investment' ? originalKind
         : raw?.record_type && originalKind === undefined ? undefined : 'expense';
       const category = month.categories.find((c) => c.id === x.categoryId);
@@ -488,7 +493,7 @@ export function exportYearFile(months: MonthRecord[], goals: Goal[], accounts: B
         record_id: x.importId ?? x.id,
         budget_month: month.id,
         date: derived ? undefined : date,
-        amount: amountText(x.amount, raw?.amount),
+        amount: amountText(Math.abs(x.amount), raw?.amount),
         transaction_kind: kind,
         category_id: category ? catKeys.get(category.id) : x.kind === 'income' ? raw?.category_id : undefined,
         subcategory_id: category && x.subcategory ? subKey(category, x.subcategory) : x.kind === 'income' ? raw?.subcategory_id : undefined,

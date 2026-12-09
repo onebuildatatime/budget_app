@@ -36,10 +36,10 @@ test('worksheets import refunds, skip placeholders, repair broken formulas and r
   assert.deepEqual(ws.categories.map((c) => [c.name, c.planned]), [['Recurring', 60], ['Wifi', 40], ['Trips', 0]], 'a negative budget becomes 0');
   assert.equal(ws.incomeGoal, 100, 'without an income goal the categories add up to the budget');
   assert.deepEqual(table.rows.map((r) => [r[0], r[1], r[2]]), [
-    ['08/08/2024', '50', 'Expense'], ['08/09/2024', '10', 'Income'], ['2024-08-08', '39.99', 'Expense'], ['08/20/2024', '5', 'Expense'],
+    ['08/08/2024', '50', 'Expense'], ['08/09/2024', '-10', 'Expense'], ['2024-08-08', '39.99', 'Expense'], ['08/20/2024', '5', 'Expense'],
   ]);
   const rows = prepareCsvImport(table, suggestCsvMapping(table.headers), [createEmptyMonth('2024-08', '0', 'EUR')], 'EUR', true, 'mdy');
-  assert.deepEqual(rows.map((r) => r.kind), ['expense', 'income', 'expense', 'expense']);
+  assert.deepEqual(rows.map((r) => [r.kind, r.amount, r.category]), [['expense', 50, 'Recurring'], ['expense', -10, 'Recurring'], ['expense', 39.99, 'Wifi'], ['expense', 5, 'Trips']], 'a refund is a minus payment in its category');
 });
 
 test('a worksheet with a plan but no spending yet can be imported', () => {

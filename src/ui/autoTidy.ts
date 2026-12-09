@@ -3,6 +3,7 @@ import { tidyMonth } from '../logic/tidy';
 import { dropEmptyLines, repairSheetLineBudgets } from '../logic/sheetRepair';
 import { budgetMonthFor } from '../logic/period';
 import { linkCategoryKeys } from '../logic/sameCategory';
+import { refundsIntoCategories } from '../logic/refunds';
 import { useToast } from './Toast';
 import { tr, trn } from '../i18n';
 
@@ -28,6 +29,8 @@ export function tidyNow() {
   if (repairOnce || dropOnce) state.updateSettings({ repaired: [...new Set([...done, SHEET_REPAIR, CARRIED_LINES])] });
   let carried = repairOnce ? repairSheetLineBudgets(state.months) : state.months;
   if (dropOnce) carried = dropEmptyLines(carried, budgetMonthFor());
+  // Refunds an older version stored as income go back to their categories (in whichever budget is open).
+  carried = refundsIntoCategories(carried);
   // Categories added without a key (a sheet import, one made by hand) are linked to last month's alike category.
   carried = linkCategoryKeys(carried);
   const linesCarried = carried.some((m, i) => m !== state.months[i]);

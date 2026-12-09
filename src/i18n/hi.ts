@@ -434,6 +434,8 @@ export const hi: Dictionary = {
   "Before an import": "इम्पोर्ट से पहले",
   "Before a restore": "रीस्टोर से पहले",
   "Before deleting a budget": "बजट मिटाने से पहले",
+  "Refund": "रिफ़ंड",
+  "Money back: it comes off this category.": "वापस मिला पैसा: यह इस श्रेणी से घटता है।",
   "Check before importing": "इम्पोर्ट से पहले जाँचें",
   "Nothing in your budget changes.": "आपके बजट में कुछ नहीं बदलता।",
   "Look already there": "पहले से मौजूद लगते हैं",

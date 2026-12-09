@@ -1429,7 +1429,8 @@ const normalizeTransaction = (value: unknown): Transaction | null => {
 
   if (
     !categoryId ||
-    amount <= 0 ||
+    amount === 0 ||
+    (kind === 'income' && amount < 0) ||
     !happenedAt ||
     Number.isNaN(new Date(happenedAt).getTime())
   ) {
