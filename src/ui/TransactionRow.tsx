@@ -12,12 +12,15 @@ export function TransactionRow({
   categoryName,
   currencyCode,
   showDate = true,
+  withYear = false,
   onPress,
 }: {
   transaction: Transaction;
   categoryName: string;
   currencyCode: string;
   showDate?: boolean;
+  /** The date with its year, for payments listed across months. */
+  withYear?: boolean;
   onPress?: () => void;
 }) {
   const p = usePalette();
@@ -26,7 +29,7 @@ export function TransactionRow({
   const back = income || refund;
   const note = transactionLabel(transaction);
   const title = note || (income ? tr('Income') : transaction.subcategory || categoryName);
-  const date = new Date(transaction.happenedAt).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' });
+  const date = new Date(transaction.happenedAt).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' as const } : {}) });
   const context = income
     ? null
     : note

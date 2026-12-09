@@ -15,7 +15,8 @@ import { MonthSwitcher } from '../../ui/MonthSwitcher';
 import { TransactionRow } from '../../ui/TransactionRow';
 import { SwipeToDelete } from '../../ui/SwipeToDelete';
 import { deleteWithUndo } from '../../ui/deleteWithUndo';
-import { tr } from '../../i18n';
+import { tr, trn } from '../../i18n';
+import { hitTotals, paymentText, searchPayments } from '../../logic/search';
 import { styles } from './styles';
 import { Story, monthLine } from './shared';
 
@@ -74,12 +75,16 @@ export function MonthView({
   const categoryNames = new Map(month.categories.map((c) => [c.id, c.name]));
 
   const query = search.trim().toLowerCase();
+  const words = query.split(/\s+/).filter(Boolean);
   const transactions = sortTransactions(month.transactions, sort).filter((x) => {
     if (filter === 'income' ? x.kind !== 'income' : filter && (x.kind === 'income' || x.categoryId !== filter)) return false;
-    if (!query) return true;
-    const text = [x.note, x.subcategory, categoryNames.get(x.categoryId), String(x.amount)].join(' ').toLowerCase();
-    return text.includes(query);
+    if (!words.length) return true;
+    const text = paymentText(x, x.kind === 'income' ? tr('Income').toLowerCase() : categoryNames.get(x.categoryId));
+    return words.every((w) => text.includes(w));
   });
+  // The same search in every other month, so one past payment can be found without paging through months.
+  const elsewhere = query && !trip ? searchPayments(months, query, monthId, tr('Income').toLowerCase()) : [];
+  const elsewhereTotals = hitTotals(elsewhere);
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
@@ -196,7 +201,7 @@ export function MonthView({
         )}
       </ScrollView>
       {transactions.length === 0 ? (
-        <Text style={[t.body, styles.hint, { color: p.textSecondary }]}>{query ? tr('Nothing matches.') : tr('No transactions')}</Text>
+        <Text style={[t.body, styles.hint, { color: p.textSecondary }]}>{query ? (elsewhere.length ? tr('Nothing matches this month.') : tr('Nothing matches.')) : tr('No transactions')}</Text>
       ) : (
         transactions.map((tx, i) => (
           <View key={tx.id}>
@@ -211,6 +216,31 @@ export function MonthView({
             {i < transactions.length - 1 && <Divider inset={space.xl + 36 + space.md} />}
           </View>
         ))
+      )}
+      {elsewhere.length > 0 && (
+        <>
+          <SectionLabel>{tr('Other months')}</SectionLabel>
+          <Text style={[t.caption, styles.hint, { color: p.textSecondary }]}>
+            {[trn(elsewhere.length, '{n} payment', '{n} payments'), elsewhereTotals.spent ? tr('{amount} spent', { amount: money(elsewhereTotals.spent) }) : '', elsewhereTotals.income ? tr('{amount} received', { amount: money(elsewhereTotals.income) }) : ''].filter(Boolean).join(' · ')}
+          </Text>
+          {elsewhere.slice(0, 50).map((hit, i) => (
+            <View key={hit.tx.id}>
+              <TransactionRow
+                transaction={hit.tx}
+                categoryName={hit.categoryName || tr('Uncategorised')}
+                currencyCode={currencyCode}
+                withYear
+                onPress={() => {
+                  // Opened in its own month, so a change is saved there.
+                  onMonthChange(hit.monthId);
+                  onEditTransaction(hit.tx);
+                }}
+              />
+              {i < Math.min(elsewhere.length, 50) - 1 && <Divider inset={space.xl + 36 + space.md} />}
+            </View>
+          ))}
+          {elsewhere.length > 50 && <Text style={[t.caption, styles.hint, { color: p.textTertiary }]}>{tr('Showing the newest 50. Add a word to narrow it down.')}</Text>}
+        </>
       )}
     </ScrollView>
   );

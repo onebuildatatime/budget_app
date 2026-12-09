@@ -17,7 +17,7 @@ From the December 2026 review. One item at a time: each is built, tested, instal
 ## Adding payments
 - [x] 9. **Undo after saving a payment**, including what it added to a goal.
 - [x] 10. **Repeat a recent payment** (same category, line and amount) in one tap.
-- [ ] 11. **Search all payments**, across months.
+- [x] 11. **Search all payments**, across months: the month's search also lists matches from every other month.
 
 ## Simpler and clearer
 - [ ] 12. **Honest wording:** "Safe to spend today" becomes "Estimated daily budget"; the month-end forecast sits behind a tap.
