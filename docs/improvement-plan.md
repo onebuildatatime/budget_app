@@ -25,7 +25,7 @@ The app should answer three questions without effort: *how much is left this mon
 - [x] 12. **One answer on Home:** "left this month" is the headline, in every look. "Safe to spend today" becomes "Estimated daily budget"; the month-end forecast sits behind a tap.
 - [x] 13. **A shorter Plan tab:** only cards that ask for a decision (clean-up, line budgets, rebalance, fewer categories, income check, bills that changed price, goals). Where you spend most, expensive months, trips, goals what-if and this year vs last year go (the Year view already tells the year).
 - [x] 14. **One way to create a budget:** "New month" offers import a sheet (the main way), copy last month, or start empty. The wizard, the new-budget sheet and templates become that one sheet.
-- [ ] 15. **Words before charts:** each chart gets one plain sentence above it ("You spent €1,240 of €1,500; most on Household"), which VoiceOver also reads. The charts stay for those who like them.
+- [x] 15. **Words before charts:** each chart gets one plain sentence above it ("You spent €1,240 of €1,500; most on Household"), which VoiceOver also reads. The charts stay for those who like them.
 - [ ] 16. **A tidier Menu:** four groups (Import · Backups · Export · Preferences); the three export rows become one Export sheet.
 - [ ] 17. **Needs / Wants / Savings only if you use them:** your own categories come from your sheets, so the bucket labels hide in the editor and Year view unless a category has one set.
 

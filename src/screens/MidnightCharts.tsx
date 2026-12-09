@@ -11,6 +11,7 @@ import { fade } from '../ui/arcs';
 import { type as t, space, type Palette } from '../ui/theme';
 import { tr } from '../i18n';
 import { ChartCard, Key, MonthTaps, categoryTotals, monthLetter, pct, rowsSummary, useChartWidth, type Money, type OnMonth } from './chartKit';
+import { rowsTakeaway } from '../logic/takeaway';
 
 /**
  * Midnight's charts: the night sky and the city under it. The month is a skyline of budgets, a flow of the money
@@ -70,7 +71,7 @@ function CityAtNight({ month, p, money }: { month: MonthRecord; p: Palette; mone
   const state = (r: (typeof rows)[number]) =>
     isOver(r.spent, r.planned) ? `+${money(r.spent - r.planned)}` : r.spent >= r.planned * 0.98 ? tr('Done') : pct(r.spent / r.planned);
   return (
-    <ChartCard title={tr('Your budgets after dark')} caption={tr('Each building is a budget, as tall as the money in it. Windows light up as you spend; a red light on the roof means it went over.')} summary={rowsSummary(rows, money)} p={p}>
+    <ChartCard title={tr('Your budgets after dark')} takeaway={rowsTakeaway(rows, money)} caption={tr('Each building is a budget, as tall as the money in it. Windows light up as you spend; a red light on the roof means it went over.')} summary={rowsSummary(rows, money)} p={p}>
       <View>
         <Stars width={w} height={ground * 0.55} p={p} />
         <Svg width={w} height={ground + 1}>
@@ -249,6 +250,7 @@ function PaymentSky({ month, colors, p, money }: { month: MonthRecord; colors: M
   return (
     <ChartCard
       title={tr('Every payment, a star')}
+      takeaway={biggest.length ? tr('The biggest payment: {what}, {amount}.', { what: biggest[0].note || biggest[0].name, amount: money(biggest[0].amount) }) : undefined}
       caption={tr('Each payment sits on its day. Bigger payments sit higher and shine larger.')}
       summary={tr('Biggest: {list}', { list: biggest.map((b) => `${b.note || b.name} ${money(b.amount)}`).join(', ') })}
       p={p}
@@ -314,7 +316,7 @@ function YearSkyline({ months, p, money, onMonth }: { months: YearMonth[]; p: Pa
   return (
     <ChartCard
       title={tr('Your year after dark')}
-      caption={
+      takeaway={
         finished.length
           ? `${tr('{n} of {total} months over budget', { n: over.length, total: finished.length })} · ${tr('{month} cost the most', { month: new Date(Number(priciest.monthId.slice(0, 4)), Number(priciest.monthId.slice(5, 7)) - 1, 1).toLocaleDateString(appLocale(), { month: 'long' }) })}`
           : undefined
@@ -398,7 +400,7 @@ function WeeklyRhythm({ year, allMonths, p, money }: { year: number; allMonths: 
   return (
     <ChartCard
       title={tr('The rhythm of your week')}
-      caption={tr('{day} costs the most: about {amount} a day', { day: longName(top), amount: money(now[top]) })}
+      takeaway={tr('{day} costs the most: about {amount} a day', { day: longName(top), amount: money(now[top]) })}
       summary={names.map((n, k) => `${n} ${money(now[k])}`).join('; ')}
       p={p}
     >

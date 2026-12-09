@@ -9,6 +9,7 @@ import { appLocale } from '../logic/locale';
 import { type as t, space, type Palette } from '../ui/theme';
 import { tr, trn } from '../i18n';
 import { ChartCard, categoryTotals, monthLong, monthShort, rowsSummary, useChartWidth, type Money, type OnMonth } from './chartKit';
+import { rowsTakeaway } from '../logic/takeaway';
 
 /**
  * Copper's charts: things from a shop. The month is a till receipt and a string of price tags; the year is a wall
@@ -68,7 +69,7 @@ function Receipt({ month, p, money }: { month: MonthRecord; p: Palette; money: M
   );
   const plain = (n: number) => money(n).replace(/[^\d.,\-−]/g, '');
   return (
-    <ChartCard title={tr('The month’s receipt')} caption={tr('Every category as a line, then what you spent, your budget and what’s left.')} summary={rowsSummary(all, money)} p={p}>
+    <ChartCard title={tr('The month’s receipt')} takeaway={rowsTakeaway(all, money)} caption={tr('Every category as a line, then what you spent, your budget and what’s left.')} summary={rowsSummary(all, money)} p={p}>
       <View style={{ alignSelf: 'center', width: slip }}>
         <View style={styles.paper}>
           <Text style={[styles.mono, styles.center, { fontWeight: '700', letterSpacing: 2 }]}>BUDGET BUDDY</Text>
@@ -110,7 +111,7 @@ function PriceTags({ month, p, money }: { month: MonthRecord; p: Palette; money:
   const short = (s: string) => (s.length > 13 ? `${s.slice(0, 12)}…` : s);
   const lines = Math.ceil(rows.length / cols);
   return (
-    <ChartCard title={tr('Price tags')} caption={tr('Each tag shows what’s left of a budget. Pink means over; a tick means used up as planned.')} summary={rowsSummary(rows, money)} p={p}>
+    <ChartCard title={tr('Price tags')} takeaway={rowsTakeaway(rows, money)} caption={tr('Each tag shows what’s left of a budget. Pink means over; a tick means used up as planned.')} summary={rowsSummary(rows, money)} p={p}>
       <View style={{ gap: 16 }}>
         {Array.from({ length: lines }, (_, line) => (
           <View key={line}>
@@ -161,6 +162,7 @@ function WallCalendar({ months, p, money, onMonth }: { months: YearMonth[]; p: P
   return (
     <ChartCard
       title={tr('The wall calendar')}
+      takeaway={rowsTakeaway(months.filter((m) => m.exists).map((m) => ({ name: monthLong(m.monthId), spent: m.spent, planned: m.planned })), money, 'month')}
       caption={tr('A page for each month: what it cost, and how far over or under its budget.')}
       summary={rowsSummary(months.filter((m) => m.exists).map((m) => ({ name: monthShort(m.monthId), spent: m.spent, planned: m.planned })), money)}
       p={p}

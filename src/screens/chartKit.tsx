@@ -52,19 +52,21 @@ export function useChartWidth() {
 }
 
 /**
- * A chart's card. VoiceOver reads it as one element: the title, the caption and `summary`, the chart's numbers in
- * words, so nothing in it depends on seeing the shapes or the colours.
+ * A chart's card. Under the title, `takeaway` says what the chart shows in a plain sentence, so the chart is
+ * optional; `caption` (how to read the shapes) comes after, smaller. VoiceOver reads it as one element: the title,
+ * the takeaway, the caption and `summary`, the chart's numbers in words.
  */
-export function ChartCard({ title, caption, summary, p, children }: { title: string; caption?: string; summary?: string; p: Palette; children: React.ReactNode }) {
+export function ChartCard({ title, takeaway, caption, summary, p, children }: { title: string; takeaway?: string; caption?: string; summary?: string; p: Palette; children: React.ReactNode }) {
   return (
     <View
       style={[styles.card, { backgroundColor: p.elevated, borderColor: p.hairline }]}
       accessible
       accessibilityRole="summary"
-      accessibilityLabel={[title, caption, summary].filter(Boolean).join('. ')}
+      accessibilityLabel={[title, takeaway, caption, summary].filter(Boolean).join('. ')}
     >
       <Text style={[t.bodyStrong, { color: p.text }]}>{title}</Text>
-      {caption ? <Text style={[t.caption, { color: p.textSecondary, marginTop: 2 }]}>{caption}</Text> : null}
+      {takeaway ? <Text style={[t.body, { color: p.text, marginTop: 4 }]}>{takeaway}</Text> : null}
+      {caption ? <Text style={[t.caption, { color: takeaway ? p.textTertiary : p.textSecondary, marginTop: 4 }]}>{caption}</Text> : null}
       <View style={{ marginTop: space.md }}>{children}</View>
     </View>
   );

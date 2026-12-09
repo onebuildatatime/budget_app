@@ -159,7 +159,18 @@ export function MonthView({
           })}
 
           <SectionLabel>{tr('Spending by day')}</SectionLabel>
-          <View style={[styles.dayChart, { height: 64 }]}>
+          {(() => {
+            const top = days.reduce((a, b) => (b.spent > a.spent ? b : a), days[0]);
+            if (!top || top.spent <= 0) return null;
+            const quiet = days.filter((d) => d.spent <= 0 && d.date.getTime() <= Date.now()).length;
+            const when = top.date.toLocaleDateString(appLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
+            return (
+              <Text style={[t.body, styles.sectionNote, { color: p.text }]}>
+                {[tr('The biggest day was {date}: {amount}.', { date: when, amount: money(top.spent) }), quiet ? trn(quiet, '{n} day without spending.', '{n} days without spending.') : ''].filter(Boolean).join(' ')}
+              </Text>
+            );
+          })()}
+          <View style={[styles.dayChart, { height: 64 }]} accessible={false} importantForAccessibility="no-hide-descendants">
             {days.map((d, i) => (
               <View
                 key={i}

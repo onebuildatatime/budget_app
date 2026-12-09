@@ -9,6 +9,7 @@ import { appLocale } from '../logic/locale';
 import { type as t, space, type Palette } from '../ui/theme';
 import { tr, trn } from '../i18n';
 import { ChartCard, MonthTaps, categoryTotals, rowsSummary, useChartWidth, type Money, type OnMonth } from './chartKit';
+import { rowsTakeaway } from '../logic/takeaway';
 
 /**
  * Refined's Insights: a range of mountains at dusk. Each budget (or month) is a peak as tall as what was spent; a
@@ -87,7 +88,7 @@ function Range({ id, rows, sun, title, caption, p, money, short, compact = false
   const sunY = lerp(top + 6, ground - 6, sun);
   const far = Array.from({ length: 13 }, (_, k) => `${(k / 12) * W},${ground - 40 - ((k * 29) % 23) - (k % 3) * 6}`).join(' L ');
   return (
-    <ChartCard title={title} caption={caption} summary={rowsSummary(rows, money)} p={p}>
+    <ChartCard title={title} takeaway={rowsTakeaway(rows, money, compact ? 'month' : 'category')} caption={caption} summary={rowsSummary(rows, money)} p={p}>
       <View>
       <Svg width={W} height={H}>
         <Defs>

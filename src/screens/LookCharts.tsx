@@ -14,6 +14,7 @@ import { RefinedMonth, RefinedYear } from './RefinedCharts';
 import { CopperMonth, CopperYear } from './CopperCharts';
 import { ForestMonth, ForestYear } from './ForestCharts';
 import { ChartCard, Key, categoryColors, categoryTotals, monthLetter, pct, rowsSummary, useChartWidth, type Money, type OnMonth } from './chartKit';
+import { rowsTakeaway } from '../logic/takeaway';
 
 export { categoryColors } from './chartKit';
 
@@ -63,7 +64,7 @@ function NestedRings({ month, colors, p, money }: { month: MonthRecord; colors: 
   const gap = 4;
   const c = size / 2;
   return (
-    <ChartCard title={tr('How far into each budget?')} caption={tr('Each ring fills toward its category’s budget.')} summary={rowsSummary(all, money)} p={p}>
+    <ChartCard title={tr('How far into each budget?')} takeaway={rowsTakeaway(all, money)} caption={tr('Each ring fills toward its category’s budget.')} summary={rowsSummary(all, money)} p={p}>
       <View style={styles.row}>
         <Svg width={size} height={size}>
           {rows.map((r, i) => {
@@ -103,7 +104,7 @@ function CategoryGauges({ rows, title, p, money }: { rows: { name: string; plann
   const size = Math.min(cell, 140);
   const stroke = 12;
   return (
-    <ChartCard title={title} summary={rowsSummary(shown, money)} p={p}>
+    <ChartCard title={title} takeaway={rowsTakeaway(shown, money)} summary={rowsSummary(shown, money)} p={p}>
       <View style={styles.grid}>
         {shown.map((r) => {
           const ratio = r.spent / r.planned;
@@ -170,6 +171,7 @@ function YearRing({ year, months, p, money, onMonth }: { year: number; months: Y
   return (
     <ChartCard
       title={tr('Your year, month by month')}
+      takeaway={rowsTakeaway(months.filter((m) => m.exists).map((m) => ({ name: getMonthLabel(m.monthId, appLocale()), spent: m.spent, planned: m.planned })), money, 'month')}
       caption={tr('Each segment fills toward that month’s budget; striped red means over.')}
       summary={rowsSummary(months.filter((m) => m.exists).map((m) => ({ name: getMonthLabel(m.monthId, appLocale()), spent: m.spent, planned: m.planned })), money)}
       p={p}
@@ -221,7 +223,7 @@ function YearGauges({ months, categories, p, money }: { months: YearMonth[]; cat
   const [nx, ny] = polar(c, c, rad - stroke - 4, -90 + Math.min(1, ratio) * 180);
   return (
     <>
-      <ChartCard title={tr('The year’s budget')} summary={rowsSummary([{ name: tr('Spent'), spent, planned }], money)} p={p}>
+      <ChartCard title={tr('The year’s budget')} takeaway={planned > 0 ? tr('You spent {spent} of {planned}.', { spent: money(spent), planned: money(planned) }) : tr('You spent {spent}.', { spent: money(spent) })} summary={rowsSummary([{ name: tr('Spent'), spent, planned }], money)} p={p}>
         <View style={{ alignItems: 'center' }}>
           <Svg width={size} height={size / 2 + stroke}>
             {[0, 0.25, 0.5, 0.75, 1].map((f) => {

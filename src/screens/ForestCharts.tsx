@@ -82,6 +82,7 @@ function Trail({ month, p, money }: { month: MonthRecord; p: Palette; money: Mon
   return (
     <ChartCard
       title={tr('The month’s trail')}
+      takeaway={beyond ? tr('The everyday budget is used up, with {n} days to go.', { n: Math.max(0, days - day) }) : ahead ? tr('Spending is ahead of the days: {n}% of the money is gone on day {day}.', { n: Math.round(used * 100), day }) : tr('On track: {n}% of the money is gone on day {day} of {days}.', { n: Math.round(used * 100), day, days })}
       caption={tr('You walk the month day by day; your money walks through the everyday budget. Bills are left out.')}
       summary={tr('Day {day} of {days}; {spent} of {planned} everyday budget spent.', { day, days, spent: money(pace.spent), planned: money(pace.planned) })}
       p={p}
@@ -144,6 +145,7 @@ function Stones({ month, p, money }: { month: MonthRecord; p: Palette; money: Mo
   return (
     <ChartCard
       title={tr('Stepping stones')}
+      takeaway={tr('Week {n} cost the most: {amount}.', { n: biggest + 1, amount: money(weeks[biggest].spent) })}
       caption={tr('Each week of the month is a stone, as big as its everyday spending. A stone much bigger than usual turns red.')}
       summary={weeks.map((w, i) => `${tr('Week {n}', { n: i + 1 })}: ${w.future ? tr('still to come') : money(w.spent)}`).join('; ')}
       p={p}
@@ -217,6 +219,7 @@ function Seasons({ months, p, money, onMonth }: { months: YearMonth[]; p: Palett
   return (
     <ChartCard
       title={tr('The four seasons')}
+      takeaway={tr('{season} cost the most: {amount}.', { season: top.name(), amount: money(top.spent) })}
       caption={tr('The year by season: what each cost, and how far over or under budget it ran.')}
       summary={known.map((s) => `${s.name()}, ${money(s.spent)}`).join('; ')}
       p={p}
