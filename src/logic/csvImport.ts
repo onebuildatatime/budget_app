@@ -4,6 +4,7 @@ import { applyBankPreset } from './bankPresets';
 import { t } from '../i18n';
 import { learnCategories, suggestCategory } from './smart';
 import { budgetMonthFor } from './period';
+import { isBillsCategory } from './bills';
 
 export type CsvField = 'date' | 'amount' | 'debit' | 'credit' | 'type' | 'category' | 'subcategory' | 'note' | 'currency';
 export type CsvMapping = Record<CsvField, number | null>;
@@ -141,6 +142,9 @@ function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTabl
     else {
       const plan = linesMakingPlan([...budgets], category.planned);
       if (plan) category.subcategoryBudgets = Object.fromEntries(plan);
+      // A bill costs what was paid for it: in a bills category, each paid line's budget is its payment, and the
+      // rest of the plan (a bill still to come, a ticket not yet bought) stays on the category.
+      else if (isBillsCategory({ name: category.name, recurring: false })) category.subcategoryBudgets = Object.fromEntries(budgets);
     }
   }
   for (const category of categories) {

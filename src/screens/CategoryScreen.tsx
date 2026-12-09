@@ -10,6 +10,7 @@ import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space, toneColor, type Palette } from '../ui/theme';
 import { isBillsCategory } from '../logic/bills';
+import { useToast } from '../ui/Toast';
 import { Screen, Header, SectionLabel, ProgressBar, Divider, Chip } from '../ui/primitives';
 import { TransactionRow } from '../ui/TransactionRow';
 import { GoalFormSheet } from './GoalsScreen';
@@ -17,7 +18,7 @@ import { cleanAmountInput, toAmount } from './CategorySheet';
 import { SwipeToDelete } from '../ui/SwipeToDelete';
 import { deleteWithUndo } from '../ui/deleteWithUndo';
 import { categoryIdentity } from '../logic/yearInsights';
-import { tr } from '../i18n';
+import { tr, trn } from '../i18n';
 import { usualSubcategory } from '../logic/smart';
 
 /** Whose goal link is being changed: the whole category's (`null`) or one subcategory's. */
@@ -87,6 +88,16 @@ export function CategoryScreen({
     const items = transactions.filter((x) => x.subcategory === name);
     return { name, items, spent: items.reduce((sum, x) => sum + x.amount, 0), budget: category.subcategoryBudgets?.[name] ?? 0 };
   });
+  const unbudgetedBills = groups.filter((g) => g.budget <= 0 && g.spent > 0);
+  const useWhatWasPaid = () => {
+    const before = useBudgetStore.getState().months;
+    saveCategory({
+      ...category,
+      subcategoryBudgets: { ...category.subcategoryBudgets, ...Object.fromEntries(unbudgetedBills.map((g) => [g.name, Math.round(g.spent * 100) / 100])) },
+    });
+    triggerHaptic('success');
+    useToast.getState().show(trn(unbudgetedBills.length, '{n} budget set', '{n} budgets set'), 'success', { label: tr('Undo'), run: () => useBudgetStore.getState().updateState({ months: before }) });
+  };
   const unsorted = transactions.filter((x) => !x.subcategory || !category.subcategories.includes(x.subcategory));
   const unsortedSpent = unsorted.reduce((sum, x) => sum + x.amount, 0);
 
@@ -310,6 +321,18 @@ export function CategoryScreen({
           {tr('Subcategories')}
         </SectionLabel>
 
+        {/* Bills paid but with no budget of their own (a sheet plans the category only): one tap makes each bill's
+            budget what was paid. Asked, never done unasked. */}
+        {bills && !finished && unbudgetedBills.length > 0 && (
+          <Pressable onPress={useWhatWasPaid} accessibilityRole="button" style={[styles.cardWrap, styles.paidRow, { backgroundColor: p.fill }]}>
+            <Feather name="check-circle" size={16} color={p.accent} />
+            <Text style={[t.caption, { color: p.text, flex: 1 }]}>
+              {trn(unbudgetedBills.length, '{n} paid bill has no budget. Use what was paid as its budget?', '{n} paid bills have no budget. Use what was paid as their budgets?')}
+            </Text>
+            <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Use')}</Text>
+          </Pressable>
+        )}
+
         {adding && (
           <View style={[styles.cardWrap, styles.card, styles.addRow, { borderColor: p.hairline, backgroundColor: p.elevated }]}>
             <TextInput
@@ -508,6 +531,7 @@ function CompactRow({ tx, money, p, onPress }: { tx: Transaction; money: (n: num
 }
 
 const styles = StyleSheet.create({
+  paidRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: 14, minHeight: 44 },
   hero: { marginHorizontal: space.lg, marginTop: space.sm, padding: space.lg, borderRadius: 24, borderWidth: 1, gap: space.md },
   heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   big: { fontSize: 40, letterSpacing: -1, marginTop: 2 },

@@ -181,3 +181,16 @@ test('several picked files are each imported: yearly files one by one, then the 
   assert.equal(steps[2].label, 'Dec_2026.csv, Nov_2026.csv');
   assert.deepEqual(importSteps([year('2026.csv'), table('Dec_2026.csv')]).map((s) => s.kind), ['year', 'table']);
 });
+
+test('in a bills category, each paid bill gets what was paid as its budget', () => {
+  const table = parseCsv(worksheet('Dec 2026', '11/30/2026 12/30/2026', [
+    ',Fixed and Recurring,,798.13,801.63,3.50',
+    '12/01/2026,Stib,Transport,56.00,56.00,0.00',
+    '12/03/2026,Rent,Home/Rent,742.13,742.13,0.00',
+    ',Food,,30.00,100.00,70.00',
+    '12/04/2026,Shop,Lidl,30.00,30.00,0.00',
+  ]));
+  const [fixed, food] = table.worksheet!.categories;
+  assert.deepEqual(fixed.subcategoryBudgets, { Transport: 56, 'Home/Rent': 742.13 }, 'the €3.50 not yet paid stays on the category');
+  assert.equal(food.subcategoryBudgets, undefined, 'spending lines get no budget');
+});
