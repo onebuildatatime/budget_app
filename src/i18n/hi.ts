@@ -427,6 +427,8 @@ export const hi: Dictionary = {
   "Before an import": "इम्पोर्ट से पहले",
   "Before a restore": "रीस्टोर से पहले",
   "Before deleting a budget": "बजट मिटाने से पहले",
+  "Needs, wants and savings": "ज़रूरतें, इच्छाएँ और बचत",
+  "Group categories this way in the editor and charts": "एडिटर और चार्ट में श्रेणियों को ऐसे समूह में रखें",
   "Budget sheet, yearly file or bank export": "बजट शीट, सालाना फ़ाइल या बैंक एक्सपोर्ट",
   "Most went to {name}.": "सबसे ज़्यादा {name} में गया।",
   "Nothing went over budget.": "कुछ भी बजट से ऊपर नहीं गया।",

@@ -263,6 +263,14 @@ export function MenuScreen({
         <Divider inset={space.xl + 32} />
         <MonthStartRow />
         <Divider inset={space.xl + 32} />
+        <SwitchRow
+          icon="layers"
+          label={tr('Needs, wants and savings')}
+          detail={tr('Group categories this way in the editor and charts')}
+          value={!!settings.showBuckets}
+          onChange={(on) => updateSettings({ showBuckets: on })}
+        />
+        <Divider inset={space.xl + 32} />
         {!isNative && (
           <Text style={[t.caption, styles.footnote, { color: p.textTertiary, paddingTop: 0, paddingBottom: space.sm }]}>
             {tr('Reminders, app lock and automatic backups work in the iPhone and Android app.')}

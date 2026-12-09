@@ -58,6 +58,9 @@ export type AppSettings = {
   repaired?: string[];
   /** The day a budget month starts (payday); 1 for calendar months. */
   monthStartDay: number;
+  /** Group categories as needs, wants and savings (the editor, the category sheet, the year's split). Off: each
+   *  budget's own categories, in their own order, as imported. */
+  showBuckets?: boolean;
   /** The look and feel picked in Appearance. Per device. */
   look: LookId;
   /** iCloud sync between this user's devices. Per device: never included in backups. */

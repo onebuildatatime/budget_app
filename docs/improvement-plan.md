@@ -27,7 +27,7 @@ The app should answer three questions without effort: *how much is left this mon
 - [x] 14. **One way to create a budget:** "New month" offers import a sheet (the main way), copy last month, or start empty. The wizard, the new-budget sheet and templates become that one sheet.
 - [x] 15. **Words before charts:** each chart gets one plain sentence above it ("You spent €1,240 of €1,500; most on Household"), which VoiceOver also reads. The charts stay for those who like them.
 - [x] 16. **A tidier Menu:** Budget (with its currency and accounts) · Data (Import a sheet first, then Backups, Export, iCloud) · Preferences · Appearance. Export and Backups were already one sheet each.
-- [ ] 17. **Needs / Wants / Savings only if you use them:** your own categories come from your sheets, so the bucket labels hide in the editor and Year view unless a category has one set.
+- [x] 17. **Needs / Wants / Savings only if you want them:** off by default (Menu › Preferences). Off, the editor lists each month's categories in their own order, the category sheet has no type picker, and the year split and money-flow chart skip the grouping.
 
 ## Under the hood
 - [ ] 18. **Split `budgetModel.ts`** (about 1,900 lines) into smaller modules, with no change in behaviour.

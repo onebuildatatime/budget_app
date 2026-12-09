@@ -52,6 +52,9 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
   const updateState = useBudgetStore((s) => s.updateState);
   const month = months.find((m) => m.id === monthId);
   const isTrip = useActiveBook()?.kind === 'trip';
+  // Without needs, wants and savings (the default), one list in the budget's own order.
+  const showBuckets = useBudgetStore((s) => !!s.settings.showBuckets);
+  const flat = isTrip || !showBuckets;
 
   const [income, setIncome] = useState(() => month?.monthlyLimit ?? '');
   const [cats, setCats] = useState<DraftCategory[]>(() => month?.categories.map(toDraft) ?? []);
@@ -265,8 +268,8 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
             </View>
           )}
 
-          {(isTrip ? (['wants'] as const) : categoryBucketOrder).map((bucket) => {
-            const inBucket = isTrip ? cats : cats.filter((c) => c.bucket === bucket);
+          {(flat ? (['wants'] as const) : categoryBucketOrder).map((bucket) => {
+            const inBucket = flat ? cats : cats.filter((c) => c.bucket === bucket);
             const total = inBucket.reduce((sum, c) => sum + toAmount(c.planned), 0);
             const share = incomeValue > 0 ? Math.round((total / incomeValue) * 100) : 0;
             const target = bucketTargets[bucket] * 100;
@@ -275,14 +278,14 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
               <View key={bucket}>
                 <SectionLabel
                   right={
-                    isTrip ? undefined : <Text style={[t.caption, { color: p.textSecondary }]}>
+                    flat ? undefined : <Text style={[t.caption, { color: p.textSecondary }]}>
                       {currency(total, currencyCode)} ·{' '}
                       <Text style={{ color: offTarget ? p.warning : p.textSecondary }}>{share}%</Text>
                       <Text style={{ color: p.textTertiary }}> {tr('of {percent}%', { percent: target })}</Text>
                     </Text>
                   }
                 >
-                  {isTrip ? tr('Categories') : bucketLabel(bucket)}
+                  {flat ? tr('Categories') : bucketLabel(bucket)}
                 </SectionLabel>
                 {inBucket.map((c) => (
                   <View key={c.id}>

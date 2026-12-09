@@ -10,6 +10,7 @@ import { appLocale } from '../logic/locale';
 import { fade } from '../ui/arcs';
 import { type as t, space, type Palette } from '../ui/theme';
 import { tr } from '../i18n';
+import { useBudgetStore } from '../store/useBudgetStore';
 import { ChartCard, Key, MonthTaps, categoryTotals, monthLetter, pct, rowsSummary, useChartWidth, type Money, type OnMonth } from './chartKit';
 import { rowsTakeaway } from '../logic/takeaway';
 
@@ -130,12 +131,16 @@ function MoneyFlow({ month, colors, p, money }: { month: MonthRecord; colors: Ma
   const incomeTx = month.transactions.filter((x) => x.kind === 'income').reduce((s, x) => s + x.amount, 0);
   const income = incomeTx || Number(month.monthlyLimit) || month.categories.reduce((s, c) => s + c.planned, 0);
   const base = Math.max(income, spentAll);
-  const bucketOf = new Map(month.categories.map((c) => [c.name, c.bucket]));
-  const groupDefs = [
-    { id: 'needs', name: tr('Needs'), color: p.accent },
-    { id: 'wants', name: tr('Wants'), color: p.positive },
-    { id: 'savings', name: tr('Savings'), color: p.series[3] ?? p.positive },
-  ];
+  // Without needs, wants and savings, the money flows through one "Spent" stream to the categories.
+  const grouped = useBudgetStore((s) => !!s.settings.showBuckets);
+  const bucketOf = new Map(month.categories.map((c) => [c.name, grouped ? c.bucket : 'wants']));
+  const groupDefs = grouped
+    ? [
+        { id: 'needs', name: tr('Needs'), color: p.accent },
+        { id: 'wants', name: tr('Wants'), color: p.positive },
+        { id: 'savings', name: tr('Savings'), color: p.series[3] ?? p.positive },
+      ]
+    : [{ id: 'wants', name: tr('Spent'), color: p.accent }];
   const leavesAll = totals.filter((c) => c.spent > 0).map((c) => ({ ...c, bucket: bucketOf.get(c.name) ?? 'wants', color: colors.get(c.name) ?? p.seriesOther }));
   const groups = [
     ...groupDefs.map((g) => ({ ...g, v: leavesAll.filter((l) => l.bucket === g.id).reduce((s, l) => s + l.spent, 0) })).filter((g) => g.v > 0),

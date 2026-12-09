@@ -427,6 +427,8 @@ export const es: Dictionary = {
   "Before an import": "Antes de una importación",
   "Before a restore": "Antes de una restauración",
   "Before deleting a budget": "Antes de eliminar un presupuesto",
+  "Needs, wants and savings": "Necesidades, deseos y ahorro",
+  "Group categories this way in the editor and charts": "Agrupar así las categorías en el editor y los gráficos",
   "Budget sheet, yearly file or bank export": "Hoja de presupuesto, archivo anual o exportación bancaria",
   "Most went to {name}.": "La mayor parte fue a {name}.",
   "Nothing went over budget.": "Nada superó el presupuesto.",

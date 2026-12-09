@@ -20,6 +20,7 @@ import { Story, yearLine, Stat, Pattern } from './shared';
 export function YearView({ year, onYear, onOpenMonth, p }: { year: number; onYear: (y: number) => void; onOpenMonth: (id: string) => void; p: Palette }) {
   const allMonths = useBudgetStore((s) => s.months);
   const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
+  const showBuckets = useBudgetStore((s) => !!s.settings.showBuckets);
   const months = useMemo(() => yearMonths(allMonths, year), [allMonths, year]);
   const patterns = useMemo(() => yearPatterns(allMonths, year), [allMonths, year]);
   const money = useCallback((n: number) => currency(n, currencyCode), [currencyCode]);
@@ -58,7 +59,7 @@ export function YearView({ year, onYear, onOpenMonth, p }: { year: number; onYea
           <Stat label={tr('Budgeted')} value={budgeted > 0 ? money(budgeted) : '–'} p={p} />
           <Stat label={budgeted > 0 && left < 0 ? tr('Over') : tr('Left')} value={budgeted > 0 ? money(Math.abs(left)) : '–'} color={budgeted > 0 && left < 0 ? p.heroNegative : undefined} p={p} />
         </View>
-        <SpendSplit flow={flow} p={p} />
+        {showBuckets && <SpendSplit flow={flow} p={p} />}
         <Text style={[t.caption, { color: p.onHeroMuted, marginTop: space.sm }]}>
           {tr('Saved')} {money(totals.saved)}{totals.goals > 0 ? ` · ${tr('To goals')} ${money(totals.goals)}` : ''}
         </Text>

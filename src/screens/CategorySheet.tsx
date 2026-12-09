@@ -99,6 +99,7 @@ export function CategorySheet({
   const [linkingSub, setLinkingSub] = useState<string | null>(null);
   const goals = useBudgetStore((s) => s.goals);
   const isTrip = useActiveBook()?.kind === 'trip';
+  const showBuckets = useBudgetStore((s) => !!s.settings.showBuckets);
   const goalName = (id?: string) => goals.find((g) => g.id === id)?.name;
 
   useEffect(() => {
@@ -137,7 +138,7 @@ export function CategorySheet({
           style={[t.body, styles.field, { color: p.text, backgroundColor: p.fill }]}
         />
 
-        {!isTrip && (
+        {!isTrip && showBuckets && (
           <>
             <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{tr('Type')}</Text>
             <Segmented options={buckets()} value={draft.bucket} onChange={(bucket) => update({ bucket })} />
