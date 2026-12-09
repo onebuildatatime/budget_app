@@ -427,6 +427,8 @@ export const de: Dictionary = {
   "Before an import": "Vor einem Import",
   "Before a restore": "Vor einer Wiederherstellung",
   "Before deleting a budget": "Vor dem Löschen eines Budgets",
+  "Import a sheet": "Blatt importieren",
+  "The month’s plan and payments from a budget sheet, yearly file or bank export.": "Plan und Zahlungen des Monats aus einem Budgetblatt, einer Jahresdatei oder einem Bankexport.",
   "Bills that changed price": "Rechnungen mit neuem Preis",
   "Nothing needs a decision right now.": "Gerade muss nichts entschieden werden.",
   "Estimated daily budget: {amount}": "Geschätztes Tagesbudget: {amount}",
@@ -894,7 +896,6 @@ export const de: Dictionary = {
   "Pick the first day": "Den ersten Tag wählen",
   "Pick the last day": "Den letzten Tag wählen",
   "Total budget for the trip": "Gesamtbudget für die Reise",
-  "Monthly take-home income": "Monatliches Nettoeinkommen",
   "What lands in your account each month after tax. Starts in {month}.":
     "Was jeden Monat nach Steuern auf deinem Konto landet. Beginnt im {month}.",
   "Start empty": "Leer starten",
@@ -923,9 +924,6 @@ export const de: Dictionary = {
   "Copy a month": "Monat kopieren",
   "{amount} income": "{amount} Einkommen",
   "Other transactions aren't copied.": "Andere Buchungen werden nicht kopiert.",
-  "50/30/20 starter": "50/30/20-Vorlage",
-  "12 common categories split 50% needs, 30% wants, 20% savings.":
-    "12 gängige Kategorien, aufgeteilt in 50 % Bedarf, 30 % Wünsche, 20 % Sparen.",
   "Just your income. Add categories yourself.": "Nur dein Einkommen. Kategorien fügst du selbst hinzu.",
   "Set up a month": "Monat einrichten",
   "{month} is already set up.": "{month} ist bereits eingerichtet.",
@@ -973,17 +971,6 @@ export const de: Dictionary = {
   "Delete category": "Kategorie löschen",
 
   // Template sheet
-  "50/30/20 budget": "50/30/20-Budget",
-  "The most widely used budgeting rule: half your take-home pay on needs, 30% on wants, 20% on savings.":
-    "Die verbreitetste Budgetregel: die Hälfte deines Nettoeinkommens für Bedarf, 30 % für Wünsche, 20 % fürs Sparen.",
-  "Housing, groceries, bills, transport": "Wohnen, Lebensmittel, Rechnungen, Mobilität",
-  "Eating out, shopping, fun, travel": "Essen gehen, Shopping, Freizeit, Reisen",
-  "Emergency fund, investing, debt": "Notgroschen, Investieren, Schulden",
-  "This replaces your {n} current category. Nothing changes until you tap Save, and you can edit every category afterwards.":
-    "Das ersetzt deine {n} aktuelle Kategorie. Nichts ändert sich, bis du auf „Sichern“ tippst, und du kannst danach jede Kategorie bearbeiten.",
-  "This replaces your {n} current categories. Nothing changes until you tap Save, and you can edit every category afterwards.":
-    "Das ersetzt deine {n} aktuellen Kategorien. Nichts ändert sich, bis du auf „Sichern“ tippst, und du kannst danach jede Kategorie bearbeiten.",
-  "Use this budget": "Dieses Budget verwenden",
 
   // Category screen
   "No subcategory": "Ohne Unterkategorie",

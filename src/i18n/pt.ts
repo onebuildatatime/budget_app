@@ -428,6 +428,8 @@ export const pt: Dictionary = {
   "Before an import": "Antes de uma importação",
   "Before a restore": "Antes de uma restauração",
   "Before deleting a budget": "Antes de excluir um orçamento",
+  "Import a sheet": "Importar uma folha",
+  "The month’s plan and payments from a budget sheet, yearly file or bank export.": "O plano e os pagamentos do mês a partir de uma folha de orçamento, ficheiro anual ou exportação bancária.",
   "Bills that changed price": "Contas que mudaram de preço",
   "Nothing needs a decision right now.": "Nada precisa de decisão agora.",
   "Estimated daily budget: {amount}": "Orçamento diário estimado: {amount}",
@@ -895,7 +897,6 @@ export const pt: Dictionary = {
   "Pick the first day": "Escolha o primeiro dia",
   "Pick the last day": "Escolha o último dia",
   "Total budget for the trip": "Orçamento total da viagem",
-  "Monthly take-home income": "Renda líquida mensal",
   "What lands in your account each month after tax. Starts in {month}.":
     "O que cai na sua conta todo mês depois dos impostos. Começa em {month}.",
   "Start empty": "Começar do zero",
@@ -924,9 +925,6 @@ export const pt: Dictionary = {
   "Copy a month": "Copiar um mês",
   "{amount} income": "{amount} de renda",
   "Other transactions aren't copied.": "Os outros lançamentos não são copiados.",
-  "50/30/20 starter": "Modelo 50/30/20",
-  "12 common categories split 50% needs, 30% wants, 20% savings.":
-    "12 categorias comuns divididas em 50% necessidades, 30% desejos, 20% poupança.",
   "Just your income. Add categories yourself.": "Só a sua renda. Você adiciona as categorias.",
   "Set up a month": "Configurar um mês",
   "{month} is already set up.": "{month} já está configurado.",
@@ -974,17 +972,6 @@ export const pt: Dictionary = {
   "Delete category": "Apagar categoria",
 
   // Template sheet
-  "50/30/20 budget": "Orçamento 50/30/20",
-  "The most widely used budgeting rule: half your take-home pay on needs, 30% on wants, 20% on savings.":
-    "A regra de orçamento mais usada: metade da renda líquida para necessidades, 30% para desejos, 20% para poupança.",
-  "Housing, groceries, bills, transport": "Moradia, mercado, contas, transporte",
-  "Eating out, shopping, fun, travel": "Comer fora, compras, lazer, viagens",
-  "Emergency fund, investing, debt": "Reserva de emergência, investimentos, dívidas",
-  "This replaces your {n} current category. Nothing changes until you tap Save, and you can edit every category afterwards.":
-    "Isto substitui sua {n} categoria atual. Nada muda até você tocar em Salvar, e depois você pode editar cada categoria.",
-  "This replaces your {n} current categories. Nothing changes until you tap Save, and you can edit every category afterwards.":
-    "Isto substitui suas {n} categorias atuais. Nada muda até você tocar em Salvar, e depois você pode editar cada categoria.",
-  "Use this budget": "Usar este orçamento",
 
   // Category screen
   "No subcategory": "Sem subcategoria",

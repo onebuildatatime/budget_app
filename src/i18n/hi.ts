@@ -427,6 +427,8 @@ export const hi: Dictionary = {
   "Before an import": "इम्पोर्ट से पहले",
   "Before a restore": "रीस्टोर से पहले",
   "Before deleting a budget": "बजट मिटाने से पहले",
+  "Import a sheet": "शीट इम्पोर्ट करें",
+  "The month’s plan and payments from a budget sheet, yearly file or bank export.": "बजट शीट, सालाना फ़ाइल या बैंक एक्सपोर्ट से महीने का प्लान और भुगतान।",
   "Bills that changed price": "जिन बिलों की कीमत बदली",
   "Nothing needs a decision right now.": "अभी कोई फ़ैसला ज़रूरी नहीं।",
   "Estimated daily budget: {amount}": "अनुमानित दैनिक बजट: {amount}",
@@ -894,7 +896,6 @@ export const hi: Dictionary = {
   "Pick the first day": "पहला दिन चुनें",
   "Pick the last day": "आखिरी दिन चुनें",
   "Total budget for the trip": "यात्रा का कुल बजट",
-  "Monthly take-home income": "हर महीने हाथ में आने वाली आय",
   "What lands in your account each month after tax. Starts in {month}.":
     "टैक्स के बाद हर महीने आपके खाते में जो आता है। {month} से शुरू।",
   "Start empty": "खाली से शुरू करें",
@@ -923,9 +924,6 @@ export const hi: Dictionary = {
   "Copy a month": "कोई महीना कॉपी करें",
   "{amount} income": "{amount} आय",
   "Other transactions aren't copied.": "बाकी लेन-देन कॉपी नहीं होते।",
-  "50/30/20 starter": "50/30/20 टेम्पलेट",
-  "12 common categories split 50% needs, 30% wants, 20% savings.":
-    "12 आम श्रेणियाँ: 50% ज़रूरतें, 30% इच्छाएँ, 20% बचत।",
   "Just your income. Add categories yourself.": "सिर्फ़ आपकी आय। श्रेणियाँ खुद जोड़ें।",
   "Set up a month": "महीना सेट करें",
   "{month} is already set up.": "{month} पहले से सेट है।",
@@ -973,17 +971,6 @@ export const hi: Dictionary = {
   "Delete category": "श्रेणी मिटाएँ",
 
   // Template sheet
-  "50/30/20 budget": "50/30/20 बजट",
-  "The most widely used budgeting rule: half your take-home pay on needs, 30% on wants, 20% on savings.":
-    "बजट का सबसे लोकप्रिय नियम: हाथ में आने वाली आय का आधा ज़रूरतों पर, 30% इच्छाओं पर, 20% बचत में।",
-  "Housing, groceries, bills, transport": "घर, राशन, बिल, आना-जाना",
-  "Eating out, shopping, fun, travel": "बाहर खाना, खरीदारी, मनोरंजन, घूमना",
-  "Emergency fund, investing, debt": "आपातकालीन फ़ंड, निवेश, कर्ज़",
-  "This replaces your {n} current category. Nothing changes until you tap Save, and you can edit every category afterwards.":
-    "इससे आपकी मौजूदा {n} श्रेणी बदल जाएगी। ‘सेव करें’ पर टैप करने तक कुछ नहीं बदलेगा, और बाद में आप हर श्रेणी बदल सकते हैं।",
-  "This replaces your {n} current categories. Nothing changes until you tap Save, and you can edit every category afterwards.":
-    "इससे आपकी मौजूदा {n} श्रेणियाँ बदल जाएँगी। ‘सेव करें’ पर टैप करने तक कुछ नहीं बदलेगा, और बाद में आप हर श्रेणी बदल सकते हैं।",
-  "Use this budget": "यह बजट इस्तेमाल करें",
 
   // Category screen
   "No subcategory": "बिना उप-श्रेणी",

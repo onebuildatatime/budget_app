@@ -20,7 +20,7 @@ import {
   inferThemeId,
   type CategoryBucket,
 } from '../../budgetModel';
-import { bucketTargets, buildTemplateCategories } from '../budgetTemplate';
+import { bucketTargets } from '../budgetTemplate';
 import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, Header, SectionLabel, Divider, Button } from '../ui/primitives';
@@ -33,7 +33,6 @@ import {
   toDraft,
   type DraftCategory,
 } from './CategorySheet';
-import { TemplateSheet } from './TemplateSheet';
 import { tr, trn } from '../i18n';
 import { usualSpending } from '../logic/smart';
 import { appLocale } from '../logic/locale';
@@ -58,7 +57,6 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
   const [cats, setCats] = useState<DraftCategory[]>(() => month?.categories.map(toDraft) ?? []);
   const [original] = useState(() => snapshot(toAmount(month?.monthlyLimit ?? ''), month?.categories.map(toDraft) ?? []));
   const [editing, setEditing] = useState<DraftCategory | null>(null);
-  const [templateOpen, setTemplateOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   // Categories folded into another while editing: dropped id -> kept id. Their payments move on save.
@@ -173,25 +171,11 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
     setEditing(null);
   };
 
-  const applyTemplate = (value: number) => {
-    setIncome(String(value));
-    setCats(buildTemplateCategories(value).map(toDraft));
-    setTemplateOpen(false);
-    triggerHaptic('success');
-  };
-
   return (
     <Screen>
       <Header
         title={isTrip ? tr('Trip budget') : tr('Budget')}
         onBack={back}
-        right={
-          isTrip ? undefined : (
-            <Pressable onPress={() => setTemplateOpen(true)} hitSlop={10}>
-              <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>50/30/20</Text>
-            </Pressable>
-          )
-        }
       />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: space.xl }}>
@@ -380,15 +364,6 @@ export function BudgetEditorScreen({ monthId, onBack }: { monthId: string; onBac
           setEditing(null);
         }}
         onClose={() => setEditing(null)}
-      />
-
-      <TemplateSheet
-        visible={templateOpen}
-        initialIncome={income}
-        currencyCode={currencyCode}
-        existingCount={cats.length}
-        onApply={applyTemplate}
-        onClose={() => setTemplateOpen(false)}
       />
 
       <Sheet visible={discardOpen} onClose={() => setDiscardOpen(false)}>

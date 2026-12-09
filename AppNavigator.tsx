@@ -320,6 +320,10 @@ export function AppNavigator() {
         visible={newBudgetFor !== null}
         initialMonthId={newBudgetFor ?? monthId}
         onClose={() => setNewBudgetFor(null)}
+        onImport={() => {
+          setNewBudgetFor(null);
+          openCsvImport();
+        }}
         onCreated={(id, openEditor) => {
           setNewBudgetFor(null);
           openMonth(id);

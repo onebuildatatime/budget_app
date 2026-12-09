@@ -427,6 +427,8 @@ export const fr: Dictionary = {
   "Before an import": "Avant un import",
   "Before a restore": "Avant une restauration",
   "Before deleting a budget": "Avant de supprimer un budget",
+  "Import a sheet": "Importer une feuille",
+  "The month’s plan and payments from a budget sheet, yearly file or bank export.": "Le plan et les paiements du mois depuis une feuille de budget, un fichier annuel ou un export bancaire.",
   "Bills that changed price": "Factures dont le prix a changé",
   "Nothing needs a decision right now.": "Rien à décider pour l’instant.",
   "Estimated daily budget: {amount}": "Budget quotidien estimé : {amount}",
@@ -894,7 +896,6 @@ export const fr: Dictionary = {
   "Pick the first day": "Choisissez le premier jour",
   "Pick the last day": "Choisissez le dernier jour",
   "Total budget for the trip": "Budget total du voyage",
-  "Monthly take-home income": "Revenu net mensuel",
   "What lands in your account each month after tax. Starts in {month}.":
     "Ce qui arrive sur votre compte chaque mois après impôts. Commence en {month}.",
   "Start empty": "Partir de zéro",
@@ -923,9 +924,6 @@ export const fr: Dictionary = {
   "Copy a month": "Copier un mois",
   "{amount} income": "{amount} de revenus",
   "Other transactions aren't copied.": "Les autres opérations ne sont pas copiées.",
-  "50/30/20 starter": "Modèle 50/30/20",
-  "12 common categories split 50% needs, 30% wants, 20% savings.":
-    "12 catégories courantes réparties en 50 % besoins, 30 % envies, 20 % épargne.",
   "Just your income. Add categories yourself.": "Seulement vos revenus. Vous ajoutez les catégories.",
   "Set up a month": "Configurer un mois",
   "{month} is already set up.": "{month} est déjà configuré.",
@@ -973,17 +971,6 @@ export const fr: Dictionary = {
   "Delete category": "Supprimer la catégorie",
 
   // Template sheet
-  "50/30/20 budget": "Budget 50/30/20",
-  "The most widely used budgeting rule: half your take-home pay on needs, 30% on wants, 20% on savings.":
-    "La règle de budget la plus répandue : la moitié du salaire net pour les besoins, 30 % pour les envies, 20 % pour l’épargne.",
-  "Housing, groceries, bills, transport": "Logement, courses, factures, transports",
-  "Eating out, shopping, fun, travel": "Restaurants, achats, loisirs, voyages",
-  "Emergency fund, investing, debt": "Épargne de précaution, placements, dettes",
-  "This replaces your {n} current category. Nothing changes until you tap Save, and you can edit every category afterwards.":
-    "Cela remplace votre {n} catégorie actuelle. Rien ne change avant que vous touchiez Enregistrer, et vous pourrez ensuite modifier chaque catégorie.",
-  "This replaces your {n} current categories. Nothing changes until you tap Save, and you can edit every category afterwards.":
-    "Cela remplace vos {n} catégories actuelles. Rien ne change avant que vous touchiez Enregistrer, et vous pourrez ensuite modifier chaque catégorie.",
-  "Use this budget": "Utiliser ce budget",
 
   // Category screen
   "No subcategory": "Sans sous-catégorie",

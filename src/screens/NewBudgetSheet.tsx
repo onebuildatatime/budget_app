@@ -9,7 +9,6 @@ import {
   getMonthLabel,
   type MonthRecord,
 } from '../../budgetModel';
-import { buildTemplateCategories } from '../budgetTemplate';
 import { copyMonth } from '../logic/rollover';
 import { applyGoalContribution } from '../logic/goals';
 import { triggerHaptic } from '../utils/haptics';
@@ -21,18 +20,22 @@ import { cleanAmountInput, toAmount } from './CategorySheet';
 import { appLocale } from '../logic/locale';
 import { tr, trn } from '../i18n';
 
-type Start = 'copy' | 'template' | 'empty';
+/** A month starts from a sheet (the usual way), from the month before, or from nothing. */
+type Start = 'import' | 'copy' | 'empty';
 
 export function NewBudgetSheet({
   visible,
   initialMonthId,
   onClose,
   onCreated,
+  onImport,
 }: {
   visible: boolean;
   initialMonthId: string;
   onClose: () => void;
   onCreated: (monthId: string, openEditor: boolean) => void;
+  /** Opens the file picker: the month comes from its sheet. */
+  onImport: () => void;
 }) {
   const p = usePalette();
   const months = useBudgetStore((s) => s.months);
@@ -55,7 +58,7 @@ export function NewBudgetSheet({
   useEffect(() => {
     if (!visible) return;
     setMonthId(initialMonthId);
-    setStart(source ? 'copy' : 'template');
+    setStart('import');
     setIncome(source ? source.monthlyLimit : '');
   }, [visible, initialMonthId]);
 
@@ -69,7 +72,6 @@ export function NewBudgetSheet({
       record = copyMonth(source, monthId, true, goals);
     } else {
       record = createEmptyMonth(monthId, String(incomeValue), currencyCode);
-      if (start === 'template') record.categories = buildTemplateCategories(incomeValue);
     }
     const nextGoals = record.transactions.reduce(
       (acc, tx) => applyGoalContribution(acc, record.categories, undefined, tx),
@@ -81,6 +83,11 @@ export function NewBudgetSheet({
   };
 
   const options: { value: Start; title: string; detail: string; hidden?: boolean }[] = [
+    {
+      value: 'import',
+      title: tr('Import a sheet'),
+      detail: tr('The month’s plan and payments from a budget sheet, yearly file or bank export.'),
+    },
     {
       value: 'copy',
       title: source ? tr('Copy {month}', { month: getMonthLabel(source.id, appLocale()) }) : tr('Copy a month'),
@@ -94,11 +101,6 @@ export function NewBudgetSheet({
           tr("Other transactions aren't copied.")
         : '',
       hidden: !source,
-    },
-    {
-      value: 'template',
-      title: tr('50/30/20 starter'),
-      detail: tr('12 common categories split 50% needs, 30% wants, 20% savings.'),
     },
     { value: 'empty', title: tr('Start empty'), detail: tr('Just your income. Add categories yourself.') },
   ];
@@ -149,7 +151,7 @@ export function NewBudgetSheet({
                 );
               })}
 
-            {start !== 'copy' && (
+            {start === 'empty' && (
               <View style={styles.incomeRow}>
                 <Text style={[t.body, { color: p.text, flex: 1 }]}>{tr('Monthly income')}</Text>
                 <TextInput
@@ -168,11 +170,12 @@ export function NewBudgetSheet({
         <View style={{ marginTop: space.lg }}>
           {exists ? (
             <Button label={tr('Open this month')} onPress={() => onCreated(monthId, false)} />
+          ) : start === 'import' ? (
+            <Button label={tr('Choose file')} onPress={onImport} />
           ) : (
             <Button
               label={tr('Create {month}', { month: getMonthLabel(monthId, appLocale()) })}
               onPress={create}
-              disabled={start !== 'copy' && incomeValue <= 0}
             />
           )}
         </View>
