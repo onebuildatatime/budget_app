@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { currencyOptions, getMonthLabel, isValidMonthId } from '../../budgetModel';
+import { currency as formatMoney, currencyOptions, getMonthLabel, isValidMonthId } from '../../budgetModel';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { addMissingCsvMonths, applyCsvImport, applyWorksheetMonths, type ImportedFile, importSteps, createCsvStarterBudget, createWorksheetBudget, csvStarterMonths, inferCsvDateOrder, prepareCsvImport, worksheetBudgetMonth, suggestCsvMapping, type CsvDateOrder, type CsvDecimal, type CsvField, type CsvTable } from '../logic/csvImport';
 import { guessCurrency } from './BudgetWizard';
@@ -16,6 +16,8 @@ import { budgetMonthFor } from '../logic/period';
 import { mergeBookMonths, type MergeMode } from '../logic/books';
 import { backupBefore } from '../ui/safetyBackup';
 import { useToast } from '../ui/Toast';
+import { ImportReview } from '../ui/ImportReview';
+import { importDiff, type ImportDiff } from '../logic/importDiff';
 
 export function CsvImportSheet({ table, onClose, onImported, createBudget = false }: { table: CsvTable; onClose: () => void; onImported: (count: number, planOnly: boolean) => void; createBudget?: boolean }) {
   const p = usePalette();
@@ -52,6 +54,8 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
   }, [detectedMonth, monthEdited, isWorksheet]);
   const monthTaken = isWorksheet && intoCurrent && months.some((month) => month.id === targetMonth && (month.categories.length > 0 || month.transactions.length > 0));
   const [error, setError] = useState('');
+  // Shown before anything already in the budget changes; confirming imports from the latest data.
+  const [review, setReview] = useState<ImportDiff | null>(null);
   const [selecting, setSelecting] = useState<CsvField | null>(null);
   const [showMapping, setShowMapping] = useState(() => {
     const initial = suggestCsvMapping(table.headers, table.rows);
@@ -79,9 +83,10 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
       setError('');
     }
     catch (e) { if (!isWorksheet) setShowMapping(true); setError(e instanceof Error ? e.message : tr('Something went wrong.')); return; }
-    commit();
+    commit(true);
   };
-  const commit = () => {
+  /** With `preview`, an import into the open budget only shows what it would change. */
+  const commit = (preview = false) => {
     const state = useBudgetStore.getState();
     if (state.activeBudgetId !== targetId) { setError(tr('The selected budget changed. Please choose the file again.')); return; }
     try {
@@ -95,8 +100,21 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
       const currentMonths = newBudget ? starter : currentIsTrip ? state.months : [...state.months, ...starter.filter((candidate) => !state.months.some((month) => month.id === candidate.id))];
       if (planOnly && isWorksheet && !isValidMonthId(targetMonth)) throw new Error(tr('Enter a valid budget month in YYYY-MM format.'));
       const currentRows = planOnly && isWorksheet ? [] : prepareCsvImport(table, mapping, currentMonths, currentCurrency, positiveIsIncome, dateOrder, decimal, isWorksheet ? targetMonth : undefined);
+      const intoOpen = !createBudget && (intoCurrent || !table.worksheet);
+      if (intoOpen && preview) {
+        let after = state.months;
+        if (table.worksheet) {
+          if (state.months.some((month) => month.id === targetMonth && (month.categories.length > 0 || month.transactions.length > 0))) {
+            if (planOnly) throw new Error(tr('{month} already has a budget.', { month: targetMonth }));
+            after = mergeBookMonths(state.months, createWorksheetBudget(currentRows, currentCurrency, table.worksheet, targetMonth).filter((month) => month.id === targetMonth), existingMode).months;
+          } else after = applyWorksheetMonths(state.months, [{ name: '', monthId: targetMonth, rows: currentRows, worksheet: table.worksheet }], currentCurrency);
+        } else after = applyCsvImport(currentIsTrip ? state.months : addMissingCsvMonths(state.months, currentRows, currentCurrency), state.goals, currentRows).months;
+        const diff = importDiff(state.months, after);
+        // Nothing already there changes (only new months): no need to stop and check.
+        if (diff.payments.length || diff.plans.length) { setReview(diff); return; }
+      }
       // Whatever lands in the budget already open gets a copy of it first.
-      if (!createBudget && (intoCurrent || !table.worksheet)) backupBefore('import');
+      if (intoOpen) backupBefore('import');
       if (createBudget) {
         const newMonths = table.worksheet ? createWorksheetBudget(currentRows, currentCurrency, table.worksheet, targetMonth) : createCsvStarterBudget(currentRows, currentCurrency);
         state.startWith({ name: tr('Personal'), currencyCode: currentCurrency, months: newMonths, kind: 'monthly' }, []);
@@ -117,6 +135,16 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
       onImported(currentRows.length, planOnly && isWorksheet);
     } catch (e) { setError(e instanceof Error ? e.message : tr('Something went wrong.')); }
   };
+  if (review) {
+    return (
+      <Sheet visible onClose={onClose}>
+        <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }}>
+          <ImportReview diff={review} money={(n) => formatMoney(n, currency)} confirmLabel={tr('Import')} onConfirm={() => commit(false)} onBack={() => setReview(null)} />
+          {!!error && <Text accessibilityRole="alert" style={[t.caption, { color: p.negative }]}>{error}</Text>}
+        </ScrollView>
+      </Sheet>
+    );
+  }
   return (
     <Sheet visible onClose={onClose}>
       <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }}>

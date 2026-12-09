@@ -10,6 +10,8 @@ import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/primitives';
 import { usePalette, type as t, space } from '../ui/theme';
 import { backupBefore } from '../ui/safetyBackup';
+import { ImportReview } from '../ui/ImportReview';
+import { importDiff, type ImportDiff } from '../logic/importDiff';
 
 const monthName = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 15).toLocaleDateString(appLocale(), { month: 'long', year: 'numeric' });
 
@@ -38,6 +40,7 @@ export function YearFileSheet({ name: fileName, rows, rowNumbers, onClose, onImp
   const [name, setName] = useState(() => fileName.replace(/\.[^.]+$/, ''));
   const [newCurrency, setNewCurrency] = useState(fileCurrency ?? activeCurrency);
   const [error, setError] = useState('');
+  const [changes, setChanges] = useState<ImportDiff | null>(null);
   const currency = intoCurrent ? activeCurrency : (fileCurrency ?? newCurrency.trim().toUpperCase());
   const money = (n: number) => formatMoney(n, currency);
   const plan = useMemo(
@@ -65,14 +68,19 @@ export function YearFileSheet({ name: fileName, rows, rowNumbers, onClose, onImp
   const linesPlanned = plan?.notes.linesPlanned ?? 0;
   const nothingNew = !!plan && plan.added === 0 && newMonths === 0 && corrected === 0 && linesPlanned === 0;
 
-  const commit = () => {
+  /** With `preview`, adding to the open budget first shows what it would change there. */
+  const commit = (preview = false) => {
     try {
       if (!currencyOptions.some((option) => option.code === currency)) throw new Error(tr('Enter a valid three-letter currency code.'));
       if (!intoCurrent && !name.trim()) throw new Error(tr('Enter a name.'));
-      if (intoCurrent) backupBefore('import');
       const state = useBudgetStore.getState();
       // Built again from the latest data, so nothing changed since the preview is lost.
       const result = buildYearImport(parsed.records, { months: intoCurrent ? state.months : [], goals: state.goals, accounts: state.accounts }, currency);
+      if (intoCurrent && preview) {
+        const diff = importDiff(state.months, result.months);
+        if (diff.payments.length || diff.plans.length) { setChanges(diff); return; }
+      }
+      if (intoCurrent) backupBefore('import');
       if (intoCurrent) state.updateState({ months: result.months, goals: result.goals, accounts: result.accounts });
       else {
         const next = { name: name.trim(), currencyCode: currency, months: result.months, kind: 'monthly' as const };
@@ -104,6 +112,16 @@ export function YearFileSheet({ name: fileName, rows, rowNumbers, onClose, onImp
     if (notes.kept) noteLines.push(trn(notes.kept, '{n} source or note record is kept with its month but not shown.', '{n} source and note records are kept with their month but not shown.'));
   }
 
+  if (changes) {
+    return (
+      <Sheet visible onClose={onClose}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <ImportReview diff={changes} money={money} confirmLabel={tr('Import')} onConfirm={() => commit(false)} onBack={() => setChanges(null)} />
+          {!!error && <Text accessibilityRole="alert" style={[t.caption, { color: p.negative }]}>{error}</Text>}
+        </ScrollView>
+      </Sheet>
+    );
+  }
   return (
     <Sheet visible onClose={onClose}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -198,7 +216,7 @@ export function YearFileSheet({ name: fileName, rows, rowNumbers, onClose, onImp
         {!parsed.errors.length && (
           <Button
             label={nothingNew ? tr('Nothing new to import') : !plan?.added && corrected ? trn(corrected, 'Correct {n} payment', 'Correct {n} payments') : !plan?.added && linesPlanned ? trn(linesPlanned, 'Plan {n} line', 'Plan {n} lines') : trn(plan?.added ?? 0, 'Import {n} record', 'Import {n} records')}
-            onPress={commit}
+            onPress={() => commit(true)}
             disabled={!plan || nothingNew}
           />
         )}

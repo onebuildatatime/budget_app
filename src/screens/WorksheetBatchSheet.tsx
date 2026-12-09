@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { currencyOptions } from '../../budgetModel';
+import { currency as formatMoney, currencyOptions } from '../../budgetModel';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { useImportNavigation } from '../store/useImportNavigation';
 import { applyWorksheetMonths, planWorksheetMonths, type ImportedFile } from '../logic/csvImport';
@@ -10,6 +10,8 @@ import { Sheet } from '../ui/Sheet';
 import { Button } from '../ui/primitives';
 import { usePalette, type as t, space } from '../ui/theme';
 import { backupBefore } from '../ui/safetyBackup';
+import { ImportReview } from '../ui/ImportReview';
+import { importDiff, type ImportDiff } from '../logic/importDiff';
 
 const monthName = (id: string) => new Date(Number(id.slice(0, 4)), Number(id.slice(5, 7)) - 1, 15).toLocaleDateString(appLocale(), { month: 'long', year: 'numeric' });
 
@@ -25,16 +27,22 @@ export function WorksheetBatchSheet({ files, onClose, onImported, createBudget =
   const [newCurrency, setNewCurrency] = useState(activeCurrency);
   const [error, setError] = useState('');
   const [chosen, setChosen] = useState<Record<string, string>>({});
+  const [review, setReview] = useState<ImportDiff | null>(null);
   const currency = intoCurrent ? activeCurrency : newCurrency.trim().toUpperCase();
   const plans = useMemo(() => planWorksheetMonths(files, intoCurrent ? months : [], currency, chosen), [files, intoCurrent, months, currency, chosen]);
   const ready = plans.filter((plan) => !plan.skipped);
 
-  const commit = () => {
+  /** With `preview`, adding to the open budget first shows what it would change there. */
+  const commit = (preview = false) => {
     try {
       if (!currencyOptions.some((option) => option.code === currency)) throw new Error(tr('Enter a valid three-letter currency code.'));
       if (!intoCurrent && !name.trim()) throw new Error(tr('Enter a name.'));
       const state = useBudgetStore.getState();
       const fresh = planWorksheetMonths(files, intoCurrent ? state.months : [], currency, chosen);
+      if (intoCurrent && preview) {
+        const diff = importDiff(state.months, applyWorksheetMonths(state.months, fresh, currency));
+        if (diff.payments.length || diff.plans.length) { setReview(diff); return; }
+      }
       if (intoCurrent) backupBefore('import');
       const count = fresh.reduce((sum, plan) => sum + (plan.skipped ? 0 : plan.rows.length), 0);
       if (intoCurrent) state.updateState({ months: applyWorksheetMonths(state.months, fresh, currency) });
@@ -49,6 +57,16 @@ export function WorksheetBatchSheet({ files, onClose, onImported, createBudget =
     } catch (e) { setError(e instanceof Error ? e.message : tr('Something went wrong.')); }
   };
 
+  if (review) {
+    return (
+      <Sheet visible onClose={onClose}>
+        <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }}>
+          <ImportReview diff={review} money={(n) => formatMoney(n, currency)} confirmLabel={tr('Import')} onConfirm={() => commit(false)} onBack={() => setReview(null)} />
+          {!!error && <Text accessibilityRole="alert" style={[t.caption, { color: p.negative }]}>{error}</Text>}
+        </ScrollView>
+      </Sheet>
+    );
+  }
   return (
     <Sheet visible onClose={onClose}>
       <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }}>
@@ -72,7 +90,7 @@ export function WorksheetBatchSheet({ files, onClose, onImported, createBudget =
         </Pressable>)}
         {ready.length < plans.length && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Skipped files are not imported.')}</Text>}
         {!!error && <Text accessibilityRole="alert" style={[t.caption, { color: p.negative }]}>{error}</Text>}
-        <Button label={trn(ready.length, 'Import {n} month', 'Import {n} months')} onPress={commit} disabled={!ready.length} />
+        <Button label={trn(ready.length, 'Import {n} month', 'Import {n} months')} onPress={() => commit(true)} disabled={!ready.length} />
         <Button label={tr('Cancel')} variant="secondary" onPress={onClose} />
       </ScrollView>
     </Sheet>
