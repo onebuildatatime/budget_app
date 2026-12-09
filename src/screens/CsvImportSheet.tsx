@@ -1,19 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { currency as formatMoney, currencyOptions, getMonthLabel, isValidMonthId } from '../../budgetModel';
+import { createEmptyMonth, currency as formatMoney, currencyOptions, getMonthLabel, isValidMonthId } from '../../budgetModel';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { rememberBillBudgets } from '../logic/bills';
-import { addMissingCsvMonths, applyCsvImport, applyWorksheetMonths, type ImportedFile, importSteps, createCsvStarterBudget, createWorksheetBudget, csvStarterMonths, inferCsvDateOrder, prepareCsvImport, worksheetBudgetMonth, suggestCsvMapping, type CsvDateOrder, type CsvDecimal, type CsvField, type CsvTable } from '../logic/csvImport';
+import { addMissingCsvMonths, applyCsvImport, applyWorksheetMonths, type ImportedFile, importSteps, createCsvStarterBudget, createWorksheetBudget, csvStarterMonths, inferCsvDateOrder, isTripSheet, prepareCsvImport, worksheetBudgetMonth, suggestCsvMapping, type CsvDateOrder, type CsvDecimal, type CsvField, type CsvTable } from '../logic/csvImport';
 import { guessCurrency } from './BudgetWizard';
 import { appLocale } from '../logic/locale';
 import { useImportNavigation } from '../store/useImportNavigation';
-import { tr } from '../i18n';
+import { tr, trn } from '../i18n';
+import { TripGoalPicker } from '../ui/TripGoalPicker';
 import { Sheet } from '../ui/Sheet';
 import { WorksheetBatchSheet } from './WorksheetBatchSheet';
 import { YearFileSheet } from './YearFileSheet';
 import { Button } from '../ui/primitives';
 import { usePalette, type as t, space } from '../ui/theme';
-import { budgetMonthFor } from '../logic/period';
+import { budgetMonthFor, formatTripRange } from '../logic/period';
 import { mergeBookMonths, type MergeMode } from '../logic/books';
 import { backupBefore } from '../ui/safetyBackup';
 import { useToast } from '../ui/Toast';
@@ -55,6 +56,11 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
   }, [detectedMonth, monthEdited, isWorksheet]);
   const monthTaken = isWorksheet && intoCurrent && months.some((month) => month.id === targetMonth && (month.categories.length > 0 || month.transactions.length > 0));
   const [error, setError] = useState('');
+  // A trip's sheet ("UK trip", a few days long) can become a trip budget of its own, paid from a goal.
+  const tripSheet = isWorksheet && !createBudget && isTripSheet(table.worksheet!);
+  const [asTrip, setAsTrip] = useState(tripSheet);
+  const [tripName, setTripName] = useState(table.worksheet?.title ?? '');
+  const [tripGoalId, setTripGoalId] = useState<string | undefined>();
   // Shown before anything already in the budget changes; confirming imports from the latest data.
   const [review, setReview] = useState<ImportDiff | null>(null);
   const [selecting, setSelecting] = useState<CsvField | null>(null);
@@ -146,10 +152,58 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
       </Sheet>
     );
   }
+  if (asTrip && table.worksheet) {
+    const ws = table.worksheet;
+    const dates = ws.period ?? { start: `${ws.monthId}-01`, end: `${ws.monthId}-28` };
+    const tripCurrency = starterCurrency.trim().toUpperCase();
+    const importTrip = () => {
+      try {
+        if (!currencyOptions.some((option) => option.code === tripCurrency)) throw new Error(tr('Enter a valid three-letter currency code.'));
+        if (!tripName.trim()) throw new Error(tr('Enter a name.'));
+        const monthId = dates.start.slice(0, 7);
+        // The sheet's income line is the trip's money (from a goal or your budget), not income: it becomes the total.
+        const rows = prepareCsvImport(table, mapping, [createEmptyMonth(monthId, '0', tripCurrency)], tripCurrency, positiveIsIncome, dateOrder, decimal, monthId).filter((r) => r.kind !== 'income');
+        const [month] = createWorksheetBudget(rows, tripCurrency, ws, monthId);
+        useBudgetStore.getState().createBudget({ name: tripName.trim(), currencyCode: tripCurrency, months: [month], kind: 'trip', trip: dates, ...(tripGoalId ? { goalId: tripGoalId } : {}) });
+        useToast.getState().show(tr('{name} added as a trip', { name: tripName.trim() }), 'success');
+        onImported(rows.length, false);
+      } catch (e) { setError(e instanceof Error ? e.message : tr('Something went wrong.')); }
+    };
+    return (
+      <Sheet visible onClose={onClose}>
+        <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }} keyboardShouldPersistTaps="handled">
+          <Text style={[t.title, { color: p.text }]}>{tr('Import a trip')}</Text>
+          <Text style={[t.body, { color: p.textSecondary }]}>{tr('This sheet looks like a trip. It becomes a trip budget of its own, with its dates.')}</Text>
+          <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Name')}</Text>
+          <TextInput value={tripName} onChangeText={setTripName} style={[t.body, { color: p.text, backgroundColor: p.fill, padding: space.md, borderRadius: 10 }]} />
+          <Text style={[t.bodyStrong, { color: p.text }]}>{formatTripRange(dates)}</Text>
+          <Text style={[t.caption, { color: p.textSecondary }]}>
+            {[tr('Trip budget: {amount}', { amount: formatMoney(ws.incomeGoal, tripCurrency) }), trn(table.rows.filter((r) => r[2] !== 'Income').length, '{n} payment', '{n} payments')].join(' · ')}
+          </Text>
+          <View>
+            <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Currency')}</Text>
+            <TextInput value={starterCurrency} onChangeText={(value) => { setStarterCurrency(value.toUpperCase()); setError(''); }} autoCapitalize="characters" autoCorrect={false} maxLength={3} accessibilityLabel={tr('Currency')} style={[t.body, { color: p.text, backgroundColor: p.fill, padding: space.md, marginTop: space.xs, borderRadius: 10 }]} />
+          </View>
+          <TripGoalPicker value={tripGoalId} homeCurrency={activeCurrency} onChange={(id) => setTripGoalId(id)} />
+          {!!error && <Text accessibilityRole="alert" style={[t.caption, { color: p.negative }]}>{error}</Text>}
+          <Button label={tr('Create trip')} onPress={importTrip} />
+          <Pressable onPress={() => { setAsTrip(false); setError(''); }} accessibilityRole="button" style={{ alignItems: 'center', minHeight: 44, justifyContent: 'center' }}>
+            <Text style={[t.body, { color: p.accent }]}>{tr('Import it as a month instead')}</Text>
+          </Pressable>
+          <Button label={tr('Cancel')} variant="secondary" onPress={onClose} />
+        </ScrollView>
+      </Sheet>
+    );
+  }
   return (
     <Sheet visible onClose={onClose}>
       <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.md }}>
         <Text style={[t.title, { color: p.text }]}>{tr('Import from file')}</Text>
+        {tripSheet && (
+          <Pressable onPress={() => { setAsTrip(true); setError(''); }} accessibilityRole="button">
+            <Text style={[t.body, { color: p.accent }]}>{tr('Import it as a trip instead')}  ›</Text>
+          </Pressable>
+        )}
         <Text style={[t.body, { color: p.textSecondary }]}>{isWorksheet ? (intoCurrent ? tr('Budget worksheet detected. It will be added as a month of {name}.', { name: book?.name ?? '' }) : tr('Numbers budget detected. A separate budget will be created.')) : createBudget ? tr('Create a budget from your transactions.') : tr('Import into {name} ({currency}).', { name: book?.name ?? '', currency })}</Text>
         {!!table.bank && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{bank} export recognised. Columns are matched for you.', { bank: table.bank })}</Text>}
           <>

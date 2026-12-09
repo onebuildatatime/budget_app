@@ -20,6 +20,7 @@ import { BudgetPill } from '../ui/BudgetPill';
 import { useAttention } from './PlanView';
 import { ImportNextCard } from '../ui/ImportNextCard';
 import { TripGoalCard } from '../ui/TripGoalCard';
+import { tripTotal } from '../logic/tripFund';
 import { appLocale } from '../logic/locale';
 import { tr, trn } from '../i18n';
 import { dailyPlan, everydayPace } from '../logic/daily';
@@ -144,7 +145,7 @@ export function HomeScreen({
 
   const summaries = getCategorySummaries(month);
   const pace = everydayPace(month);
-  const planned = getTotalPlanned(month);
+  const planned = trip ? tripTotal(month) : getTotalPlanned(month);
   const spent = getTotalSpent(month);
   const left = planned - spent;
   const ratio = planned > 0 ? spent / planned : 0;

@@ -1,9 +1,9 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { currency, getTotalPlanned } from '../../budgetModel';
+import { currency } from '../../budgetModel';
 import { useActiveBook, useBudgetStore } from '../store/useBudgetStore';
-import { tripSpentHome } from '../logic/tripFund';
+import { tripSpentHome, tripTotal } from '../logic/tripFund';
 import { toDateKey, fromDateKey } from '../logic/period';
 import { appLocale } from '../logic/locale';
 import { tr } from '../i18n';
@@ -30,7 +30,7 @@ export function TripGoalCard() {
   const fmt = (n: number) => currency(n, home);
   const left = money.left(goal);
   const spent = tripSpentHome(book, months);
-  const planned = months.reduce((s, m) => s + getTotalPlanned(m), 0);
+  const planned = months.reduce((s, m) => s + tripTotal(m), 0);
   const budget = book.conversion ? planned * book.conversion.rate : planned;
   const today = toDateKey(new Date());
   const before = today < book.trip.start;

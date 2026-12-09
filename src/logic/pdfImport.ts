@@ -34,7 +34,10 @@ function mode(values: number[]): number | null {
  */
 export function pdfWorksheetRows(words: PdfWord[]): string[][] | null {
   // iSaveMoney stamps a faint "iSaveMoneyGo" watermark across each page.
-  const lines = toLines(words.filter((w) => w[4] !== 'iSaveMoneyGo')).filter((line) => !isNoise(line));
+  // The stamp is huge, so it's read in pieces ("iSav", "eMo", "Go", "ney"): a piece of it with letters far wider than
+  // the text's is the stamp, never a word of the budget.
+  const stamp = (w: PdfWord) => w[4] === 'iSaveMoneyGo' || ('isavemoneygo'.includes(w[4].toLowerCase()) && (w[3] - w[1]) / Math.max(1, w[4].length) > 12);
+  const lines = toLines(words.filter((w) => !stamp(w))).filter((line) => !isNoise(line));
   const find = (from: number, test: (line: Line) => boolean) => {
     for (let i = from; i < lines.length; i++) if (test(lines[i])) return i;
     return -1;

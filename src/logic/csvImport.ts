@@ -16,6 +16,9 @@ export type CsvWorksheet = {
   incomeGoal: number;
   categories: { name: string; planned: number; reportedSpent: number; subcategories: string[]; subcategoryBudgets?: Record<string, number> }[];
   reportedIncome: number;
+  /** The sheet's own title ("Côte d’Ivoire Trip") and the dates it covers, YYYY-MM-DD. */
+  title?: string;
+  period?: { start: string; end: string };
 };
 /** `bank`: the bank whose export was recognised and converted to standard columns. */
 export type CsvTable = { headers: string[]; rows: string[][]; rowNumbers?: number[]; worksheet?: CsvWorksheet; bank?: string };
@@ -25,6 +28,25 @@ export type CsvImportRow = { date: string; amount: number; kind: 'income' | 'exp
 const SAVINGS_NAME = /sav|invest|emergency|pension|retire|spar|ahorro|épargne|epargne|poupan/i;
 const MONTH_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const SLASH_DATE = /^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/;
+
+/** A sheet's period line, "05/14/2026 05/22/2026" (month first), as YYYY-MM-DD dates. */
+function sheetPeriod(line: string): { start: string; end: string } | null {
+  const [a, b] = line.split(/\s+/).map((x) => x.match(SLASH_DATE));
+  if (!a || !b) return null;
+  const iso = (m: RegExpMatchArray) => `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+  return iso(a) <= iso(b) ? { start: iso(a), end: iso(b) } : null;
+}
+
+/**
+ * Whether a sheet is a trip's budget rather than a month's: its title says so ("UK trip", "Côte d’Ivoire Trip"),
+ * or it covers three weeks or less.
+ */
+export function isTripSheet(ws: Pick<CsvWorksheet, 'title' | 'period'>): boolean {
+  if (ws.title && /\b(trip|travel|holiday|vacation|getaway|voyage|viaje|reise|viagem|urlaub)\b/i.test(ws.title)) return true;
+  if (!ws.period) return false;
+  const days = (Date.parse(ws.period.end) - Date.parse(ws.period.start)) / 86400000 + 1;
+  return days <= 21;
+}
 
 /** Excel stores dates as days since 1899-12-30 when a cell is formatted as a date. */
 const excelSerialDate = (value: string) => {
@@ -154,7 +176,7 @@ function parseNumbersWorksheet(rows: string[][], sourceLines: number[]): CsvTabl
   // The month's plan is the expected income, then what came in, then what the categories add up to.
   const expected = receivedFirst ? e : d, received = receivedFirst ? d : e;
   const incomeGoal = expected > 0 ? expected : received > 0 ? received : Math.round(categories.reduce((sum, c) => sum + c.planned, 0) * 100) / 100;
-  return { headers: ['Date', 'Amount', 'Type', 'Category', 'Note', 'Subcategory'], rows: transactions, rowNumbers, worksheet: { monthId: `${year}-${String(monthIndex + 1).padStart(2, '0')}`, incomeGoal, reportedIncome: received, categories } };
+  return { headers: ['Date', 'Amount', 'Type', 'Category', 'Note', 'Subcategory'], rows: transactions, rowNumbers, worksheet: { monthId: `${year}-${String(monthIndex + 1).padStart(2, '0')}`, incomeGoal, reportedIncome: received, categories, ...(cell(rows[0], 0) ? { title: cell(rows[0], 0) } : {}), ...(sheetPeriod(cell(rows[1], 0)) ? { period: sheetPeriod(cell(rows[1], 0))! } : {}) } };
 }
 
 /** RFC-style CSV, including escaped quotes and line breaks within quoted fields. */

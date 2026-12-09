@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { strToU8, zipSync } from 'fflate';
 
-import { applyWorksheetMonths, parseCsv, planWorksheetMonths, prepareCsvImport, suggestCsvMapping, tableFromRows } from '../src/logic/csvImport';
+import { applyWorksheetMonths, isTripSheet, parseCsv, planWorksheetMonths, prepareCsvImport, suggestCsvMapping, tableFromRows } from '../src/logic/csvImport';
 import { pdfWorksheetRows, type PdfWord } from '../src/logic/pdfImport';
 import { xlsxRows } from '../src/logic/xlsxImport';
 import { createEmptyMonth } from '../budgetModel';
@@ -193,4 +193,12 @@ test('in a bills category, each paid bill gets what was paid as its budget', () 
   const [fixed, food] = table.worksheet!.categories;
   assert.deepEqual(fixed.subcategoryBudgets, { Transport: 56, 'Home/Rent': 742.13 }, 'the €3.50 not yet paid stays on the category');
   assert.equal(food.subcategoryBudgets, undefined, 'spending lines get no budget');
+});
+
+test('a trip sheet is recognised, with its title and dates', () => {
+  const trip = parseCsv(worksheet('Côte d’Ivoire Trip', '05/14/2026 05/22/2026', [',Food,,13.15,0.00,-13.15', '05/15/2026,Pasta,,6.50,6.50,0.00', '05/15/2026,Noodles,,6.65,6.65,0.00'])).worksheet!;
+  assert.deepEqual([trip.title, trip.period], ['Côte d’Ivoire Trip', { start: '2026-05-14', end: '2026-05-22' }]);
+  assert.ok(isTripSheet(trip));
+  assert.ok(isTripSheet({ title: 'UK trip', period: { start: '2026-06-30', end: '2026-07-30' } }), 'named a trip, even a month long');
+  assert.ok(!isTripSheet({ title: 'Dec2026', period: { start: '2026-11-30', end: '2026-12-30' } }), 'a month is not a trip');
 });

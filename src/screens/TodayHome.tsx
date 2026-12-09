@@ -4,6 +4,7 @@ import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { currency, getTotalPlanned, getTotalSpent, type MonthRecord } from '../../budgetModel';
 import { dailyPlan, type Envelope } from '../logic/daily';
+import { tripTotal } from '../logic/tripFund';
 import type { Period } from '../logic/period';
 import { appLocale } from '../logic/locale';
 import { usePalette, type as t, space, type Palette } from '../ui/theme';
@@ -71,7 +72,7 @@ export function TodayHome({
   const lineBottom = Math.min(barHeight, (plan.baseAllowance / max) * barHeight);
   const trip = tripName !== undefined;
   // The headline is the same as every other look's: what's left of the plan. The day's share is an estimate under it.
-  const planned = getTotalPlanned(month);
+  const planned = tripName !== undefined ? tripTotal(month) : getTotalPlanned(month);
   const left = planned - getTotalSpent(month);
   const bigText = money(Math.abs(left));
   const dayCount = tr('Day {day} of {total}', { day: String(plan.todayIndex + 1), total: String(totalDays) });

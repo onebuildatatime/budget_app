@@ -1,4 +1,4 @@
-import type { Goal, MonthRecord } from '../../budgetModel';
+import { getTotalPlanned, type Goal, type MonthRecord } from '../../budgetModel';
 import type { BudgetBook } from './books';
 import { fundLeft } from './goals';
 
@@ -28,3 +28,9 @@ export const tripsPaidFrom = (goalId: string, books: BudgetBook[]): GoalTrip[] =
 /** What's left in a goal: saved, less what was paid from it directly and what its trips spent. */
 export const goalLeft = (goal: Goal, books: BudgetBook[]) =>
   r2(fundLeft(goal) - tripsPaidFrom(goal.id, books).reduce((s, x) => s + x.spent, 0));
+
+/**
+ * A trip's whole budget: its total (a trip sheet's "Trip Budget", the wizard's total), or what its categories plan
+ * when that's more. A trip sheet often plans only some categories of a bigger total.
+ */
+export const tripTotal = (month: MonthRecord) => Math.max(Number(month.monthlyLimit) || 0, getTotalPlanned(month));
