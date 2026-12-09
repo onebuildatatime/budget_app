@@ -180,14 +180,6 @@ export function MenuScreen({
           </>
         )}
 
-        <SectionLabel>{tr('Money')}</SectionLabel>
-        {/* Accounts are optional: until one is added, they wait at the bottom of Preferences. */}
-        {accountCount > 0 && (
-          <>
-            <Row icon="credit-card" label={tr('Accounts')} value={`${accountCount}`} onPress={onOpenAccounts} />
-            <Divider inset={space.xl + 32} />
-          </>
-        )}
         <Row
           icon="dollar-sign"
           label={tr('Currency')}
@@ -195,10 +187,28 @@ export function MenuScreen({
           value={currencyLabel ?? preferences.currencyCode}
           onPress={onOpenCurrency}
         />
+        {/* Accounts are optional: until one is added, they wait at the bottom of Preferences. */}
+        {accountCount > 0 && (
+          <>
+            <Divider inset={space.xl + 32} />
+            <Row icon="credit-card" label={tr('Accounts')} value={`${accountCount}`} onPress={onOpenAccounts} />
+          </>
+        )}
 
         <SectionLabel>{tr('Data')}</SectionLabel>
+        <Row icon="download" label={tr('Import a sheet')} detail={tr('Budget sheet, yearly file or bank export')} onPress={chooseCsv} />
+        <Divider inset={space.xl + 32} />
+        <Row
+          icon="archive"
+          label={tr('Backups')}
+          detail={(settings.lastBackupFailedAt ?? 0) > (settings.lastBackupAt ?? 0) ? tr("The last backup couldn't be saved") : lastBackup ? tr('Last backup: {when}', { when: lastBackup }) : settings.autoBackup ? tr('Automatic, daily') : tr('Back up or restore everything')}
+          onPress={() => setSheet('backup')}
+        />
+        <Divider inset={space.xl + 32} />
+        <Row icon="upload" label={tr('Export')} detail={tr('Spreadsheet or yearly file')} onPress={() => setSheet('export')} />
         {cloudSupported && (
           <>
+            <Divider inset={space.xl + 32} />
             <SwitchRow
               icon="cloud"
               label={tr('Sync with iCloud')}
@@ -224,19 +234,9 @@ export function MenuScreen({
                 })
               }
             />
-            <Divider inset={space.xl + 32} />
           </>
         )}
-        <Row
-          icon="archive"
-          label={tr('Backups')}
-          detail={(settings.lastBackupFailedAt ?? 0) > (settings.lastBackupAt ?? 0) ? tr("The last backup couldn't be saved") : lastBackup ? tr('Last backup: {when}', { when: lastBackup }) : settings.autoBackup ? tr('Automatic, daily') : tr('Back up or restore everything')}
-          onPress={() => setSheet('backup')}
-        />
-        <Divider inset={space.xl + 32} />
-        <Row icon="upload" label={tr('Export')} detail={tr('Spreadsheet or yearly file')} onPress={() => setSheet('export')} />
-        <Divider inset={space.xl + 32} />
-        <Row icon="download" label={tr('Import from file')} onPress={chooseCsv} />
+
         {notice && (
           <View style={[styles.notice, { backgroundColor: p.fill }]}>
             <Feather
