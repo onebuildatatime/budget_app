@@ -9,6 +9,7 @@ import { relinkGoals, withoutTransaction } from '../logic/goals';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space, toneColor, type Palette } from '../ui/theme';
+import { isBillsCategory } from '../logic/bills';
 import { Screen, Header, SectionLabel, ProgressBar, Divider, Chip } from '../ui/primitives';
 import { TransactionRow } from '../ui/TransactionRow';
 import { GoalFormSheet } from './GoalsScreen';
@@ -81,6 +82,7 @@ export function CategoryScreen({
   const ratio = category.planned > 0 ? spent / category.planned : 0;
   const inSubs = category.subcategories.reduce((sum, s) => sum + (category.subcategoryBudgets?.[s] ?? 0), 0);
 
+  const bills = isBillsCategory(category);
   const groups = category.subcategories.map((name) => {
     const items = transactions.filter((x) => x.subcategory === name);
     return { name, items, spent: items.reduce((sum, x) => sum + x.amount, 0), budget: category.subcategoryBudgets?.[name] ?? 0 };
@@ -333,10 +335,12 @@ export function CategoryScreen({
           // fills up), else shows its share of the category's plan.
           // A finished month is history: its lines show what was paid, with no budget to ask for.
           // A line in a category with a plan is covered by it (a sheet plans categories, not each line): no prompt.
-          const usual = g.budget > 0 || finished ? null : usualSubcategory(months, g.name, monthId, 6, categoryIdentity(category));
-          const target = g.budget > 0 ? g.budget : usual ?? 0;
+          // A bill without its own budget is done once paid: what was paid is its plan.
+          const paid = g.budget <= 0 && g.spent > 0 && bills;
+          const usual = g.budget > 0 || finished || paid ? null : usualSubcategory(months, g.name, monthId, 6, categoryIdentity(category));
+          const target = g.budget > 0 ? g.budget : paid ? g.spent : usual ?? 0;
           const subRatio = target > 0 ? g.spent / target : category.planned > 0 ? g.spent / category.planned : 0;
-          const done = target > 0 && Math.abs(g.spent - target) < (g.budget > 0 ? 0.005 : 0.5);
+          const done = target > 0 && Math.abs(g.spent - target) < (g.budget > 0 || paid ? 0.005 : 0.5);
           const subOver = g.budget > 0 && g.spent > g.budget + 0.005;
           const linked = category.subcategoryGoals?.[g.name];
           return (
@@ -359,12 +363,13 @@ export function CategoryScreen({
                         ? tr('{spent} of {planned}', { spent: money(g.spent), planned: money(g.budget) })
                         : tr('{amount} spent', { amount: money(g.spent) })}
                     </Text>
+                    {paid && <Text style={[t.caption, { color: p.positive, fontWeight: '600' }]}>{tr('Paid')}</Text>}
                     {g.budget <= 0 && usual !== null && (
                       <Text style={[t.caption, { color: done ? p.positive : p.textSecondary, fontWeight: done ? '600' : '400' }]}>
                         {done ? tr('Done') : tr('usually {amount}', { amount: money(usual) })}
                       </Text>
                     )}
-                    {g.budget <= 0 && usual === null && !finished && category.planned <= 0 && (
+                    {g.budget <= 0 && usual === null && !paid && !finished && category.planned <= 0 && (
                       <Pressable
                         onPress={() => {
                           // Most often the budget is what was paid (a bill or membership): set that, and open the
