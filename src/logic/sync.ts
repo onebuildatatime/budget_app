@@ -4,6 +4,7 @@ import { buildBackup, parseBackup, type BackupData } from './backup';
 import { cloudAvailable, cloudSupported, readCloudFile, writeCloudFile } from './cloud';
 import { decideSync, writeSnapshot } from './syncRules';
 import { useToast } from '../ui/Toast';
+import { backupBefore } from '../ui/safetyBackup';
 import { t } from '../i18n';
 
 /** One file in the app's iCloud Drive folder holds the latest data from whichever device saved last. */
@@ -73,6 +74,8 @@ export async function pullFromCloud(): Promise<'none' | 'applied' | 'ask'> {
 }
 
 function applyIncoming({ data, exportedAt }: Incoming) {
+  // The other device's copy replaces everything here: keep this phone's version first.
+  backupBefore('sync');
   useBudgetStore.getState().restoreBackup(data);
   // Stamped after the restore, so the restored data doesn't count as a new local change.
   patchIcloud({ lastSeenRemote: exportedAt, lastSyncAt: Date.now() });

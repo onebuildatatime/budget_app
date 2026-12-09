@@ -230,7 +230,7 @@ export function MenuScreen({
         <Row
           icon="archive"
           label={tr('Backups')}
-          detail={lastBackup ? tr('Last backup: {when}', { when: lastBackup }) : settings.autoBackup ? tr('Automatic, daily') : tr('Back up or restore everything')}
+          detail={(settings.lastBackupFailedAt ?? 0) > (settings.lastBackupAt ?? 0) ? tr("The last backup couldn't be saved") : lastBackup ? tr('Last backup: {when}', { when: lastBackup }) : settings.autoBackup ? tr('Automatic, daily') : tr('Back up or restore everything')}
           onPress={() => setSheet('backup')}
         />
         <Divider inset={space.xl + 32} />
@@ -348,7 +348,7 @@ export function MenuScreen({
                   key={entry.name}
                   icon={entry.kind === 'daily' ? 'clock' : 'shield'}
                   label={when(entry.at, entry.kind !== 'daily')}
-                  detail={entry.kind === 'import' ? tr('Before an import') : entry.kind === 'restore' ? tr('Before a restore') : entry.kind === 'delete' ? tr('Before deleting a budget') : tr('Daily backup')}
+                  detail={entry.kind === 'import' ? tr('Before an import') : entry.kind === 'restore' ? tr('Before a restore') : entry.kind === 'delete' ? tr('Before deleting a budget') : entry.kind === 'sync' ? tr('Before an iCloud update') : tr('Daily backup')}
                   onPress={() => { setSheet(null); openBackup(entry); }}
                 />
               ))}

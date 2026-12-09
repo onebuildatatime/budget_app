@@ -10,6 +10,7 @@ import { cancelDailyReminder, isNative, scheduleWeeklySummary } from './src/logi
 import { weeklySummaryText } from './src/logic/smart';
 import { buildBackup } from './src/logic/backup';
 import { writeAutoBackup } from './src/logic/files';
+import { backupFailed } from './src/ui/safetyBackup';
 import { toDateKey, budgetMonthFor } from './src/logic/period';
 import { parseAddLink, type ExpenseDraft } from './src/logic/links';
 import { addMonths, currency, type Transaction } from './budgetModel';
@@ -365,6 +366,7 @@ function runAutoBackup() {
     writeAutoBackup(JSON.stringify(buildBackup(state)), today);
     state.updateSettings({ lastAutoBackup: today, lastBackupAt: Date.now() });
   } catch {
-    // A failed automatic backup must never interrupt the app; the next launch retries.
+    // A failed automatic backup never interrupts the app: it's reported, and the next launch retries.
+    backupFailed();
   }
 }
