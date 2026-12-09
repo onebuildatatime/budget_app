@@ -157,32 +157,7 @@ export function expenseLines(months: MonthRecord[]): Line[] {
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 /** Notes that only name a category or a budget pot, not a place or a thing. */
 const GENERIC = new Set(['miscellaneous', 'misc', 'groceries', 'supplements', 'transport', 'travel', 'travel fund', 'recurring', 'household', 'other', 'eating out', 'shared household and living', 'lifestyle and flex', 'discretionary and flex']);
-/** Categories of bills, savings and repayments: not places you spend at. */
-const NOT_PLACES = new Set(['#recurring', '#savings-investments', '#tax-repay', '#family-support', '#loans', '#lawyer', 'recurring', 'savings & investments']);
 const r2 = (n: number) => Math.round(n * 100) / 100;
-
-/** Year to date against the same months last year, per category: the biggest changes first. */
-export function yearOverYear(months: MonthRecord[], year: number, upToMonth: string) {
-  const mm = upToMonth.slice(5);
-  const lines = expenseLines(months);
-  const thisYear = new Map<string, { name: string; spent: number }>();
-  const lastYear = new Map<string, number>();
-  for (const l of lines) {
-    if (!l.identity) continue;
-    if (l.monthId.startsWith(`${year}-`) && l.monthId.slice(5) <= mm) {
-      const row = thisYear.get(l.identity) ?? { name: l.category, spent: 0 };
-      row.spent += l.amount;
-      thisYear.set(l.identity, row);
-    } else if (l.monthId.startsWith(`${year - 1}-`) && l.monthId.slice(5) <= mm) {
-      lastYear.set(l.identity, (lastYear.get(l.identity) ?? 0) + l.amount);
-    }
-  }
-  return [...thisYear]
-    .map(([id, row]) => ({ id, name: row.name, now: r2(row.spent), before: r2(lastYear.get(id) ?? 0) }))
-    .filter((x) => x.before > 0 && Math.abs(x.now - x.before) >= 100 && Math.abs(x.now - x.before) / x.before >= 0.15)
-    .map((x) => ({ ...x, change: Math.round(((x.now - x.before) / x.before) * 100) }))
-    .sort((a, b) => Math.abs(b.now - b.before) - Math.abs(a.now - a.before));
-}
 
 /**
  * Payments that come back every month (rent, bills, subscriptions): the same note in at least three of the last
@@ -267,81 +242,6 @@ export function unusualPayments(months: MonthRecord[], fromMonth: string) {
     .sort((a, b) => b.amount - a.amount);
 }
 
-const prettyTrip = (slug: string) => {
-  const text = slug.replace(/-/g, ' ').trim();
-  return text.charAt(0).toUpperCase() + text.slice(1);
-};
-
-/** Trips (Travel subcategories named with a year, or trip tags): their cost, and what to set aside a month for them. */
-export function tripPlanning(months: MonthRecord[]) {
-  const trips = new Map<string, { name: string; cost: number }>();
-  for (const l of expenseLines(months)) {
-    const tag = l.tags.find((t) => t.startsWith('trip:'));
-    const fromSub = l.category === 'Travel' && l.subcategory && /\b20\d\d\b/.test(l.subcategory) ? l.subcategory : null;
-    const name = fromSub ?? (tag ? prettyTrip(tag.slice(5)) : null);
-    if (!name) continue;
-    const k = noteKey(name).replace(/ /g, '');
-    const t = trips.get(k) ?? { name, cost: 0 };
-    t.cost += l.amount;
-    trips.set(k, t);
-  }
-  const list = [...trips.values()].map((t) => ({ name: t.name, cost: r2(t.cost) })).sort((a, b) => b.cost - a.cost);
-  const years = new Set(months.filter((m) => m.transactions.length).map((m) => m.id.slice(0, 4))).size || 1;
-  const yearly = sum(list.map((t) => t.cost)) / years;
-  return { trips: list, average: list.length ? r2(sum(list.map((t) => t.cost)) / list.length) : 0, perYear: r2(list.length / years), monthly: r2(yearly / 12) };
-}
-
-/** Calendar months that usually cost more than an average month, across all years. */
-export function seasonalMonths(months: MonthRecord[]) {
-  const byCalendar = new Map<string, number[]>();
-  for (const m of months) {
-    const spent = sum(m.transactions.filter((t) => t.kind !== 'income').map((t) => t.amount));
-    if (spent <= 0) continue;
-    byCalendar.set(m.id.slice(5), [...(byCalendar.get(m.id.slice(5)) ?? []), spent]);
-  }
-  const usual = [...byCalendar].map(([mm, xs]) => ({ month: mm, typical: median(xs), years: xs.length }));
-  const overall = median(usual.map((u) => u.typical));
-  return {
-    overall: r2(overall),
-    expensive: usual.filter((u) => u.typical > overall * 1.15).map((u) => ({ ...u, typical: r2(u.typical), extra: r2(u.typical - overall) })).sort((a, b) => a.month.localeCompare(b.month)),
-  };
-}
-
-/** Where the money goes by place or note, over the last twelve months. */
-export function topPlaces(months: MonthRecord[], upToMonth: string, count = 10) {
-  const from = addMonthId(upToMonth, -11);
-  const places = new Map<string, { name: string; total: number; times: number }>();
-  for (const l of expenseLines(months)) {
-    if (l.monthId < from || l.monthId > upToMonth || l.key.length < 3 || GENERIC.has(l.key) || NOT_PLACES.has(l.identity)) continue;
-    const first = l.key.split(' ').slice(0, 2).join(' ');
-    const p = places.get(first) ?? { name: l.note.split(' — ')[0], total: 0, times: 0 };
-    p.total += l.amount;
-    p.times += 1;
-    places.set(first, p);
-  }
-  return [...places.values()].filter((p) => p.times >= 3).map((p) => ({ ...p, name: p.name.charAt(0).toUpperCase() + p.name.slice(1), total: r2(p.total) })).sort((a, b) => b.total - a.total).slice(0, count);
-}
-
-/** Shared payments (your half counted) and money repaid to others, per year. */
-export function sharedCosts(months: MonthRecord[], year: number) {
-  let shared = 0, full = 0, repaid = 0, count = 0;
-  for (const m of months) {
-    if (!m.id.startsWith(`${year}-`)) continue;
-    for (const tx of m.transactions) {
-      if (tx.kind === 'income') continue;
-      let tags: string[] = [];
-      try { tags = tx.raw?.tags_json ? JSON.parse(tx.raw.tags_json) : []; } catch { tags = []; }
-      if (tags.includes('shared')) {
-        shared += tx.amount; count += 1;
-        try { full += Number(JSON.parse(tx.raw?.source_fields_json ?? '{}').full_amount ?? tx.amount * 2); } catch { full += tx.amount * 2; }
-      }
-      const about = `${tx.subcategory ?? ''} ${tx.raw?.original_category ?? ''} ${tx.raw?.original_description ?? ''}`;
-      if (/repaid|spent by others|final amount/i.test(about) && !/tax/i.test(about)) repaid += tx.amount;
-    }
-  }
-  return { shared: r2(shared), full: r2(full), count, repaid: r2(repaid) };
-}
-
 /** Usual income: logged income, else the month's planned income, over the last six months that had either. */
 export function usualIncome(months: MonthRecord[], beforeMonth: string) {
   const values = [...months]
@@ -353,15 +253,6 @@ export function usualIncome(months: MonthRecord[], beforeMonth: string) {
   return values.length >= 2 ? r2(median(values)) : null;
 }
 
-/** When a goal is reached saving `perMonth`, from `today`. */
-export function goalReachedBy(remaining: number, perMonth: number, today = new Date()) {
-  if (remaining <= 0) return today;
-  if (perMonth <= 0) return null;
-  const monthsNeeded = Math.ceil(remaining / perMonth);
-  return new Date(today.getFullYear(), today.getMonth() + monthsNeeded, 1);
-}
-
-/** Expenses logged often with the same note and amount: one-tap favourites, most used first. */
 /**
  * The last payments made (this month and the one before), newest first, one per payment kind (name, amount and
  * category), so the same one can be added again with a tap. Refunds aren't offered.
@@ -387,6 +278,7 @@ export function recentPayments(months: MonthRecord[], monthId: string, count = 4
   return out;
 }
 
+/** Expenses logged often with the same note and amount: one-tap favourites, most used first. */
 export function favourites(months: MonthRecord[], upToMonth: string, count = 6) {
   const from = addMonthId(upToMonth, -5);
   const seen = new Map<string, { note: string; amount: number; identity: string; subcategory?: string; times: number }>();

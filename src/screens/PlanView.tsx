@@ -5,18 +5,7 @@ import { useBudgetStore } from '../store/useBudgetStore';
 import { addMonths, compareMonthIds, currency, getMonthLabel, getTotalPlanned, type Category, type MonthRecord } from '../../budgetModel';
 import { copyMonth } from '../logic/rollover';
 import { monthlyNeeded } from '../logic/goals';
-import {
-  goalReachedBy,
-  recurringPayments,
-  seasonalMonths,
-  sharedCosts,
-  topPlaces,
-  tripPlanning,
-  unusualPayments,
-  usualIncome,
-  usualSpending,
-  yearOverYear,
-} from '../logic/smart';
+import { recurringPayments, unusualPayments, usualIncome, usualSpending } from '../logic/smart';
 import { appLocale } from '../logic/locale';
 import { applyRebalance, foldSuggestion, rebalance, type Fold, type Rebalance } from '../logic/rebalance';
 import { combineInAllMonths } from '../logic/sameCategory';
@@ -30,36 +19,18 @@ import { useToast } from '../ui/Toast';
 import { type as t, space, type Palette } from '../ui/theme';
 import { tr, trn } from '../i18n';
 
-const calendarName = (mm: string) => new Date(2000, Number(mm) - 1, 1).toLocaleDateString(appLocale(), { month: 'long' });
-
 /** Smart planning from the budget's history: what changed, what repeats, what's coming and what to set aside. */
 export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
   const months = useBudgetStore((s) => s.months);
-  const goals = useBudgetStore((s) => s.goals);
   const code = useBudgetStore((s) => s.preferences.currencyCode);
   const money = (n: number) => currency(n, code);
   const year = Number(monthId.slice(0, 4));
-  const [extra, setExtra] = useState(0);
-  const [showAll, setShowAll] = useState(false);
-  // The rest of the insights, out of the way until asked for.
-  const [more, setMore] = useState(false);
 
   const data = useMemo(() => {
     const lastMonth = addMonths(monthId, -1);
     return {
-      // Only real changes: 15% and €50 or more.
-      yoy: yearOverYear(months, year, monthId).filter((y) => Math.abs(y.change) >= 15 && Math.abs(y.now - y.before) >= 50).slice(0, 5),
       recurring: recurringPayments(months, monthId),
       unusual: unusualPayments(months, addMonths(monthId, -2)).slice(0, 5),
-      trips: tripPlanning(months),
-      // Expensive months only when one is coming up (this month or the next two).
-      season: (() => {
-        const s = seasonalMonths(months);
-        const soon = [0, 1, 2].map((i) => addMonths(monthId, i).slice(5));
-        return { ...s, expensive: s.expensive.filter((m) => soon.includes(m.month)) };
-      })(),
-      places: topPlaces(months, monthId, 5),
-      shared: sharedCosts(months, year),
       income: usualIncome(months, monthId),
       review: monthReview(months, lastMonth),
       lastMonth,
@@ -90,13 +61,12 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
   const income = monthIncome || data.income || 0;
   const changed = data.recurring.filter((r) => r.change !== 0);
   const incomeOff = income > 0 && planned > 0 && Math.abs(income - planned) >= 1;
-  // Price changes first; the full list when asked for.
-  const recurringShown = showAll ? data.recurring : changed.length ? changed : data.recurring.slice(0, 3);
+  const attention = cleanup.length > 0 || offers.length > 0 || !!data.review || data.unusual.length > 0 || incomeOff || changed.length > 0 || !!suggestions.plan || !!suggestions.fold;
   const nextYear = year + 1;
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: space.xxl }}>
-      {(cleanup.length > 0 || offers.length > 0 || !!data.review || data.unusual.length > 0 || incomeOff || changed.length > 0 || !!suggestions.plan || !!suggestions.fold) && <Group title={tr('Needs attention')} p={p} />}
+      {attention && <Group title={tr('Needs attention')} p={p} />}
       {cleanup.length > 0 && <CleanupCard items={cleanup} p={p} money={money} />}
       {offers.length > 0 && <LineOffersCard offers={offers} p={p} money={money} />}
       {suggestions.plan && <RebalanceCard plan={suggestions.plan} monthId={monthId} p={p} money={money} />}
@@ -139,140 +109,19 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
       )}
 
       {changed.length > 0 && (
-        <Card p={p} icon="repeat" title={tr('Bills and subscriptions')} right={tr('{amount} a year', { amount: money(data.recurring.reduce((s, r) => s + r.yearly, 0)) })}>
-          {changed.length > 0 && (
-            <Text style={[t.caption, { color: p.warning, marginBottom: space.xs }]}>
-              {changed.map((r) => (r.change > 0 ? tr('{name} up {amount}', { name: r.name, amount: money(r.change) }) : tr('{name} down {amount}', { name: r.name, amount: money(-r.change) }))).join(' · ')}
-            </Text>
-          )}
-          {recurringShown.map((r) => (
-            <Row key={r.name} p={p} left={r.name} sub={tr('{amount} a month · {n} months', { amount: money(r.typical), n: r.months })} right={money(r.yearly)} />
+        <Card p={p} icon="repeat" title={tr('Bills that changed price')}>
+          {changed.map((r) => (
+            <Row key={r.name} p={p} left={r.name} sub={tr('{amount} a month · {n} months', { amount: money(r.typical), n: r.months })} right={r.change > 0 ? `+${money(r.change)}` : `−${money(-r.change)}`} tone={r.change > 0 ? 'warning' : 'positive'} />
           ))}
-          {data.recurring.length > recurringShown.length || showAll ? (
-            <Pressable onPress={() => setShowAll((x) => !x)} hitSlop={8}>
-              <Text style={[t.caption, { color: p.accent, fontWeight: '600', marginTop: space.xs }]}>{showAll ? tr('Show less') : tr('Show all {n}', { n: data.recurring.length })}</Text>
-            </Pressable>
-          ) : null}
         </Card>
       )}
 
-      <Group title={tr('Coming up')} p={p} />
-      {data.season.expensive.length > 0 && (
-        <Card p={p} icon="calendar" title={tr('Expensive months')}>
-          {data.season.expensive.map((m) => (
-            <Row key={m.month} p={p} left={calendarName(m.month)} sub={trn(m.years, 'from {n} year', 'from {n} years')} right={`+${money(m.extra)}`} tone="warning" />
-          ))}
-          <Text style={[t.caption, { color: p.textSecondary }]}>
-            {tr('A usual month costs {amount}. Put a little aside in the months before.', { amount: money(data.season.overall) })}
-          </Text>
-        </Card>
-      )}
-
-      {data.trips.trips.length > 0 && (
-        <Card p={p} icon="map" title={tr('Trips')}>
-          <Text style={[t.body, { color: p.text }]}>
-            {tr('A trip costs you about {amount}, about {n} a year. Setting aside {monthly} a month covers them.', { amount: money(data.trips.average), n: Math.round(data.trips.perYear), monthly: money(data.trips.monthly) })}
-          </Text>
-          {data.trips.trips.slice(0, 5).map((x) => (
-            <Row key={x.name} p={p} left={x.name} right={money(x.cost)} />
-          ))}
-        </Card>
-      )}
+      {!attention && <Text style={[t.body, styles.hint, { color: p.textSecondary }]}>{tr('Nothing needs a decision right now.')}</Text>}
 
       <GoalsCard p={p} money={money} />
-      {goals.length > 0 && (
-        <Card p={p} icon="target" title={tr('Goals: what if')}>
-          <View style={styles.stepper}>
-            <Pressable onPress={() => setExtra(Math.max(0, extra - 25))} hitSlop={8} style={[styles.stepButton, { backgroundColor: p.fill }]} accessibilityLabel="−">
-              <Feather name="minus" size={16} color={p.text} />
-            </Pressable>
-            <Text style={[t.bodyStrong, { color: p.text, flex: 1, textAlign: 'center' }]}>{tr('Save {amount} more a month', { amount: money(extra) })}</Text>
-            <Pressable onPress={() => setExtra(extra + 25)} hitSlop={8} style={[styles.stepButton, { backgroundColor: p.fill }]} accessibilityLabel="+">
-              <Feather name="plus" size={16} color={p.text} />
-            </Pressable>
-          </View>
-          {goals.map((g) => {
-            const perMonth = goalMonthly(months, g.id, monthId) + extra / goals.length;
-            const remaining = g.target - g.saved;
-            const by = goalReachedBy(remaining, perMonth);
-            const late = by && g.targetDate && by > new Date(g.targetDate);
-            return (
-              <Row
-                key={g.id}
-                p={p}
-                left={g.name}
-                sub={remaining <= 0 ? tr('Reached') : tr('{left} to go · {amount} a month', { left: money(remaining), amount: money(perMonth) })}
-                right={remaining <= 0 ? '✓' : by ? by.toLocaleDateString(appLocale(), { month: 'short', year: 'numeric' }) : tr('Not on track')}
-                tone={late || !by ? 'warning' : 'positive'}
-              />
-            );
-          })}
-          {extra > 0 && <Text style={[t.caption, { color: p.textTertiary }]}>{tr('The extra is shared between your goals.')}</Text>}
-        </Card>
-      )}
-
       <YearPlanCard year={nextYear} p={p} />
-
-      <Pressable onPress={() => setMore((v) => !v)} style={styles.more} accessibilityRole="button" accessibilityState={{ expanded: more }}>
-        <Text style={[t.bodyStrong, { color: p.accent }]}>{more ? tr('Show less') : tr('More insights')}</Text>
-        <Feather name={more ? 'chevron-up' : 'chevron-down'} size={18} color={p.accent} />
-      </Pressable>
-      {more && (
-        <>
-      {data.yoy.length > 0 && (
-        <Card p={p} icon="trending-up" title={tr('This year vs last year')}>
-          {data.yoy.map((y) => (
-            <Row key={y.id} p={p} left={y.name} sub={`${money(y.before)} → ${money(y.now)}`} right={`${y.change > 0 ? '+' : ''}${y.change}%`} tone={(y.change > 0) !== /sav|invest|goal/i.test(`${y.id} ${y.name}`) ? 'warning' : 'positive'} />
-          ))}
-          <Text style={[t.caption, { color: p.textTertiary }]}>{tr('January to {month}, same months each year.', { month: getMonthLabel(monthId, appLocale()) })}</Text>
-        </Card>
-      )}
-
-      {changed.length === 0 && data.recurring.length > 0 && (
-        <Card p={p} icon="repeat" title={tr('Bills and subscriptions')} right={tr('{amount} a year', { amount: money(data.recurring.reduce((s, r) => s + r.yearly, 0)) })}>
-          {changed.length > 0 && (
-            <Text style={[t.caption, { color: p.warning, marginBottom: space.xs }]}>
-              {changed.map((r) => (r.change > 0 ? tr('{name} up {amount}', { name: r.name, amount: money(r.change) }) : tr('{name} down {amount}', { name: r.name, amount: money(-r.change) }))).join(' · ')}
-            </Text>
-          )}
-          {recurringShown.map((r) => (
-            <Row key={r.name} p={p} left={r.name} sub={tr('{amount} a month · {n} months', { amount: money(r.typical), n: r.months })} right={money(r.yearly)} />
-          ))}
-          {data.recurring.length > recurringShown.length || showAll ? (
-            <Pressable onPress={() => setShowAll((x) => !x)} hitSlop={8}>
-              <Text style={[t.caption, { color: p.accent, fontWeight: '600', marginTop: space.xs }]}>{showAll ? tr('Show less') : tr('Show all {n}', { n: data.recurring.length })}</Text>
-            </Pressable>
-          ) : null}
-        </Card>
-      )}
-
-      {data.places.length > 0 && (
-        <Card p={p} icon="shopping-bag" title={tr('Where you spend most')}>
-          {data.places.map((x) => (
-            <Row key={x.name} p={p} left={x.name} sub={trn(x.times, '{n} time in 12 months', '{n} times in 12 months')} right={money(x.total)} />
-          ))}
-        </Card>
-      )}
-
-      {(data.shared.count > 0 || data.shared.repaid > 0) && (
-        <Card p={p} icon="users" title={tr('Shared costs in {year}', { year })}>
-          {data.shared.count > 0 && <Row p={p} left={tr('Your half of shared payments')} sub={tr('{n} payments, {amount} in total', { n: data.shared.count, amount: money(data.shared.full) })} right={money(data.shared.shared)} />}
-          {data.shared.repaid > 0 && <Row p={p} left={tr('Repaid to others')} right={money(data.shared.repaid)} />}
-        </Card>
-      )}
-
-        </>
-      )}
     </ScrollView>
   );
-}
-
-/** What a goal usually gets a month: its linked category's usual spending, else nothing. */
-function goalMonthly(months: MonthRecord[], goalId: string, monthId: string) {
-  const latest = [...months].filter((m) => compareMonthIds(m.id, monthId) <= 0 && m.categories.some((c) => c.goalId === goalId)).sort((a, b) => compareMonthIds(b.id, a.id))[0];
-  const category = latest?.categories.find((c) => c.goalId === goalId);
-  if (!category) return 0;
-  return usualSpending(months, category, addMonths(monthId, 1))?.typical ?? category.planned;
 }
 
 /** Last month's categories that went over or stayed well under, with a budget suggestion for each. */
@@ -680,13 +529,10 @@ function Row({ p, left, sub, right, tone }: { p: Palette; left: string; sub?: st
 
 const styles = StyleSheet.create({
   group: { paddingHorizontal: space.xl, marginTop: space.lg, marginBottom: space.xs },
-  more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, paddingVertical: space.lg },
   hint: { marginHorizontal: space.lg, marginTop: space.xl },
   card: { marginHorizontal: space.lg, marginTop: space.lg, padding: space.lg, borderRadius: 18, borderWidth: 1, gap: space.sm },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 2 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  stepButton: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.sm },
   notNow: { paddingHorizontal: space.sm, minHeight: 44, justifyContent: 'center' },
   cleanupRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg, minHeight: 44 },
