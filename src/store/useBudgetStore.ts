@@ -35,6 +35,7 @@ type NewBook = {
   kind: BudgetKind;
   trip?: TripDates;
   conversion?: Conversion;
+  goalId?: string;
 };
 
 export type AppSettings = {
@@ -104,7 +105,7 @@ interface BudgetState extends BudgetAppState {
   createBudget: (book: NewBook) => void;
   updateBudget: (
     id: string,
-    patch: { name: string; currencyCode: string; trip?: TripDates; conversion?: Conversion | null },
+    patch: { name: string; currencyCode: string; trip?: TripDates; conversion?: Conversion | null; goalId?: string | null },
   ) => void;
   deleteBudget: (id: string) => void;
   /** Replaces the budgets with a single first budget (onboarding). Goals and accounts are kept unless `accounts` has some. */
@@ -144,13 +145,15 @@ export const useBudgetStore = create<BudgetState>()(
           get().switchBudget(id);
         },
 
-        updateBudget: (id, { name, currencyCode, trip, conversion }) =>
+        updateBudget: (id, { name, currencyCode, trip, conversion, goalId }) =>
           set((state) => ({
             budgets: state.budgets.map((b) => {
               if (b.id !== id) return b;
               const next: BudgetBook = { ...b, name, currencyCode, ...(trip ? { trip } : {}) };
               if (conversion === null) delete next.conversion;
               else if (conversion) next.conversion = conversion;
+              if (goalId === null) delete next.goalId;
+              else if (goalId) next.goalId = goalId;
               return next;
             }),
             ...(id === state.activeBudgetId ? { preferences: { ...state.preferences, currencyCode } } : {}),

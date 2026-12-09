@@ -40,3 +40,9 @@ The app should answer three questions without effort: *how much is left this mon
 - [x] 23. **Simpler adding and editing:** change a category's or a line's budget where you see it (tap the amount), add a line with its budget in one step, and fewer screens between you and a number.
 - [ ] 24. **"Update December":** importing a sheet for a month already here updates that month by default and reviews only what changed.
 - [ ] 25. **Month-end wrap-up:** on a new month's first day, one plain screen: spent against plan, what went over or under, what was saved, and import or copy the new month.
+
+## Trips and goals
+- [x] 26. **A trip paid from a goal:** pick a goal for a trip (when creating or editing it); the goal's money left can become the trip's budget, and every trip payment comes out of the goal. Goals show the trip's spending and what's left.
+- [x] 27. **The goal on the trip's Home:** saved, spent on this trip, left in the goal; a warning when the trip spends more than the goal holds.
+- [x] 28. **Saving up for a trip:** before the trip starts, its Home shows the goal's progress and what to put aside each month to get there.
+- [ ] 29. **Trip wrap-up:** when the trip ends, one screen: spent against the budget, by category, and what's left stays in the goal (or what came from elsewhere).

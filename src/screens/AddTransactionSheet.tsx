@@ -3,7 +3,8 @@ import { View, Text, Pressable, ScrollView, TextInput, Switch, StyleSheet, Platf
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
-import { applyGoalContribution, fundLeft } from '../logic/goals';
+import { applyGoalContribution } from '../logic/goals';
+import { useGoalMoney } from '../ui/useGoalMoney';
 import { budgetAlert } from '../logic/alerts';
 import { revertPayment } from '../logic/paymentUndo';
 import { useToast } from '../ui/Toast';
@@ -66,6 +67,7 @@ export function AddTransactionSheet({
   const [subcategory, setSubcategory] = useState<string | undefined>();
   /** A goal whose saved money pays for this (a sinking fund), instead of this month's budget. */
   const [fundId, setFundId] = useState<string | null>(null);
+  const goalMoney = useGoalMoney();
   const [showFunds, setShowFunds] = useState(false);
   const [accountId, setAccountId] = useState<string | undefined>();
   const [date, setDate] = useState(() => new Date());
@@ -228,7 +230,7 @@ export function AddTransactionSheet({
       const spend = { id: createId('spend'), amount: value, note: note.trim(), date: isoForDay(date).slice(0, 10) };
       const next = { ...fund, spends: [...(fund.spends ?? []), spend] };
       updateState({ goals: goals.map((g) => (g.id === fund.id ? next : g)) });
-      useToast.getState().show(tr('Paid from {name}: {amount} left', { name: fund.name, amount: currency(fundLeft(next), currencyCode) }), 'info', {
+      useToast.getState().show(tr('Paid from {name}: {amount} left', { name: fund.name, amount: currency(goalMoney.left(next), currencyCode) }), 'info', {
         label: tr('Undo'),
         run: () => {
           const s = useBudgetStore.getState();
@@ -417,7 +419,7 @@ export function AddTransactionSheet({
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
               <Chip label={tr('This month')} selected={!fund} onPress={() => setFundId(null)} />
               {goals.map((g) => (
-                <Chip key={g.id} label={tr('{name} · {amount} left', { name: g.name, amount: currency(fundLeft(g), currencyCode) })} selected={g.id === fundId} onPress={() => setFundId(g.id)} />
+                <Chip key={g.id} label={tr('{name} · {amount} left', { name: g.name, amount: currency(goalMoney.left(g), currencyCode) })} selected={g.id === fundId} onPress={() => setFundId(g.id)} />
               ))}
             </ScrollView>
             {fund && (

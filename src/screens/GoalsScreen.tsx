@@ -4,7 +4,8 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { createId, currency, inferThemeId, type Goal } from '../../budgetModel';
-import { fundLeft, fundSpent, goalSourcesInBudgets, monthlyNeeded } from '../logic/goals';
+import { goalSourcesInBudgets, monthlyNeeded } from '../logic/goals';
+import { useGoalMoney } from '../ui/useGoalMoney';
 import { fromDateKey, toDateKey } from '../logic/period';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
@@ -36,7 +37,8 @@ export function GoalsScreen() {
   const selected = goals.find((g) => g.id === selectedId) ?? null;
   const totalTarget = goals.reduce((sum, g) => sum + g.target, 0);
   // What's in the goals now: saved, less what was spent from them.
-  const totalSaved = goals.reduce((sum, g) => sum + fundLeft(g), 0);
+  const money = useGoalMoney();
+  const totalSaved = goals.reduce((sum, g) => sum + money.left(g), 0);
   const parsed = toAmount(amount);
 
   const close = () => {
@@ -130,7 +132,7 @@ export function GoalsScreen() {
             <Text style={[t.caption, { color: p.textSecondary, marginTop: space.xs }]}>
               {tr('{spent} of {planned}', { spent: currency(selected.saved, currencyCode), planned: currency(selected.target, currencyCode) })}
             </Text>
-            {(selected.spends ?? []).length > 0 && (
+            {((selected.spends ?? []).length > 0 || money.trips(selected).length > 0) && (
               <View style={[styles.fund, { borderColor: p.hairline }]}>
                 <View style={styles.rowLine}>
                   <Text style={[t.caption, { color: p.textSecondary, flex: 1 }]}>{tr('Saved')}</Text>
@@ -151,9 +153,17 @@ export function GoalsScreen() {
                     </Pressable>
                   </View>
                 ))}
+                {/* Trips paid from this goal: what each has spent so far. */}
+                {money.trips(selected).map((trip) => (
+                  <View key={trip.id} style={styles.rowLine}>
+                    <Feather name="map" size={13} color={p.textSecondary} />
+                    <Text style={[t.caption, { color: p.textSecondary, flex: 1 }]} numberOfLines={1}>{tr('{name} (trip)', { name: trip.name })}</Text>
+                    <Text style={[t.caption, { color: p.text }]}>−{currency(trip.spent, currencyCode)}</Text>
+                  </View>
+                ))}
                 <View style={[styles.rowLine, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.hairline, paddingTop: space.sm }]}>
                   <Text style={[t.bodyStrong, { color: p.text, flex: 1 }]}>{tr('Left')}</Text>
-                  <Text style={[t.amount, { color: fundLeft(selected) < 0 ? p.negative : p.text, fontWeight: '700' }]}>{currency(fundLeft(selected), currencyCode)}</Text>
+                  <Text style={[t.amount, { color: money.left(selected) < 0 ? p.negative : p.text, fontWeight: '700' }]}>{currency(money.left(selected), currencyCode)}</Text>
                 </View>
               </View>
             )}
@@ -349,9 +359,11 @@ function GoalRow({
 }) {
   const p = usePalette();
   // A goal spent from (a sinking fund) is about what's left in it, not its target.
-  const spent = fundSpent(goal);
-  const fund = spent > 0;
-  const left = fundLeft(goal);
+  const money = useGoalMoney();
+  const left = money.left(goal);
+  // Spent from it directly or by a trip paid from it.
+  const spent = Math.round((goal.saved - left) * 100) / 100;
+  const fund = spent > 0.005 || money.trips(goal).length > 0;
   const ratio = fund ? (goal.saved > 0 ? Math.max(0, left) / goal.saved : 0) : goal.target > 0 ? goal.saved / goal.target : 0;
   const done = !fund && ratio >= 1;
   const perMonth = monthlyNeeded(goal);

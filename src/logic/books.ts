@@ -16,6 +16,8 @@ export type BudgetBook = {
   kind?: BudgetKind;
   trip?: TripDates;
   conversion?: Conversion;
+  /** A trip paid from a goal's savings: its payments come out of that goal. */
+  goalId?: string;
 };
 
 export type BooksState = {

@@ -1,3 +1,4 @@
+import { TripGoalPicker } from '../ui/TripGoalPicker';
 import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -261,6 +262,7 @@ function EditBudget({ book, onDone, onDelete, onMerge }: { book: BudgetBook; onD
     (otherCurrency ? (otherCurrency.id === activeBudgetId ? preferences.currencyCode : otherCurrency.currencyCode) : 'EUR');
   const [convert, setConvert] = useState(!!book.conversion);
   const [rate, setRate] = useState(book.conversion ? String(book.conversion.rate) : '');
+  const [goalId, setGoalId] = useState<string | undefined>(book.goalId);
 
   const currencies = featuredCurrencyCodes.includes(currencyCode)
     ? featuredCurrencyCodes
@@ -316,6 +318,8 @@ function EditBudget({ book, onDone, onDelete, onMerge }: { book: BudgetBook; onD
         />
       )}
 
+      {isTrip && <TripGoalPicker value={goalId} homeCurrency={homeCurrency} onChange={(id) => setGoalId(id)} />}
+
       <View style={{ marginTop: space.xl }}>
         <Button
           label={tr('Save')}
@@ -331,6 +335,7 @@ function EditBudget({ book, onDone, onDelete, onMerge }: { book: BudgetBook; onD
                       convert && currencyCode !== homeCurrency && parseRate(rate) > 0
                         ? { currencyCode: homeCurrency, rate: parseRate(rate) }
                         : null,
+                    goalId: goalId ?? null,
                   }
                 : {}),
             });

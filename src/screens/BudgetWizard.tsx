@@ -1,3 +1,4 @@
+import { TripGoalPicker } from '../ui/TripGoalPicker';
 import React, { useMemo, useState, type ReactNode } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -40,6 +41,7 @@ export type WizardResult = {
   kind: BudgetKind;
   trip?: TripDates;
   conversion?: Conversion;
+  goalId?: string;
 };
 
 type Start = 'template' | 'copy' | 'empty';
@@ -90,6 +92,8 @@ export function BudgetWizard({
   const [bills, setBills] = useState<Record<number, boolean>>({});
   const tc = useTemplateColors();
   const [convert, setConvert] = useState(false);
+  // The goal a trip is paid from.
+  const [goalId, setGoalId] = useState<string | undefined>();
   const [rate, setRate] = useState('');
 
   const value = toAmount(amount);
@@ -161,6 +165,7 @@ export function BudgetWizard({
       ...(kind === 'trip' && convert && currencyCode !== defaultCurrency && parseRate(rate) > 0
         ? { conversion: { currencyCode: defaultCurrency, rate: parseRate(rate) } }
         : {}),
+      ...(kind === 'trip' && goalId ? { goalId } : {}),
     });
   };
 
@@ -363,6 +368,20 @@ export function BudgetWizard({
                 <Chip key={code} label={code} selected={code === currencyCode} onPress={() => setCurrencyCode(code)} />
               ))}
             </ScrollView>
+
+            {kind === 'trip' && (
+              <TripGoalPicker
+                value={goalId}
+                homeCurrency={defaultCurrency}
+                onChange={(id, left) => {
+                  setGoalId(id);
+                  // The trip's budget starts as what the goal holds, in the trip's currency.
+                  const r = parseRate(rate);
+                  const inTrip = currencyCode === defaultCurrency ? left : convert && r > 0 ? left / r : 0;
+                  if (id && inTrip > 0 && toAmount(amount) <= 0) setAmount(String(Math.round(inTrip * 100) / 100));
+                }}
+              />
+            )}
 
             {kind === 'trip' && (
               <ConversionField
