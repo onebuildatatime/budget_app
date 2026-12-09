@@ -427,6 +427,16 @@ export const hi: Dictionary = {
   "Before an import": "इम्पोर्ट से पहले",
   "Before a restore": "रीस्टोर से पहले",
   "Before deleting a budget": "बजट मिटाने से पहले",
+  "Add your categories yourself.": "अपनी श्रेणियाँ खुद जोड़ें।",
+  "Payments aren’t copied.": "भुगतान कॉपी नहीं होते।",
+  "Use the lines’ total: {amount}": "लाइनों का कुल लें: {amount}",
+  "the same budgets": "वही बजट",
+  "{month} is ready: a copy of {from}": "{month} तैयार है: {from} की कॉपी",
+  "{name} saved": "{name} सहेजा गया",
+  "{n} day left in this month. Import next month’s sheet, or copy this month to start.": "इस महीने {n} दिन बचा है। अगले महीने की शीट इम्पोर्ट करें या यह महीना कॉपी करें।",
+  "{n} days left in this month. Import next month’s sheet, or copy this month to start.": "इस महीने {n} दिन बचे हैं। अगले महीने की शीट इम्पोर्ट करें या यह महीना कॉपी करें।",
+  "{n} line": "{n} लाइन",
+  "{n} lines": "{n} लाइनें",
   "Extra saved": "अतिरिक्त बचत",
   "{n} paid bill has no budget. Use what was paid as its budget?": "{n} चुकाए गए बिल का बजट नहीं है। चुकाई गई राशि को बजट बनाएँ?",
   "{n} paid bills have no budget. Use what was paid as their budgets?": "{n} चुकाए गए बिलों का बजट नहीं है। चुकाई गई राशि को बजट बनाएँ?",
@@ -472,10 +482,6 @@ export const hi: Dictionary = {
   "Income added": "आय जोड़ी गई",
   "Payment added": "भुगतान जोड़ा गया",
   "Payment deleted": "भुगतान हटाया गया",
-  "Import {month}": "{month} इम्पोर्ट करें",
-  "Choose file": "फ़ाइल चुनें",
-  "{n} day left in this month. Add next month’s sheet when it’s ready.": "इस महीने {n} दिन बचा है। अगले महीने की शीट तैयार हो तो जोड़ें।",
-  "{n} days left in this month. Add next month’s sheet when it’s ready.": "इस महीने {n} दिन बचे हैं। अगले महीने की शीट तैयार हो तो जोड़ें।",
   "Line budgets": "लाइन बजट",
   "Use them": "इन्हें लें",
   "{name} has its line budgets": "{name} के लाइन बजट सेट हो गए",
@@ -750,8 +756,6 @@ export const hi: Dictionary = {
   "{n} goals": "{n} लक्ष्य",
   "{n} account": "{n} खाता",
   "{n} accounts": "{n} खाते",
-  "{n} repeating item": "{n} दोहराई जाने वाली एंट्री",
-  "{n} repeating items": "{n} दोहराई जाने वाली एंट्रियाँ",
 
   // Home
   "No categories yet": "अभी कोई श्रेणी नहीं",
@@ -944,15 +948,10 @@ export const hi: Dictionary = {
 
   // New month
   "Copy {month}": "{month} कॉपी करें",
-  "Copy a month": "कोई महीना कॉपी करें",
-  "{amount} income": "{amount} आय",
-  "Other transactions aren't copied.": "बाकी लेन-देन कॉपी नहीं होते।",
-  "Just your income. Add categories yourself.": "सिर्फ़ आपकी आय। श्रेणियाँ खुद जोड़ें।",
   "Set up a month": "महीना सेट करें",
   "{month} is already set up.": "{month} पहले से सेट है।",
   "Monthly income": "मासिक आय",
   "Open this month": "यह महीना खोलें",
-  "Create {month}": "{month} बनाएँ",
 
   // Months
   "New month": "नया महीना",

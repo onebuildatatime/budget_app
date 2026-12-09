@@ -8,7 +8,8 @@ import { Sheet } from '../ui/Sheet';
 import { Segmented, Button, Chip } from '../ui/primitives';
 import { tr } from '../i18n';
 
-export type DraftSub = { key: string; name: string; amount: string; goalId?: string };
+/** `original`: the line's name when the sheet opened, so a rename can take its payments along. */
+export type DraftSub = { key: string; name: string; amount: string; goalId?: string; original?: string };
 export type DraftCategory = {
   id: string;
   name: string;
@@ -39,6 +40,7 @@ export function toDraft(c: Category): DraftCategory {
     subs: c.subcategories.map((name) => ({
       key: createId('sub'),
       name,
+      original: name,
       amount: formatAmount(c.subcategoryBudgets?.[name] ?? 0),
       goalId: c.subcategoryGoals?.[name],
     })),
@@ -86,7 +88,8 @@ export function CategorySheet({
   category: DraftCategory | null;
   currencyCode: string;
   onSave: (category: DraftCategory) => void;
-  onDelete: (id: string) => void;
+  /** Without it, the sheet has no Delete (the category's own screen leaves deleting to the month's editor). */
+  onDelete?: (id: string) => void;
   onClose: () => void;
   /** Other categories this one can be folded into. */
   others?: { id: string; name: string }[];
@@ -97,6 +100,8 @@ export function CategorySheet({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [combining, setCombining] = useState(false);
   const [linkingSub, setLinkingSub] = useState<string | null>(null);
+  // A new category's budget follows its lines' amounts until a budget is typed.
+  const [plannedTyped, setPlannedTyped] = useState(false);
   const goals = useBudgetStore((s) => s.goals);
   const isTrip = useActiveBook()?.kind === 'trip';
   const showBuckets = useBudgetStore((s) => !!s.settings.showBuckets);
@@ -104,6 +109,7 @@ export function CategorySheet({
 
   useEffect(() => {
     setDraft(category);
+    setPlannedTyped(false);
     setConfirmDelete(false);
     setCombining(false);
   }, [category]);
@@ -111,8 +117,11 @@ export function CategorySheet({
   if (!draft) return <Sheet visible={false} onClose={onClose}>{null}</Sheet>;
 
   const update = (patch: Partial<DraftCategory>) => setDraft((d) => (d ? { ...d, ...patch } : d));
-  const updateSub = (key: string, patch: Partial<DraftSub>) =>
-    update({ subs: draft.subs.map((s) => (s.key === key ? { ...s, ...patch } : s)) });
+  const updateSub = (key: string, patch: Partial<DraftSub>) => {
+    const subs = draft.subs.map((s) => (s.key === key ? { ...s, ...patch } : s));
+    const total = subs.reduce((sum, s) => sum + toAmount(s.amount), 0);
+    update({ subs, ...(draft.isNew && !plannedTyped && 'amount' in patch ? { planned: total > 0 ? String(Math.round(total * 100) / 100) : '' } : {}) });
+  };
 
   const split = draft.subs.reduce((sum, s) => sum + toAmount(s.amount), 0);
   const planned = toAmount(draft.planned);
@@ -148,12 +157,21 @@ export function CategorySheet({
         <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{isTrip ? tr('Budget') : tr('Monthly budget')}</Text>
         <TextInput
           value={draft.planned}
-          onChangeText={(v) => update({ planned: cleanAmountInput(v) })}
+          onChangeText={(v) => {
+            setPlannedTyped(true);
+            update({ planned: cleanAmountInput(v) });
+          }}
           placeholder="0"
           placeholderTextColor={p.textTertiary}
           keyboardType="decimal-pad"
           style={[t.amount, styles.field, { color: p.text, backgroundColor: p.fill }]}
         />
+
+        {split > 0 && Math.abs(split - planned) >= 0.005 && (
+          <Pressable onPress={() => update({ planned: String(Math.round(split * 100) / 100) })} hitSlop={8} accessibilityRole="button" style={{ marginTop: space.sm }}>
+            <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Use the lines’ total: {amount}', { amount: currency(split, currencyCode) })}</Text>
+          </Pressable>
+        )}
 
         <View style={[styles.label, styles.subHeader]}>
           <Text style={[t.overline, { color: p.textSecondary }]}>{tr('Subcategories')}</Text>
@@ -267,7 +285,7 @@ export function CategorySheet({
 
         <View style={styles.actions}>
           <Button label={draft.isNew ? tr('Add category') : tr('Done')} onPress={() => onSave(draft)} disabled={!canSave} />
-          {!draft.isNew && (
+          {!draft.isNew && onDelete && (
             <Pressable
               onPress={() => (confirmDelete ? onDelete(draft.id) : setConfirmDelete(true))}
               style={styles.delete}

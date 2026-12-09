@@ -14,7 +14,7 @@ import { useToast } from '../ui/Toast';
 import { Screen, Header, SectionLabel, ProgressBar, Divider, Chip } from '../ui/primitives';
 import { TransactionRow } from '../ui/TransactionRow';
 import { GoalFormSheet } from './GoalsScreen';
-import { cleanAmountInput, toAmount } from './CategorySheet';
+import { CategorySheet, cleanAmountInput, fromDraft, toAmount, toDraft, type DraftCategory } from './CategorySheet';
 import { SwipeToDelete } from '../ui/SwipeToDelete';
 import { deleteWithUndo } from '../ui/deleteWithUndo';
 import { categoryIdentity } from '../logic/yearInsights';
@@ -50,6 +50,9 @@ export function CategoryScreen({
   const category = month?.categories.find((c) => c.id === categoryId);
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
+  const [newAmount, setNewAmount] = useState('');
+  // This category in the edit sheet (name, budget, lines), saved straight to the month.
+  const [editing, setEditing] = useState<DraftCategory | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [linking, setLinking] = useState<Scope | null>(null);
   const [newGoal, setNewGoal] = useState<{ scope: Scope; defaults: { name: string; target: number } } | null>(null);
@@ -101,13 +104,46 @@ export function CategoryScreen({
   const unsorted = transactions.filter((x) => !x.subcategory || !category.subcategories.includes(x.subcategory));
   const unsortedSpent = unsorted.reduce((sum, x) => sum + x.amount, 0);
 
+  /** Adds a line, with its budget when one was typed, in one step. */
   const addSubcategory = () => {
     const name = newName.trim();
+    const amount = toAmount(newAmount);
     setNewName('');
+    setNewAmount('');
     setAdding(false);
     if (!name || category.subcategories.some((s) => s.toLowerCase() === name.toLowerCase())) return;
-    saveCategory({ ...category, subcategories: [...category.subcategories, name] });
-    setOpen(name);
+    saveCategory({ ...category, subcategories: [...category.subcategories, name], ...(amount > 0 ? { subcategoryBudgets: { ...category.subcategoryBudgets, [name]: amount } } : {}) });
+    if (amount > 0) fillLaterMonths(name, amount);
+    triggerHaptic('success');
+  };
+
+  /** The edit sheet's changes, kept with what it doesn't show (a yearly file's key and rows); a renamed line takes
+   *  its payments along. */
+  const saveEdit = (d: DraftCategory) => {
+    const next: Category = {
+      ...fromDraft(d),
+      ...(category.key ? { key: category.key } : {}),
+      ...(category.raw ? { raw: category.raw } : {}),
+      ...(category.subRaw ? { subRaw: category.subRaw } : {}),
+    };
+    const renamed = new Map(d.subs.filter((s) => s.original && s.name.trim() && s.original !== s.name.trim()).map((s) => [s.original!, s.name.trim()]));
+    const before = useBudgetStore.getState().months;
+    updateState({
+      months: months.map((m) =>
+        m.id === monthId
+          ? {
+              ...m,
+              categories: m.categories.map((c) => (c.id === categoryId ? next : c)),
+              transactions: renamed.size ? m.transactions.map((x) => (x.categoryId === categoryId && x.subcategory && renamed.has(x.subcategory) ? { ...x, subcategory: renamed.get(x.subcategory) } : x)) : m.transactions,
+              updatedAt: Date.now(),
+            }
+          : m,
+      ),
+      goals: sameLinks(category, next) ? goals : relinkGoals(goals, month.transactions, category, next),
+    });
+    setEditing(null);
+    triggerHaptic('success');
+    useToast.getState().show(tr('{name} saved', { name: next.name }), 'success', { label: tr('Undo'), run: () => useBudgetStore.getState().updateState({ months: before }) });
   };
 
   /** Removes a subcategory with its budget and goal link; its transactions stay in the category. */
@@ -252,7 +288,7 @@ export function CategoryScreen({
         title={category.name}
         onBack={onBack}
         right={
-          <Pressable onPress={onEditBudget} hitSlop={10}>
+          <Pressable onPress={() => setEditing(toDraft(category))} hitSlop={10}>
             <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Edit')}</Text>
           </Pressable>
         }
@@ -340,12 +376,20 @@ export function CategoryScreen({
               autoFocus
               value={newName}
               onChangeText={setNewName}
-              onSubmitEditing={addSubcategory}
-              onBlur={addSubcategory}
-              returnKeyType="done"
+              returnKeyType="next"
               placeholder={tr('Name')}
               placeholderTextColor={p.textTertiary}
               style={[t.body, { color: p.text, flex: 1, paddingVertical: space.md }]}
+            />
+            <TextInput
+              value={newAmount}
+              onChangeText={(v) => setNewAmount(cleanAmountInput(v))}
+              onSubmitEditing={addSubcategory}
+              keyboardType="decimal-pad"
+              returnKeyType="done"
+              placeholder={tr('Budget')}
+              placeholderTextColor={p.textTertiary}
+              style={[t.amount, styles.budgetInput, { color: p.text, backgroundColor: p.fill }]}
             />
             <Pressable onPress={addSubcategory} hitSlop={10}>
               <Text style={[t.caption, { color: p.accent, fontWeight: '600' }]}>{tr('Done')}</Text>
@@ -497,6 +541,7 @@ export function CategoryScreen({
         }}
         onClose={() => setEditGoal(null)}
       />
+      <CategorySheet category={editing} currencyCode={currencyCode} onSave={saveEdit} onClose={() => setEditing(null)} />
     </Screen>
   );
 }

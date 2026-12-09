@@ -427,6 +427,16 @@ export const de: Dictionary = {
   "Before an import": "Vor einem Import",
   "Before a restore": "Vor einer Wiederherstellung",
   "Before deleting a budget": "Vor dem Löschen eines Budgets",
+  "Add your categories yourself.": "Füge deine Kategorien selbst hinzu.",
+  "Payments aren’t copied.": "Zahlungen werden nicht kopiert.",
+  "Use the lines’ total: {amount}": "Summe der Zeilen nehmen: {amount}",
+  "the same budgets": "dieselben Budgets",
+  "{month} is ready: a copy of {from}": "{month} ist fertig: eine Kopie von {from}",
+  "{name} saved": "{name} gespeichert",
+  "{n} day left in this month. Import next month’s sheet, or copy this month to start.": "Noch {n} Tag in diesem Monat. Importiere das Blatt des nächsten Monats oder kopiere diesen Monat.",
+  "{n} days left in this month. Import next month’s sheet, or copy this month to start.": "Noch {n} Tage in diesem Monat. Importiere das Blatt des nächsten Monats oder kopiere diesen Monat.",
+  "{n} line": "{n} Zeile",
+  "{n} lines": "{n} Zeilen",
   "Extra saved": "Zusätzlich gespart",
   "{n} paid bill has no budget. Use what was paid as its budget?": "{n} bezahlte Rechnung hat kein Budget. Den bezahlten Betrag als Budget nehmen?",
   "{n} paid bills have no budget. Use what was paid as their budgets?": "{n} bezahlte Rechnungen haben kein Budget. Die bezahlten Beträge als Budgets nehmen?",
@@ -472,10 +482,6 @@ export const de: Dictionary = {
   "Income added": "Einnahme hinzugefügt",
   "Payment added": "Zahlung hinzugefügt",
   "Payment deleted": "Zahlung gelöscht",
-  "Import {month}": "{month} importieren",
-  "Choose file": "Datei wählen",
-  "{n} day left in this month. Add next month’s sheet when it’s ready.": "Noch {n} Tag in diesem Monat. Füge das Blatt des nächsten Monats hinzu, sobald es fertig ist.",
-  "{n} days left in this month. Add next month’s sheet when it’s ready.": "Noch {n} Tage in diesem Monat. Füge das Blatt des nächsten Monats hinzu, sobald es fertig ist.",
   "Line budgets": "Zeilenbudgets",
   "Use them": "Übernehmen",
   "{name} has its line budgets": "{name} hat jetzt Zeilenbudgets",
@@ -750,8 +756,6 @@ export const de: Dictionary = {
   "{n} goals": "{n} Ziele",
   "{n} account": "{n} Konto",
   "{n} accounts": "{n} Konten",
-  "{n} repeating item": "{n} wiederkehrender Posten",
-  "{n} repeating items": "{n} wiederkehrende Posten",
 
   // Home
   "No categories yet": "Noch keine Kategorien",
@@ -944,15 +948,10 @@ export const de: Dictionary = {
 
   // New month
   "Copy {month}": "{month} kopieren",
-  "Copy a month": "Monat kopieren",
-  "{amount} income": "{amount} Einkommen",
-  "Other transactions aren't copied.": "Andere Buchungen werden nicht kopiert.",
-  "Just your income. Add categories yourself.": "Nur dein Einkommen. Kategorien fügst du selbst hinzu.",
   "Set up a month": "Monat einrichten",
   "{month} is already set up.": "{month} ist bereits eingerichtet.",
   "Monthly income": "Monatliches Einkommen",
   "Open this month": "Diesen Monat öffnen",
-  "Create {month}": "{month} erstellen",
 
   // Months
   "New month": "Neuer Monat",
