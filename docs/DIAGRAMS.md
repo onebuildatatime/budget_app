@@ -9,7 +9,7 @@ Visual guides to understanding the Budget Buddy app architecture, data model, an
 Shows the layered structure of Budget Buddy:
 - **UI Layer**: React Native / Expo screens (Dashboard, Categories, Transactions, Settings)
 - **Data Layer**: Core business entities (Budgets, Transactions, Months, Goals, Accounts)
-- **Storage Layer**: AsyncStorage (local), Firebase (optional backup), RevenueCat (subscriptions)
+- **Storage Layer**: AsyncStorage on the phone, with optional iCloud sync and file backups. No servers.
 
 ## Budget Workflow
 
