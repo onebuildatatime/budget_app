@@ -15,7 +15,7 @@ From the December 2026 review. One item at a time: each is built, tested, instal
 - [x] 8. **"Import next month"** on Home near the month's end.
 
 ## Adding payments
-- [ ] 9. **Undo after saving a payment**, including what it added to a goal.
+- [x] 9. **Undo after saving a payment**, including what it added to a goal.
 - [ ] 10. **Repeat a recent payment** (same category, line and amount) in one tap.
 - [ ] 11. **Search all payments**, across months.
 

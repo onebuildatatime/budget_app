@@ -5,6 +5,7 @@ import { Feather } from '@expo/vector-icons';
 import { useBudgetStore, useActiveBook } from '../store/useBudgetStore';
 import { applyGoalContribution, fundLeft } from '../logic/goals';
 import { budgetAlert } from '../logic/alerts';
+import { revertPayment } from '../logic/paymentUndo';
 import { useToast } from '../ui/Toast';
 import { clampToPeriod, addDays, isoForDay, monthPeriod, sameDay, tripPeriod } from '../logic/period';
 import { tagLabel, transactionTags } from '../logic/yearInsights';
@@ -203,6 +204,15 @@ export function AddTransactionSheet({
     });
   };
 
+  /** Undo for a saved, changed or deleted payment: only that payment goes back, with its goal money. */
+  const undo = (monthId: string, before?: Transaction, after?: Transaction) => ({
+    label: tr('Undo'),
+    run: () => {
+      const s = useBudgetStore.getState();
+      s.updateState(revertPayment(s.months, s.goals, monthId, before, after));
+    },
+  });
+
   const save = () => {
     if (!canSave) return;
     if (fund) {
@@ -210,7 +220,13 @@ export function AddTransactionSheet({
       const spend = { id: createId('spend'), amount: value, note: note.trim(), date: isoForDay(date).slice(0, 10) };
       const next = { ...fund, spends: [...(fund.spends ?? []), spend] };
       updateState({ goals: goals.map((g) => (g.id === fund.id ? next : g)) });
-      useToast.getState().show(tr('Paid from {name}: {amount} left', { name: fund.name, amount: currency(fundLeft(next), currencyCode) }), 'info');
+      useToast.getState().show(tr('Paid from {name}: {amount} left', { name: fund.name, amount: currency(fundLeft(next), currencyCode) }), 'info', {
+        label: tr('Undo'),
+        run: () => {
+          const s = useBudgetStore.getState();
+          s.updateState({ goals: s.goals.map((g) => (g.id === fund.id ? { ...g, spends: (g.spends ?? []).filter((x) => x.id !== spend.id) } : g)) });
+        },
+      });
       triggerHaptic('success');
       onClose();
       return;
@@ -235,14 +251,17 @@ export function AddTransactionSheet({
       next,
     );
     const category = month?.categories.find((c) => c.id === next.categoryId);
+    let alert: ReturnType<typeof budgetAlert> = null;
     if (category && next.kind === 'expense') {
       const spentElsewhere = month!.transactions
         .filter((x) => x.kind !== 'income' && x.categoryId === category.id && x.id !== next.id)
         .reduce((sum, x) => sum + x.amount, 0);
       const previous = transaction && transaction.categoryId === category.id && transaction.kind !== 'income' ? transaction.amount : 0;
-      const alert = budgetAlert(category.name, category.planned, spentElsewhere + previous, spentElsewhere + next.amount);
-      if (alert) useToast.getState().show(alert.message, alert.tone);
+      alert = budgetAlert(category.name, category.planned, spentElsewhere + previous, spentElsewhere + next.amount);
     }
+    // Every save can be taken back; a budget warning, when there is one, says so with the same Undo.
+    const saved = editing ? tr('Payment saved') : next.kind === 'income' ? tr('Income added') : tr('Payment added');
+    useToast.getState().show(alert?.message ?? saved, alert?.tone ?? 'success', undo(month!.id, transaction ?? undefined, next));
     triggerHaptic('success');
     onClose();
   };
@@ -253,6 +272,7 @@ export function AddTransactionSheet({
       return;
     }
     writeTransactions((list) => list.filter((x) => x.id !== transaction?.id), transaction ?? undefined);
+    if (month && transaction) useToast.getState().show(tr('Payment deleted'), 'info', undo(month.id, transaction));
     triggerHaptic('success');
     onClose();
   };
