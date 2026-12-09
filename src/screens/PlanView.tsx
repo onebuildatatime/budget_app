@@ -102,8 +102,9 @@ export function PlanView({ monthId, p }: { monthId: string; p: Palette }) {
 
       {data.unusual.length > 0 && (
         <Card p={p} icon="alert-circle" title={tr('Unusual payments')}>
+          <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Payments much bigger than what usually goes in their line.')}</Text>
           {data.unusual.map((u) => (
-            <Row key={u.id} p={p} left={u.note || u.category} sub={tr('{times}× the usual {amount} · {month}', { times: u.times, amount: money(u.usual), month: getMonthLabel(u.monthId, appLocale()) })} right={money(u.amount)} />
+            <Row key={u.id} p={p} left={u.note || u.category} sub={tr('{where} is usually about {amount} · {month}', { where: u.subcategory || u.category, amount: money(u.usual), month: getMonthLabel(u.monthId, appLocale()) })} right={money(u.amount)} />
           ))}
         </Card>
       )}
