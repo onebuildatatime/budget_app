@@ -20,6 +20,8 @@ import { BudgetPill } from '../ui/BudgetPill';
 import { useAttention } from './PlanView';
 import { ImportNextCard } from '../ui/ImportNextCard';
 import { TripGoalCard } from '../ui/TripGoalCard';
+import { TripWrapCard } from '../ui/TripCards';
+import { BillsToComeCard, MonthWrapCard } from '../ui/MonthCards';
 import { tripTotal } from '../logic/tripFund';
 import { appLocale } from '../logic/locale';
 import { tr, trn } from '../i18n';
@@ -138,7 +140,7 @@ export function HomeScreen({
         onOpenCategory={onOpenCategory}
         onPinCategory={togglePin}
         onEditBudget={onEditBudget}
-        notice={trip ? <TripGoalCard /> : <ImportNextCard monthId={monthId} onImport={onImportCsv} />}
+        notice={trip ? <><TripWrapCard /><TripGoalCard /></> : <><MonthWrapCard monthId={monthId} onOpenMonth={onMonthChange} /><ImportNextCard monthId={monthId} onImport={onImportCsv} /><BillsToComeCard monthId={monthId} onOpenCategory={onOpenCategory} /></>}
       />
     );
   }
@@ -200,7 +202,7 @@ export function HomeScreen({
 
         <HomeHero layout={layout.hero === 'today' ? 'ring' : layout.hero} data={hero} />
 
-        {trip ? <TripGoalCard /> : <ImportNextCard monthId={monthId} onImport={onImportCsv} />}
+        {trip ? <><TripWrapCard /><TripGoalCard /></> : <><MonthWrapCard monthId={monthId} onOpenMonth={onMonthChange} /><ImportNextCard monthId={monthId} onImport={onImportCsv} /><BillsToComeCard monthId={monthId} onOpenCategory={onOpenCategory} /></>}
 
         {attention.length > 0 && onOpenPlan && !trip && (
           <Pressable

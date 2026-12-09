@@ -35,14 +35,16 @@ The app should answer three questions without effort: *how much is left this mon
 ## The monthly budget, next (December 2026, after starting from December only)
 - [x] 19. **Bill budgets remembered:** when a sheet leaves money on a bills category and last month's budget for one bill fills exactly that gap (Transport €59.50 − €56 paid = €3.50), that bill gets last month's budget.
 - [x] 20. **Saving more isn't overspending:** a savings category above its plan shows "extra saved" in green, never "over" in red.
-- [ ] 21. **Bills still to come:** last month's bills not yet paid this month, listed in the bills category ("Engie electricity €39, not paid yet"), with the total still due on Home.
+- [x] 21. **Bills still to come:** last month's bills not yet paid this month, listed in the bills category ("Engie electricity €39, not paid yet"), with the total still due on Home.
 - [x] 22. **Clone a month:** "Copy December into January" in one tap from Home near the month's end and from the months list: same categories, lines and budgets, ready to adjust.
 - [x] 23. **Simpler adding and editing:** change a category's or a line's budget where you see it (tap the amount), add a line with its budget in one step, and fewer screens between you and a number.
-- [ ] 24. **"Update December":** importing a sheet for a month already here updates that month by default and reviews only what changed.
-- [ ] 25. **Month-end wrap-up:** on a new month's first day, one plain screen: spent against plan, what went over or under, what was saved, and import or copy the new month.
+- [x] 24. **"Update December":** importing a sheet for a month already here updates that month by default and reviews only what changed.
+- [x] 25. **Month-end wrap-up:** on a new month's first day, one plain screen: spent against plan, what went over or under, what was saved, and import or copy the new month.
 
 ## Trips and goals
 - [x] 26. **A trip paid from a goal:** pick a goal for a trip (when creating or editing it); the goal's money left can become the trip's budget, and every trip payment comes out of the goal. Goals show the trip's spending and what's left.
 - [x] 27. **The goal on the trip's Home:** saved, spent on this trip, left in the goal; a warning when the trip spends more than the goal holds.
 - [x] 28. **Saving up for a trip:** before the trip starts, its Home shows the goal's progress and what to put aside each month to get there.
-- [ ] 29. **Trip wrap-up:** when the trip ends, one screen: spent against the budget, by category, and what's left stays in the goal (or what came from elsewhere).
+- [x] 29. **Trip wrap-up:** when the trip ends, one screen: spent against the budget, by category, and what's left stays in the goal (or what came from elsewhere).
+- [x] 30. **Trip insights:** in Insights › Month for a trip: what was paid before you left, during and after; the cost of a day there against the budget's; the biggest day and payment; where the money went; the total in your own currency for trips abroad.
+- [x] 31. **Trip sheets import as trips:** a sheet titled as a trip, or covering three weeks or less, becomes a trip budget with its dates, paid from a goal if you pick one.

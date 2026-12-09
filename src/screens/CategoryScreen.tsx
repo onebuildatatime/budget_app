@@ -4,12 +4,13 @@ import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { budgetMonthFor } from '../logic/period';
-import { createId, currency, inferThemeId, sortTransactions, transactionLabel, type Category, type Goal, type Transaction } from '../../budgetModel';
+import { addMonths, createId, currency, inferThemeId, sortTransactions, transactionLabel, type Category, type Goal, type Transaction } from '../../budgetModel';
 import { relinkGoals, withoutTransaction } from '../logic/goals';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space, toneColor, type Palette } from '../ui/theme';
 import { isBillsCategory } from '../logic/bills';
+import { billsToCome } from '../logic/wrapUps';
 import { useToast } from '../ui/Toast';
 import { Screen, Header, SectionLabel, ProgressBar, Divider, Chip } from '../ui/primitives';
 import { TransactionRow } from '../ui/TransactionRow';
@@ -92,6 +93,8 @@ export function CategoryScreen({
     return { name, items, spent: items.reduce((sum, x) => sum + x.amount, 0), budget: category.subcategoryBudgets?.[name] ?? 0 };
   });
   const unbudgetedBills = groups.filter((g) => g.budget <= 0 && g.spent > 0);
+  // Bills paid last month with nothing paid yet this month (month under way only).
+  const toCome = bills && monthId === budgetMonthFor() ? billsToCome(month, months.find((m) => m.id === addMonths(monthId, -1))).filter((b) => b.categoryId === categoryId) : [];
   const useWhatWasPaid = () => {
     const before = useBudgetStore.getState().months;
     saveCategory({
@@ -357,6 +360,15 @@ export function CategoryScreen({
         >
           {tr('Subcategories')}
         </SectionLabel>
+
+        {toCome.length > 0 && (
+          <View style={[styles.cardWrap, styles.paidRow, { backgroundColor: p.fill }]}>
+            <Feather name="clock" size={16} color={p.accent} />
+            <Text style={[t.caption, { color: p.text, flex: 1 }]}>
+              {tr('Still to come: {list}', { list: toCome.map((b) => `${b.line} ${money(b.amount)}`).join(' · ') })}
+            </Text>
+          </View>
+        )}
 
         {/* Bills paid but with no budget of their own (a sheet plans the category only): one tap makes each bill's
             budget what was paid. Asked, never done unasked. */}

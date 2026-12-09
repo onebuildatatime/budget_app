@@ -55,6 +55,12 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
     if (isWorksheet && !monthEdited && detectedMonth) setTargetMonth(detectedMonth.monthId);
   }, [detectedMonth, monthEdited, isWorksheet]);
   const monthTaken = isWorksheet && intoCurrent && months.some((month) => month.id === targetMonth && (month.categories.length > 0 || month.transactions.length > 0));
+  // A sheet for a month that's already here updates it by default (its payments and plan), with a review first.
+  useEffect(() => {
+    if (!monthTaken) return;
+    setPlanOnly(false);
+    setExistingMode('replace');
+  }, [monthTaken]);
   const [error, setError] = useState('');
   // A trip's sheet ("UK trip", a few days long) can become a trip budget of its own, paid from a goal.
   const tripSheet = isWorksheet && !createBudget && isTripSheet(table.worksheet!);
@@ -240,8 +246,8 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
                 <View style={{ gap: space.sm, marginTop: space.md }}>
                   <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{month} already has a budget.', { month: targetMonth })}</Text>
                   {([
+                    ['replace', tr('Update {month} from this file', { month: isValidMonthId(targetMonth) ? getMonthLabel(targetMonth, appLocale()) : targetMonth }), tr('The month becomes what the file says. You see what changes before anything is saved.')],
                     ['add', tr('Keep it, add what is new'), tr('Adds payments that aren’t there yet; the budgets stay.')],
-                    ['replace', tr('Replace it with this file'), tr('Replaces the whole month: budgets and payments.')],
                   ] as const).map(([value, title, detail]) => (
                     <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: existingMode === value }} onPress={() => setExistingMode(value)} style={{ backgroundColor: existingMode === value ? p.accent : p.fill, padding: space.md, borderRadius: 10 }}>
                       <Text style={[t.body, { color: existingMode === value ? p.onAccent : p.text }]}>{title}</Text>

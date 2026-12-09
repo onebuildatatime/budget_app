@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { monthStory } from '../../logic/story';
 import { MonthSignature } from '../LookCharts';
+import { TripInsightsCard, useTripHomeTotal } from '../../ui/TripCards';
 import { View, Text, ScrollView, Pressable, TextInput } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../../store/useBudgetStore';
@@ -38,6 +39,7 @@ export function MonthView({
   onEditTransaction: (tx: Transaction) => void;
 }) {
   const months = useBudgetStore((s) => s.months);
+  const homeTotal = useTripHomeTotal();
   const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<string | null>(null);
@@ -137,6 +139,7 @@ export function MonthView({
       </View>
 
       {!trip && <MonthSignature month={month} months={months} p={p} money={money} />}
+      {trip && <TripInsightsCard months={months} dates={trip} p={p} homeTotal={homeTotal} />}
 
       {shares.length > 0 && (
         <>

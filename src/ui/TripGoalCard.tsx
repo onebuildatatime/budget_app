@@ -25,7 +25,8 @@ export function TripGoalCard() {
   const books = useBooks();
   const money = useGoalMoney();
   const goal = book?.kind === 'trip' && book.goalId ? goals.find((g) => g.id === book.goalId) : undefined;
-  if (!book || !goal || !book.trip) return null;
+  // Once the trip is over, its wrap-up tells what happened to the goal.
+  if (!book || !goal || !book.trip || toDateKey(new Date()) > book.trip.end) return null;
   const home = books.find((b) => b.kind !== 'trip')?.currencyCode ?? book.currencyCode;
   const fmt = (n: number) => currency(n, home);
   const left = money.left(goal);
