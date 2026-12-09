@@ -7,11 +7,11 @@ import { applyGoalContribution, fundLeft } from '../logic/goals';
 import { budgetAlert } from '../logic/alerts';
 import { revertPayment } from '../logic/paymentUndo';
 import { useToast } from '../ui/Toast';
-import { clampToPeriod, addDays, isoForDay, monthPeriod, sameDay, tripPeriod } from '../logic/period';
+import { clampToPeriod, addDays, daysLeftInPeriod, isoForDay, monthPeriod, sameDay, tripPeriod } from '../logic/period';
 import { tagLabel, transactionTags } from '../logic/yearInsights';
-import { categoriesByUse, favourites, guessByAmount, learnCategories, subcategoriesWithHistory, suggestCategory } from '../logic/smart';
+import { categoriesByUse, favourites, recentPayments, guessByAmount, learnCategories, subcategoriesWithHistory, suggestCategory } from '../logic/smart';
 import { categoryIdentity } from '../logic/yearInsights';
-import { createId, currency, INCOME_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID, type Category, type Transaction } from '../../budgetModel';
+import { copiedTransaction, createId, currency, INCOME_CATEGORY_ID, UNCATEGORIZED_CATEGORY_ID, type Category, type Transaction } from '../../budgetModel';
 import { triggerHaptic } from '../utils/haptics';
 import type { ExpenseDraft } from '../logic/links';
 import { usePalette, type as t, space } from '../ui/theme';
@@ -82,9 +82,17 @@ export function AddTransactionSheet({
   const learned = useMemo(() => learnCategories(months), [months]);
   const quick = useMemo(() => {
     if (!month || trip) return [];
-    return favourites(months, monthId)
+    // The last few payments first, then the ones made most often; each once.
+    const seen = new Set<string>();
+    return [...recentPayments(months, monthId), ...favourites(months, monthId)]
       .map((f) => ({ ...f, category: month.categories.find((c) => categoryIdentity(c) === f.identity) }))
-      .filter((f) => !!f.category);
+      .filter((f) => {
+        const key = `${f.note.toLowerCase()}|${(f.subcategory ?? '').toLowerCase()}|${f.amount.toFixed(2)}|${f.identity}`;
+        if (!f.category || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, 8);
   }, [months, month, monthId, trip]);
 
   const period = trip ? tripPeriod(trip) : monthPeriod(monthId);
@@ -266,6 +274,18 @@ export function AddTransactionSheet({
     onClose();
   };
 
+  // Today, when it falls in this sheet's month (or trip): a payment opened from the list can be made again.
+  const today = new Date();
+  const canRepeat = editing && !!transaction && !!month && transaction.amount > 0 && daysLeftInPeriod(period, today) !== null;
+  const repeat = () => {
+    if (!transaction || !month) return;
+    const copy: Transaction = { ...copiedTransaction(transaction), id: createId('txn'), happenedAt: isoForDay(today), recurring: false };
+    writeTransactions((list) => [...list, copy], undefined, copy);
+    useToast.getState().show(tr('Added again today'), 'success', undo(month.id, undefined, copy));
+    triggerHaptic('success');
+    onClose();
+  };
+
   const remove = () => {
     if (!confirmDelete) {
       setConfirmDelete(true);
@@ -368,9 +388,9 @@ export function AddTransactionSheet({
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
             {quick.map((f) => (
               <Chip
-                key={`${f.note}-${f.amount}`}
+                key={`${f.note}-${f.subcategory}-${f.amount}-${f.identity}`}
                 variant="subtle"
-                label={`${f.note} · ${toAmountString(f.amount)}`}
+                label={`${f.note || f.subcategory || f.category!.name} · ${toAmountString(f.amount)}`}
                 selected={false}
                 onPress={() => {
                   triggerHaptic('selection');
@@ -538,6 +558,7 @@ export function AddTransactionSheet({
       </ScrollView>
       <View style={styles.footer}>
         <Button label={saveLabel} onPress={save} disabled={!canSave} />
+        {canRepeat && <Button label={tr('Add again today')} variant="secondary" onPress={repeat} />}
         {editing && (
           <Pressable onPress={remove} style={styles.delete}>
             <Text style={[t.bodyStrong, { color: p.negative }]}>

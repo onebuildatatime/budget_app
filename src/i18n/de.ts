@@ -434,6 +434,8 @@ export const de: Dictionary = {
   "Before an import": "Vor einem Import",
   "Before a restore": "Vor einer Wiederherstellung",
   "Before deleting a budget": "Vor dem Löschen eines Budgets",
+  "Added again today": "Heute erneut hinzugefügt",
+  "Add again today": "Heute erneut hinzufügen",
   "Payment saved": "Zahlung gespeichert",
   "Income added": "Einnahme hinzugefügt",
   "Payment added": "Zahlung hinzugefügt",

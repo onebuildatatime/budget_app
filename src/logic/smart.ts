@@ -362,6 +362,31 @@ export function goalReachedBy(remaining: number, perMonth: number, today = new D
 }
 
 /** Expenses logged often with the same note and amount: one-tap favourites, most used first. */
+/**
+ * The last payments made (this month and the one before), newest first, one per payment kind (name, amount and
+ * category), so the same one can be added again with a tap. Refunds aren't offered.
+ */
+export function recentPayments(months: MonthRecord[], monthId: string, count = 4) {
+  const prev = addMonthId(monthId, -1);
+  const seen = new Set<string>();
+  const out: { note: string; amount: number; identity: string; subcategory?: string }[] = [];
+  const txs = months
+    .filter((m) => m.id === monthId || m.id === prev)
+    .flatMap((m) => m.transactions.filter((x) => x.kind !== 'income' && x.amount > 0).map((x) => ({ x, category: m.categories.find((c) => c.id === x.categoryId) })))
+    .filter((r) => !!r.category)
+    .sort((a, b) => b.x.happenedAt.localeCompare(a.x.happenedAt));
+  for (const { x, category } of txs) {
+    const note = transactionLabel(x);
+    const identity = categoryIdentity(category!);
+    const key = `${note.toLowerCase()}|${(x.subcategory ?? '').toLowerCase()}|${x.amount.toFixed(2)}|${identity}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ note, amount: x.amount, identity, ...(x.subcategory ? { subcategory: x.subcategory } : {}) });
+    if (out.length >= count) break;
+  }
+  return out;
+}
+
 export function favourites(months: MonthRecord[], upToMonth: string, count = 6) {
   const from = addMonthId(upToMonth, -5);
   const seen = new Map<string, { note: string; amount: number; identity: string; subcategory?: string; times: number }>();

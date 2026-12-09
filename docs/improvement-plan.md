@@ -16,7 +16,7 @@ From the December 2026 review. One item at a time: each is built, tested, instal
 
 ## Adding payments
 - [x] 9. **Undo after saving a payment**, including what it added to a goal.
-- [ ] 10. **Repeat a recent payment** (same category, line and amount) in one tap.
+- [x] 10. **Repeat a recent payment** (same category, line and amount) in one tap.
 - [ ] 11. **Search all payments**, across months.
 
 ## Simpler and clearer

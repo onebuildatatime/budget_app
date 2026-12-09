@@ -434,6 +434,8 @@ export const hi: Dictionary = {
   "Before an import": "इम्पोर्ट से पहले",
   "Before a restore": "रीस्टोर से पहले",
   "Before deleting a budget": "बजट मिटाने से पहले",
+  "Added again today": "आज फिर से जोड़ा गया",
+  "Add again today": "आज फिर से जोड़ें",
   "Payment saved": "भुगतान सहेजा गया",
   "Income added": "आय जोड़ी गई",
   "Payment added": "भुगतान जोड़ा गया",
