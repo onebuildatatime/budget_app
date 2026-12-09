@@ -434,6 +434,7 @@ export const de: Dictionary = {
   "Before an import": "Vor einem Import",
   "Before a restore": "Vor einer Wiederherstellung",
   "Before deleting a budget": "Vor dem Löschen eines Budgets",
+  "Next file: {name}": "Nächste Datei: {name}",
   "Join {drop} into {keep}": "{drop} mit {keep} zusammenführen",
   "Remove the unused line {line}": "Ungenutzte Zeile {line} entfernen",
   "Remove a copy of {payment}": "Eine Kopie von {payment} entfernen",

@@ -434,6 +434,7 @@ export const hi: Dictionary = {
   "Before an import": "इम्पोर्ट से पहले",
   "Before a restore": "रीस्टोर से पहले",
   "Before deleting a budget": "बजट मिटाने से पहले",
+  "Next file: {name}": "अगली फ़ाइल: {name}",
   "Join {drop} into {keep}": "{drop} को {keep} में मिलाएँ",
   "Remove the unused line {line}": "बिना उपयोग वाली पंक्ति {line} हटाएँ",
   "Remove a copy of {payment}": "{payment} की एक प्रति हटाएँ",

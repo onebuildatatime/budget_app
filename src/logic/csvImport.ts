@@ -526,3 +526,15 @@ export function linesMakingPlan(lines: [string, number][], planned: number): [st
   }
   return found === null ? null : items.filter((_, i) => found! & (1 << i));
 }
+
+export type ImportStep = { kind: 'year' | 'table'; file: ImportedFile; label: string } | { kind: 'batch'; files: ImportedFile[]; label: string };
+
+/** The order picked files are imported in: yearly files first, each on its own, then the other files together. */
+export function importSteps(files: ImportedFile[]): ImportStep[] {
+  const years = files.filter((f) => f.year);
+  const rest = files.filter((f) => !f.year);
+  const steps: ImportStep[] = years.map((file) => ({ kind: 'year', file, label: file.name }));
+  if (rest.length === 1 && rest[0].table) steps.push({ kind: 'table', file: rest[0], label: rest[0].name });
+  else if (rest.length) steps.push({ kind: 'batch', files: rest, label: rest.length === 1 ? rest[0].name : rest.map((f) => f.name.split(' · ')[0]).filter((n, i, all) => all.indexOf(n) === i).join(', ') });
+  return steps;
+}

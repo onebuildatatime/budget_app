@@ -171,3 +171,13 @@ test('known bank exports are converted: signs, fees, decimals, dates and skipped
   assert.deepEqual(run('Transaction ID,Date,Time,Type,Name,Emoji,Category,Amount,Currency\ntx_1,04/07/2026,10:00:00,Card payment,Pret,,eating_out,-4.25,EUR'), { bank: 'Monzo', rows: [['2026-07-04', 'expense', 4.25, 'Pret']] });
   assert.deepEqual(run('"Datum";"Naam / Omschrijving";"Rekening";"Tegenrekening";"Code";"Af Bij";"Bedrag (EUR)";"Mutatiesoort";"Mededelingen"\n"20260705";"Albert Heijn";"NL01";"";"BA";"Af";"1.234,56";"Betaalautomaat";"Pas 123"\n"20260725";"Werkgever";"NL01";"NL02";"OV";"Bij";"3000,00";"Overschrijving";"Salaris"'), { bank: 'ING', rows: [['2026-07-05', 'expense', 1234.56, 'Albert Heijn · Pas 123'], ['2026-07-25', 'income', 3000, 'Werkgever · Salaris']] });
 });
+
+test('several picked files are each imported: yearly files one by one, then the sheets together', async () => {
+  const { importSteps } = await import('../src/logic/csvImport');
+  const year = (name: string) => ({ name, year: { rows: [], rowNumbers: [] } });
+  const table = (name: string) => ({ name, table: { headers: [], rows: [] } as never });
+  const steps = importSteps([table('Dec_2026.csv'), year('2025.csv'), year('2026.csv'), table('Nov_2026.csv')]);
+  assert.deepEqual(steps.map((s) => s.kind), ['year', 'year', 'batch']);
+  assert.equal(steps[2].label, 'Dec_2026.csv, Nov_2026.csv');
+  assert.deepEqual(importSteps([year('2026.csv'), table('Dec_2026.csv')]).map((s) => s.kind), ['year', 'table']);
+});

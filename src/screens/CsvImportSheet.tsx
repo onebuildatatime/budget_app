@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { currencyOptions, getMonthLabel, isValidMonthId } from '../../budgetModel';
 import { useBudgetStore } from '../store/useBudgetStore';
-import { addMissingCsvMonths, applyCsvImport, applyWorksheetMonths, type ImportedFile, createCsvStarterBudget, createWorksheetBudget, csvStarterMonths, inferCsvDateOrder, prepareCsvImport, worksheetBudgetMonth, suggestCsvMapping, type CsvDateOrder, type CsvDecimal, type CsvField, type CsvTable } from '../logic/csvImport';
+import { addMissingCsvMonths, applyCsvImport, applyWorksheetMonths, type ImportedFile, importSteps, createCsvStarterBudget, createWorksheetBudget, csvStarterMonths, inferCsvDateOrder, prepareCsvImport, worksheetBudgetMonth, suggestCsvMapping, type CsvDateOrder, type CsvDecimal, type CsvField, type CsvTable } from '../logic/csvImport';
 import { guessCurrency } from './BudgetWizard';
 import { appLocale } from '../logic/locale';
 import { useImportNavigation } from '../store/useImportNavigation';
@@ -15,6 +15,7 @@ import { usePalette, type as t, space } from '../ui/theme';
 import { budgetMonthFor } from '../logic/period';
 import { mergeBookMonths, type MergeMode } from '../logic/books';
 import { backupBefore } from '../ui/safetyBackup';
+import { useToast } from '../ui/Toast';
 
 export function CsvImportSheet({ table, onClose, onImported, createBudget = false }: { table: CsvTable; onClose: () => void; onImported: (count: number, planOnly: boolean) => void; createBudget?: boolean }) {
   const p = usePalette();
@@ -202,10 +203,25 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
   );
 }
 
-/** Opens the right import sheet: several worksheets become months of one budget, a single file gets the full options. */
-export function ImportSheet({ files, ...props }: { files: ImportedFile[]; onClose: () => void; onImported: (count: number, planOnly: boolean) => void; createBudget?: boolean }) {
-  const year = files.find((f) => f.year);
-  if (year?.year) return <YearFileSheet name={year.name} rows={year.year.rows} rowNumbers={year.year.rowNumbers} {...props} />;
-  if (files.length === 1 && files[0].table) return <CsvImportSheet table={files[0].table} {...props} />;
-  return <WorksheetBatchSheet files={files} {...props} />;
+/**
+ * Opens the right import sheet for each picked file in turn: every yearly file on its own, then the rest (one
+ * worksheet with the full options, several as months of one budget). Cancelling stops the files still to come.
+ */
+export function ImportSheet({ files, onClose, onImported, createBudget }: { files: ImportedFile[]; onClose: () => void; onImported: (count: number, planOnly: boolean) => void; createBudget?: boolean }) {
+  const steps = useMemo(() => importSteps(files), [files]);
+  const [step, setStep] = useState(0);
+  const [added, setAdded] = useState(0);
+  const current = steps[step];
+  if (!current) return null;
+  const next = (count: number, planOnly: boolean) => {
+    if (step + 1 >= steps.length) return onImported(added + count, planOnly && added + count === 0);
+    setAdded(added + count);
+    setStep(step + 1);
+    useToast.getState().show(tr('Next file: {name}', { name: steps[step + 1].label }), 'info');
+  };
+  // Only the first file can start a budget; the rest go into whatever budget is open by then.
+  const props = { onClose, onImported: next, createBudget: step === 0 ? createBudget : false };
+  if (current.kind === 'year') return <YearFileSheet key={step} name={current.file.name} rows={current.file.year!.rows} rowNumbers={current.file.year!.rowNumbers} {...props} />;
+  if (current.kind === 'table') return <CsvImportSheet key={step} table={current.file.table!} {...props} />;
+  return current.kind === 'batch' ? <WorksheetBatchSheet key={step} files={current.files} {...props} /> : null;
 }
