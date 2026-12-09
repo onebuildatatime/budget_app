@@ -106,7 +106,7 @@ export function HomeScreen({
           <Text style={[t.body, { color: p.textSecondary, textAlign: 'center', marginTop: space.sm }]}>
             {month
               ? tr('Add categories to start tracking this month.')
-              : tr('Copy a previous month, start from the 50/30/20 rule, or build one from scratch.')}
+              : tr('Import its sheet, copy a previous month, or start empty.')}
           </Text>
           <View style={{ alignSelf: 'stretch', marginTop: space.xl, gap: space.sm }}>
             {month ? (

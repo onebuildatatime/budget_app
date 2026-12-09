@@ -743,8 +743,7 @@ export const hi: Dictionary = {
   "No categories yet": "अभी कोई श्रेणी नहीं",
   "{month} isn't set up yet": "{month} अभी सेट नहीं है",
   "Add categories to start tracking this month.": "इस महीने का हिसाब रखने के लिए श्रेणियाँ जोड़ें।",
-  "Copy a previous month, start from the 50/30/20 rule, or build one from scratch.":
-    "पिछला महीना कॉपी करें, 50/30/20 नियम से शुरू करें, या शुरू से बनाएँ।",
+  "Import its sheet, copy a previous month, or start empty.": "इसकी शीट इम्पोर्ट करें, पिछला महीना कॉपी करें, या खाली शुरू करें।",
   "Set up categories": "श्रेणियाँ सेट करें",
   "Set up {month}": "{month} सेट करें",
   "Starts in {n} day · about {amount} a day": "{n} दिन में शुरू · रोज़ लगभग {amount}",
@@ -887,7 +886,7 @@ export const hi: Dictionary = {
   // Onboarding
   "Give every euro, dollar or yen a job. Plan your month, track spending in a few taps, and save for what matters.":
     "हर रुपये को एक काम दें। अपना महीना प्लान करें, कुछ टैप में खर्च लिखें, और ज़रूरी चीज़ों के लिए बचत करें।",
-  "Start from the 50/30/20 rule or your own categories": "50/30/20 नियम या अपनी श्रेणियों से शुरू करें",
+  "Start from your own budget sheet or categories": "अपनी बजट शीट या श्रेणियों से शुरू करें",
   "Separate budgets for trips and events": "यात्राओं और आयोजनों के लिए अलग बजट",
   "No account, no ads, no servers": "न अकाउंट, न विज्ञापन, न सर्वर",
   "Create my first budget": "मेरा पहला बजट बनाएँ",

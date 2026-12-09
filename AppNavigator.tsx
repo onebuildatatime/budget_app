@@ -322,7 +322,8 @@ export function AppNavigator() {
         onClose={() => setNewBudgetFor(null)}
         onImport={() => {
           setNewBudgetFor(null);
-          openCsvImport();
+          // iOS can't show the file picker while the sheet is still closing.
+          setTimeout(openCsvImport, 450);
         }}
         onCreated={(id, openEditor) => {
           setNewBudgetFor(null);

@@ -743,8 +743,7 @@ export const de: Dictionary = {
   "No categories yet": "Noch keine Kategorien",
   "{month} isn't set up yet": "{month} ist noch nicht eingerichtet",
   "Add categories to start tracking this month.": "Füge Kategorien hinzu, um diesen Monat zu verfolgen.",
-  "Copy a previous month, start from the 50/30/20 rule, or build one from scratch.":
-    "Kopiere einen früheren Monat, starte mit der 50/30/20-Regel oder fang bei null an.",
+  "Import its sheet, copy a previous month, or start empty.": "Importiere sein Blatt, kopiere einen früheren Monat oder fang leer an.",
   "Set up categories": "Kategorien einrichten",
   "Set up {month}": "{month} einrichten",
   "Starts in {n} day · about {amount} a day": "Beginnt in {n} Tag · etwa {amount} pro Tag",
@@ -887,7 +886,7 @@ export const de: Dictionary = {
   // Onboarding
   "Give every euro, dollar or yen a job. Plan your month, track spending in a few taps, and save for what matters.":
     "Gib jedem Euro, Dollar oder Yen eine Aufgabe. Plane deinen Monat, erfasse Ausgaben mit wenigen Taps und spare für das, was zählt.",
-  "Start from the 50/30/20 rule or your own categories": "Starte mit der 50/30/20-Regel oder eigenen Kategorien",
+  "Start from your own budget sheet or categories": "Starte mit deinem eigenen Budgetblatt oder deinen Kategorien",
   "Separate budgets for trips and events": "Eigene Budgets für Reisen und Ereignisse",
   "No account, no ads, no servers": "Kein Konto, keine Werbung, keine Server",
   "Create my first budget": "Mein erstes Budget erstellen",

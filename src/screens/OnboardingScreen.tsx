@@ -97,7 +97,7 @@ export function OnboardingScreen() {
           {tr('Give every euro, dollar or yen a job. Plan your month, track spending in a few taps, and save for what matters.')}
         </Text>
         <View style={styles.points}>
-          <Point icon="sliders" text={tr('Start from the 50/30/20 rule or your own categories')} />
+          <Point icon="sliders" text={tr('Start from your own budget sheet or categories')} />
           <Point icon="map" text={tr('Separate budgets for trips and events')} />
           <Point icon="lock" text={tr('No account, no ads, no servers')} />
         </View>

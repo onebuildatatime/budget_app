@@ -52,12 +52,22 @@ async function readImportFiles(uri: string, name: string, file?: Blob): Promise<
 }
 
 /** Lets the user pick one or more files to import; null if they cancelled. A single unreadable file throws. */
+let picking = false;
+
 export async function pickImportFiles(): Promise<ImportedFile[] | null> {
-  const result = await DocumentPicker.getDocumentAsync({
-    type: ['text/csv', 'text/comma-separated-values', 'text/plain', 'application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '*/*'],
-    copyToCacheDirectory: true,
-    multiple: true,
-  });
+  // One picker at a time: a second tap while it's opening is ignored rather than failing.
+  if (picking) return null;
+  picking = true;
+  let result: DocumentPicker.DocumentPickerResult;
+  try {
+    result = await DocumentPicker.getDocumentAsync({
+      type: ['text/csv', 'text/comma-separated-values', 'text/plain', 'application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '*/*'],
+      copyToCacheDirectory: true,
+      multiple: true,
+    });
+  } finally {
+    picking = false;
+  }
   if (result.canceled) return null;
   const read = async (asset: DocumentPicker.DocumentPickerAsset) => Platform.OS === 'web'
     ? readImportFiles(asset.uri, asset.name, asset.file ?? (await (await fetch(asset.uri)).blob()))
