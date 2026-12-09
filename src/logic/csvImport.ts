@@ -4,7 +4,7 @@ import { applyBankPreset } from './bankPresets';
 import { t } from '../i18n';
 import { learnCategories, suggestCategory } from './smart';
 import { budgetMonthFor } from './period';
-import { isBillsCategory } from './bills';
+import { isBillsCategory, rememberBillBudgets } from './bills';
 
 export type CsvField = 'date' | 'amount' | 'debit' | 'credit' | 'type' | 'category' | 'subcategory' | 'note' | 'currency';
 export type CsvMapping = Record<CsvField, number | null>;
@@ -514,7 +514,8 @@ export function applyWorksheetMonths(months: MonthRecord[], plans: WorksheetMont
   const added = plans.filter((plan) => !plan.skipped && plan.worksheet && plan.monthId)
     .map((plan) => createWorksheetBudget(plan.rows, currency, plan.worksheet!, plan.monthId)[0]);
   if (added.some((month) => months.some((m) => m.id === month.id && hasContent(m)))) throw new Error(t('The selected budget changed. Please choose the file again.'));
-  return [...months.filter((m) => !added.some((month) => month.id === m.id)), ...added].sort((a, b) => a.id.localeCompare(b.id));
+  const all = [...months.filter((m) => !added.some((month) => month.id === m.id)), ...added].sort((a, b) => a.id.localeCompare(b.id));
+  return rememberBillBudgets(all, added.map((m) => m.id));
 }
 
 /**

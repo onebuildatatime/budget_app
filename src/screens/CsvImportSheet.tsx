@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { currency as formatMoney, currencyOptions, getMonthLabel, isValidMonthId } from '../../budgetModel';
 import { useBudgetStore } from '../store/useBudgetStore';
+import { rememberBillBudgets } from '../logic/bills';
 import { addMissingCsvMonths, applyCsvImport, applyWorksheetMonths, type ImportedFile, importSteps, createCsvStarterBudget, createWorksheetBudget, csvStarterMonths, inferCsvDateOrder, prepareCsvImport, worksheetBudgetMonth, suggestCsvMapping, type CsvDateOrder, type CsvDecimal, type CsvField, type CsvTable } from '../logic/csvImport';
 import { guessCurrency } from './BudgetWizard';
 import { appLocale } from '../logic/locale';
@@ -106,7 +107,7 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
         if (table.worksheet) {
           if (state.months.some((month) => month.id === targetMonth && (month.categories.length > 0 || month.transactions.length > 0))) {
             if (planOnly) throw new Error(tr('{month} already has a budget.', { month: targetMonth }));
-            after = mergeBookMonths(state.months, createWorksheetBudget(currentRows, currentCurrency, table.worksheet, targetMonth).filter((month) => month.id === targetMonth), existingMode).months;
+            after = rememberBillBudgets(mergeBookMonths(state.months, createWorksheetBudget(currentRows, currentCurrency, table.worksheet, targetMonth).filter((month) => month.id === targetMonth), existingMode).months, [targetMonth]);
           } else after = applyWorksheetMonths(state.months, [{ name: '', monthId: targetMonth, rows: currentRows, worksheet: table.worksheet }], currentCurrency);
         } else after = applyCsvImport(currentIsTrip ? state.months : addMissingCsvMonths(state.months, currentRows, currentCurrency), state.goals, currentRows).months;
         const diff = importDiff(state.months, after);
@@ -122,7 +123,7 @@ export function CsvImportSheet({ table, onClose, onImported, createBudget = fals
         if (state.months.some((month) => month.id === targetMonth && (month.categories.length > 0 || month.transactions.length > 0))) {
           if (planOnly) throw new Error(tr('{month} already has a budget.', { month: targetMonth }));
           const fromFile = createWorksheetBudget(currentRows, currentCurrency, table.worksheet, targetMonth).filter((month) => month.id === targetMonth);
-          state.updateState({ months: mergeBookMonths(state.months, fromFile, existingMode).months });
+          state.updateState({ months: rememberBillBudgets(mergeBookMonths(state.months, fromFile, existingMode).months, [targetMonth]) });
         } else {
           state.updateState({ months: applyWorksheetMonths(state.months, [{ name: '', monthId: targetMonth, rows: currentRows, worksheet: table.worksheet }], currentCurrency) });
         }
