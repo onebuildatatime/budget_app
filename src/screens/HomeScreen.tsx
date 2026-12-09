@@ -18,6 +18,7 @@ import { Screen, Button } from '../ui/primitives';
 import { MonthSwitcher } from '../ui/MonthSwitcher';
 import { BudgetPill } from '../ui/BudgetPill';
 import { useAttention } from './PlanView';
+import { ImportNextCard } from '../ui/ImportNextCard';
 import { appLocale } from '../logic/locale';
 import { tr, trn } from '../i18n';
 import { dailyPlan, everydayPace } from '../logic/daily';
@@ -135,6 +136,7 @@ export function HomeScreen({
         onOpenCategory={onOpenCategory}
         onPinCategory={togglePin}
         onEditBudget={onEditBudget}
+        notice={trip ? undefined : <ImportNextCard monthId={monthId} onImport={onImportCsv} />}
       />
     );
   }
@@ -195,6 +197,8 @@ export function HomeScreen({
         {top}
 
         <HomeHero layout={layout.hero === 'today' ? 'ring' : layout.hero} data={hero} />
+
+        {!trip && <ImportNextCard monthId={monthId} onImport={onImportCsv} />}
 
         {attention.length > 0 && onOpenPlan && !trip && (
           <Pressable

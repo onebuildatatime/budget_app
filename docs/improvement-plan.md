@@ -12,7 +12,7 @@ From the December 2026 review. One item at a time: each is built, tested, instal
 - [x] 5. **Import review.** Before anything is written: the payments that are new, the ones that change, and the ones that look like duplicates, by name and amount.
 - [x] 6. **Refunds reduce their category** instead of counting as income.
 - [x] 7. **Line budgets carried over, with your OK.** When a sheet doesn't split a category into lines and last month's lines had budgets for the same total, offer them.
-- [ ] 8. **"Import next month"** on Home near the month's end.
+- [x] 8. **"Import next month"** on Home near the month's end.
 
 ## Adding payments
 - [ ] 9. **Undo after saving a payment**, including what it added to a goal.

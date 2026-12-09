@@ -38,6 +38,7 @@ export function TodayHome({
   onOpenCategory,
   onPinCategory,
   onEditBudget,
+  notice,
 }: {
   month: MonthRecord;
   period: Period;
@@ -51,6 +52,8 @@ export function TodayHome({
   onOpenCategory: (categoryId: string) => void;
   onPinCategory?: (categoryId: string) => void;
   onEditBudget: () => void;
+  /** A card under the hero (importing next month). */
+  notice?: React.ReactNode;
 }) {
   const p = usePalette();
   const plan = dailyPlan(month, period);
@@ -165,6 +168,8 @@ export function TodayHome({
             {tr('Spend less today and tomorrow’s share goes up.')}
           </Text>
         </View>
+
+        {notice}
 
         {/* A forecast needs a few days of spending to mean anything. */}
         {plan.todayIndex >= 5 && <View style={[styles.card, styles.forecast, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
