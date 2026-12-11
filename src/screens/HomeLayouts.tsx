@@ -373,7 +373,8 @@ export function CategoryRows({
           </View>
           <View>
             {/* Spent exactly to plan (a bill paid, a saving made) is done, not a warning. */}
-            <ProgressBar ratio={s.ratio} color={extraSaved || Math.abs(s.ratio - 1) < 0.0005 ? p.positive : ahead ? p.warning : toneColor(p, s.ratio)} height={6} />
+            {/* Spent with no budget of its own: a full bar in a quiet colour, so the spending shows without looking like a warning. */}
+            <ProgressBar ratio={noBudget && s.spent > 0 ? 1 : s.ratio} color={noBudget && s.spent > 0 ? p.textTertiary : extraSaved || Math.abs(s.ratio - 1) < 0.0005 ? p.positive : ahead ? p.warning : toneColor(p, s.ratio)} height={6} />
             {layout.paceMarker && progress !== null && <View style={[styles.marker, { left: `${progress * 100}%`, backgroundColor: p.textSecondary, height: 12, top: -3 }]} />}
           </View>
           <View style={styles.between}>
