@@ -337,7 +337,7 @@ export function CategoryRows({
     const everyday = paceRatio ? paceRatio.get(s.category.id) ?? null : s.ratio;
     const ahead = layout.paceMarker && progress !== null && !over && everyday !== null && everyday > progress + 0.15;
     // Where this category ends the month at its current pace, when that's clearly over its budget.
-    const leftLabel = noBudget ? tr('No budget set yet') : extraSaved ? tr('{amount} extra saved', { amount: money(-s.left) }) : over ? tr('{amount} over', { amount: money(-s.left) }) : slightly ? tr('{amount} over', { amount: money(-s.left) }) : tr('{amount} left', { amount: money(s.left) });
+    const leftLabel = noBudget ? (s.spent > 0 ? tr('{amount} spent', { amount: money(s.spent) }) : tr('No budget set yet')) : extraSaved ? tr('{amount} extra saved', { amount: money(-s.left) }) : over ? tr('{amount} over', { amount: money(-s.left) }) : slightly ? tr('{amount} over', { amount: money(-s.left) }) : tr('{amount} left', { amount: money(s.left) });
     const tint = iconTints(p)[index % 3];
     return (
       <Pressable
@@ -377,7 +377,7 @@ export function CategoryRows({
             {layout.paceMarker && progress !== null && <View style={[styles.marker, { left: `${progress * 100}%`, backgroundColor: p.textSecondary, height: 12, top: -3 }]} />}
           </View>
           <View style={styles.between}>
-            <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{spent} of {planned}', { spent: money(s.spent), planned: money(s.category.planned) })}</Text>
+            <Text style={[t.caption, { color: p.textSecondary }]}>{noBudget && s.spent > 0 ? tr('No budget set yet') : tr('{spent} of {planned}', { spent: money(s.spent), planned: money(s.category.planned) })}</Text>
             {ahead ? (
               <Text style={[t.caption, { color: p.warning, fontWeight: '600' }]}>{tr('Ahead of pace')}</Text>
             ) : null}

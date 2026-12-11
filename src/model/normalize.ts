@@ -228,6 +228,7 @@ const normalizeTransaction = (value: unknown): Transaction | null => {
     note: typeof value.note === 'string' ? value.note : '',
     happenedAt,
     recurring: typeof value.recurring === 'boolean' ? value.recurring : false,
+    ...(typeof value.repaidAt === 'string' && value.repaidAt ? { repaidAt: value.repaidAt } : {}),
   };
 };
 

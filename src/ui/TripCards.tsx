@@ -1,13 +1,15 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { currency, type MonthRecord } from '../../budgetModel';
+import { currency, getMonthLabel, type MonthRecord } from '../../budgetModel';
 import { useActiveBook, useBudgetStore } from '../store/useBudgetStore';
 import { tripInsights } from '../logic/wrapUps';
 import { tripSpentHome, tripTotal } from '../logic/tripFund';
-import { fromDateKey, toDateKey } from '../logic/period';
+import { budgetMonthFor, formatTripRange, fromDateKey, toDateKey } from '../logic/period';
+import { addTripExtra, markRepaid, repayments, tripSummaries, type TripSummary } from '../logic/trips';
+import { useToast } from './Toast';
 import { appLocale } from '../logic/locale';
-import { tr } from '../i18n';
+import { tr, trn } from '../i18n';
 import { usePalette, type as t, space, type Palette } from './theme';
 import { ProgressBar } from './primitives';
 import { ChartCard } from '../screens/chartKit';
@@ -50,6 +52,140 @@ export function TripWrapCard() {
           {left >= 0
             ? tr('{amount} stays in {goal}.', { amount: currency(left, home), goal: goal.name })
             : tr('{amount} more than {goal} held came from elsewhere.', { amount: currency(-left, home), goal: goal.name })}
+        </Text>
+      )}
+      {goal && left < 0 && <TripExtra tripId={book.id} tripName={book.name} end={book.trip.end} amount={-left} home={home} />}
+    </View>
+  );
+}
+
+/**
+ * What a trip spent beyond its goal came out of the monthly budget: one tap records it in the month the trip ended
+ * (in its travel category), so that month shows what the trip really cost it.
+ */
+function TripExtra({ tripId, tripName, end, amount, home }: { tripId: string; tripName: string; end: string; amount: number; home: string }) {
+  const p = usePalette();
+  const books = useBooks();
+  const skip = useBudgetStore((s) => s.settings.tidySkip);
+  const monthly = books.find((b) => b.kind !== 'trip');
+  const monthId = budgetMonthFor(fromDateKey(end));
+  const key = `trip-extra:${tripId}`;
+  const name = getMonthLabel(monthId, appLocale());
+  if (!monthly || !monthly.months.some((m) => m.id === monthId)) return null;
+  if (skip?.includes(key)) return <Text style={[t.caption, { color: p.textSecondary }]}>{tr('Recorded in {month} of {budget}.', { month: name, budget: monthly.name })}</Text>;
+  const add = () => {
+    const s = useBudgetStore.getState();
+    const next = addTripExtra(monthly.months, monthId, { amount, tripName, day: end, label: tr('{trip}: beyond its goal', { trip: tripName }), newCategory: tr('Trips') });
+    if (!next) return;
+    s.setBudgetMonths(monthly.id, next);
+    s.updateSettings({ tidySkip: [...(s.settings.tidySkip ?? []), key].slice(-500) });
+    useToast.getState().show(tr('{amount} added to {month}', { amount: currency(amount, home), month: name }), 'success');
+  };
+  return (
+    <View style={{ gap: 2 }}>
+      <Text style={[t.caption, { color: p.textSecondary }]}>{tr('That came from your monthly money. Record it in {month} so the month shows it.', { month: name })}</Text>
+      <Pressable onPress={add} hitSlop={8} accessibilityRole="button" style={styles.action}>
+        <Text style={[t.bodyStrong, { color: p.accent }]}>{tr('Add {amount} to {month}', { amount: currency(amount, home), month: name })}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** What others paid for you on the trip ("Spent by others – to repay"): tick each off once it's paid back. */
+export function RepayCard() {
+  const p = usePalette();
+  const book = useActiveBook();
+  const months = useBudgetStore((s) => s.months);
+  if (book?.kind !== 'trip') return null;
+  const groups = repayments(months);
+  if (!groups.length) return null;
+  const code = book.currencyCode;
+  const fmt = (n: number) => currency(n, code);
+  const open = groups.reduce((s, g) => s + g.openTotal, 0);
+  const all = groups.flatMap((g) => [...g.open, ...g.repaid]).sort((a, b) => Number(!!a.repaidAt) - Number(!!b.repaidAt) || b.amount - a.amount);
+  const toggle = (id: string, repaid: boolean) => {
+    const s = useBudgetStore.getState();
+    s.setMonths(markRepaid(s.months, id, repaid ? null : toDateKey(new Date())));
+  };
+  return (
+    <View style={[styles.card, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
+      <View style={styles.head}>
+        <Feather name="repeat" size={16} color={p.accent} />
+        <Text style={[t.bodyStrong, { color: p.text, flex: 1 }]}>
+          {open > 0.005 ? tr('{amount} to pay back', { amount: fmt(open) }) : tr('All paid back')}
+        </Text>
+        {open <= 0.005 && <Feather name="check-circle" size={16} color={p.positive} />}
+      </View>
+      <Text style={[t.caption, { color: p.textSecondary }]}>{tr('What others paid for you. Tick each one off when you pay it back.')}</Text>
+      {all.slice(0, 8).map((x) => {
+        const repaid = !!x.repaidAt;
+        return (
+          <Pressable key={x.id} onPress={() => toggle(x.id, repaid)} accessibilityRole="checkbox" accessibilityState={{ checked: repaid }} style={({ pressed }) => [styles.row, { minHeight: 44, opacity: pressed ? 0.6 : 1 }]}>
+            <Feather name={repaid ? 'check-square' : 'square'} size={18} color={repaid ? p.positive : p.textSecondary} />
+            <Text style={[t.body, { color: repaid ? p.textSecondary : p.text, flex: 1, textDecorationLine: repaid ? 'line-through' : 'none' }]} numberOfLines={1}>
+              {x.note || x.subcategory || tr('Payment')}
+            </Text>
+            <Text style={[t.body, { color: repaid ? p.textSecondary : p.text }]}>{fmt(x.amount)}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * Trips side by side, in your own currency: what each cost and what a day of it cost. With `year`, only the trips
+ * of that year, with their total (the Year view); without, every trip (a trip's insights), `current` marked.
+ */
+export function TripsCard({ year, current, p }: { year?: number; current?: string; p: Palette }) {
+  const books = useBooks();
+  const all = tripSummaries(books);
+  const trips = year === undefined ? all : all.filter((x) => Number(x.start.slice(0, 4)) === year);
+  if (!trips.length || (year === undefined && trips.length < 2)) return null;
+  const home = books.find((b) => b.kind !== 'trip')?.currencyCode ?? books[0]?.currencyCode ?? 'EUR';
+  const fmt = (n: number) => currency(n, home);
+  const total = trips.reduce((s, x) => s + x.total, 0);
+  const dear = [...trips].sort((a, b) => b.perDay - a.perDay);
+  const takeaway =
+    year !== undefined
+      ? trn(trips.length, '{n} trip in {year}, {amount} in all.', '{n} trips in {year}, {amount} in all.', { year, amount: fmt(total) })
+      : tr('{name} cost the most a day: {amount}.', { name: dear[0].name, amount: fmt(dear[0].perDay) });
+  const max = Math.max(...trips.map((x) => x.perDay));
+  return (
+    <ChartCard
+      title={year !== undefined ? tr('Trips') : tr('Your trips')}
+      takeaway={takeaway}
+      caption={year !== undefined ? tr('Paid from their own trip budgets, on top of the months here.') : undefined}
+      summary={trips.map((x) => `${x.name} ${fmt(x.total)}, ${fmt(x.perDay)}`).join('; ')}
+      p={p}
+    >
+      <View style={{ gap: space.md }}>
+        {trips.map((x) => (
+          <TripRow key={x.id} trip={x} mine={x.id === current} ratio={max > 0 ? x.perDay / max : 0} fmt={fmt} p={p} />
+        ))}
+      </View>
+    </ChartCard>
+  );
+}
+
+function TripRow({ trip, mine, ratio, fmt, p }: { trip: TripSummary; mine: boolean; ratio: number; fmt: (n: number) => string; p: Palette }) {
+  const over = trip.budget > 0 && trip.total > trip.budget + 0.5;
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={styles.row}>
+        <Text style={[t.bodyStrong, { color: mine ? p.accent : p.text, flex: 1 }]} numberOfLines={1}>{trip.name}</Text>
+        <Text style={[t.bodyStrong, { color: p.text }]}>{fmt(trip.total)}</Text>
+      </View>
+      <ProgressBar ratio={ratio} color={mine ? p.accent : p.textTertiary} />
+      <View style={styles.row}>
+        <Text style={[t.caption, { color: p.textSecondary, flex: 1 }]} numberOfLines={1}>
+          {formatTripRange({ start: trip.start, end: trip.end })} · {trn(trip.days, '{n} day', '{n} days')}
+        </Text>
+        <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{amount} a day', { amount: fmt(trip.perDay) })}</Text>
+      </View>
+      {trip.budget > 0 && (
+        <Text style={[t.caption, { color: over ? p.negative : p.positive }]}>
+          {over ? tr('{amount} over its budget', { amount: fmt(trip.total - trip.budget) }) : tr('Within its budget')}
         </Text>
       )}
     </View>
@@ -154,4 +290,5 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 9, height: 9, borderRadius: 5 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  action: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
 });

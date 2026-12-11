@@ -61,7 +61,8 @@ test('bank exports with a time after the date import by day', () => {
 });
 
 // Words laid out like a budget PDF export: date at x=40, name 120, detail 224, numbers 325/384/444.
-function pdf(): PdfWord[] {
+type Put = (page: number, y: number, x: number, text: string) => void;
+function pdf(extra?: (put: Put, amounts: (page: number, y: number, a: string, b: string, c: string) => void) => void): PdfWord[] {
   const words: PdfWord[] = [];
   const put = (page: number, y: number, x: number, text: string) =>
     text.split(' ').forEach((word, i) => words.push([page, x + i * 30, y, x + i * 30 + 25, word]));
@@ -83,6 +84,7 @@ function pdf(): PdfWord[] {
   put(0, 272, 120, 'household');
   put(0, 290, 40, '09/03/2025'); put(0, 290, 120, 'Phone and'); amounts(0, 290, '150.00', '150.00', '0.00');
   put(0, 290, 525, 'total'); put(0, 302, 525, '31.80');
+  extra?.(put, amounts);
   put(0, 421, 222, 'iSaveMoneyGo');
   put(0, 820, 35, 'From 01/02/2026');
   put(1, 15, 35, 'Generated from iSaveMoney App');
@@ -103,6 +105,17 @@ test('budget PDFs are rebuilt into worksheet rows from word positions', () => {
     ['09/01/2025', '60', 'Expense', 'Shared household and living', 'Shared household', 'Groceries'],
     ['09/03/2025', '150', 'Expense', 'Shared household and living', 'Phone and internet', ''],
   ]);
+});
+
+test("a wide gap inside a category's name isn't taken for the detail column", () => {
+  const rows = pdfWorksheetRows(pdf((put, amounts) => {
+    // "Spent by" … "- to repay": the category's name has a wide gap of its own.
+    put(1, 46, 120, 'Spent by'); put(1, 46, 190, '- to repay'); amounts(1, 46, '6.00', '0.00', '-6.00');
+    put(1, 53, 40, '09/05/2025'); put(1, 53, 120, 'Decathlon Slippers for rain'); amounts(1, 53, '6.00', '6.00', '0.00');
+  }))!;
+  const decathlon = rows.find((r) => r[0] === '09/05/2025')!;
+  assert.deepEqual(decathlon.slice(1, 3), ['Decathlon Slippers for rain', ''], 'the whole name, no made-up detail');
+  assert.deepEqual(rows.find((r) => r[0] === '09/01/2025')!.slice(1, 3), ['Shared household', 'Groceries'], 'a real detail column is still found');
 });
 
 test('PDFs without budget tables are not mistaken for worksheets', () => {

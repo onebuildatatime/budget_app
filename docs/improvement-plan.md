@@ -48,3 +48,10 @@ The app should answer three questions without effort: *how much is left this mon
 - [x] 29. **Trip wrap-up:** when the trip ends, one screen: spent against the budget, by category, and what's left stays in the goal (or what came from elsewhere).
 - [x] 30. **Trip insights:** in Insights › Month for a trip: what was paid before you left, during and after; the cost of a day there against the budget's; the biggest day and payment; where the money went; the total in your own currency for trips abroad.
 - [x] 31. **Trip sheets import as trips:** a sheet titled as a trip, or covering three weeks or less, becomes a trip budget with its dates, paid from a goal if you pick one.
+- [x] 32. **What a trip took beyond its goal:** the trip wrap-up offers "Add €312.67 to May": the overspend goes into that month's travel category (or a new "Trips" one), so the month shows what the trip really cost it.
+- [x] 33. **Paying back:** for "Spent by others – to repay", a card lists what others paid for you; tick each off when it's paid back.
+- [x] 34. **Your trips side by side:** in a trip's Insights, every trip with its cost and its cost a day ("Côte d'Ivoire cost the most a day: €201").
+- [x] 35. **Plan a trip from past ones:** a new trip suggests a budget from what your past trips cost a day, for its number of days.
+- [x] 36. **Trips in the Year view:** the year's trips with their total, on top of the monthly spending.
+- [x] 37. **Importing a trip again updates it:** a trip sheet whose name or dates match a trip you have replaces that trip's categories and payments instead of adding a second one.
+- [x] 38. **Trip PDFs keep whole names:** a wide gap in a category's name ("Spent by others - to repay") is no longer taken for the detail column, which had split names like "Decathlon Slippers" into a made-up line.

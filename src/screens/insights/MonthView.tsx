@@ -1,10 +1,10 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { monthStory } from '../../logic/story';
 import { MonthSignature } from '../LookCharts';
-import { TripInsightsCard, useTripHomeTotal } from '../../ui/TripCards';
+import { TripInsightsCard, TripsCard, useTripHomeTotal } from '../../ui/TripCards';
 import { View, Text, ScrollView, Pressable, TextInput } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { useBudgetStore } from '../../store/useBudgetStore';
+import { useActiveBook, useBudgetStore } from '../../store/useBudgetStore';
 import { addMonths, currency, getMonthLabel, getTotalPlanned, getTotalSpent, sortTransactions, type Transaction } from '../../../budgetModel';
 import { formatTripRange, monthPeriod, tripPeriod } from '../../logic/period';
 import { categoryChanges, categoryShares, dailyTotals } from '../../logic/trends';
@@ -45,6 +45,7 @@ export function MonthView({
   const [filter, setFilter] = useState<string | null>(null);
   const [sort, setSort] = useState<'recent' | 'highest'>('recent');
   const month = months.find((m) => m.id === monthId);
+  const activeBook = useActiveBook();
   const previous = trip ? undefined : months.find((m) => m.id === addMonths(monthId, -1));
   const money = useCallback((n: number) => currency(n, currencyCode), [currencyCode]);
   // The month's figures, worked out once per change of data rather than on every keystroke in search.
@@ -140,6 +141,7 @@ export function MonthView({
 
       {!trip && <MonthSignature month={month} months={months} p={p} money={money} />}
       {trip && <TripInsightsCard months={months} dates={trip} p={p} homeTotal={homeTotal} />}
+      {trip && <TripsCard current={activeBook?.id} p={p} />}
 
       {shares.length > 0 && (
         <>

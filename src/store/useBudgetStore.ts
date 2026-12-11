@@ -14,6 +14,7 @@ import {
   getBookMonths,
   loadBooks,
   removeBook,
+  setBookMonths,
   switchBook,
   type BudgetBook,
   type BudgetKind,
@@ -108,6 +109,8 @@ interface BudgetState extends BudgetAppState {
     patch: { name: string; currencyCode: string; trip?: TripDates; conversion?: Conversion | null; goalId?: string | null },
   ) => void;
   deleteBudget: (id: string) => void;
+  /** Replaces a budget's months, open or not. */
+  setBudgetMonths: (id: string, months: MonthRecord[]) => void;
   /** Replaces the budgets with a single first budget (onboarding). Goals and accounts are kept unless `accounts` has some. */
   startWith: (book: NewBook, accounts: BankAccount[]) => void;
   restoreBackup: (data: BackupData) => void;
@@ -159,6 +162,8 @@ export const useBudgetStore = create<BudgetState>()(
             ...(id === state.activeBudgetId ? { preferences: { ...state.preferences, currencyCode } } : {}),
             updatedAt: Date.now(),
           })),
+
+        setBudgetMonths: (id, months) => set((state) => ({ ...setBookMonths(state, id, months), updatedAt: Date.now() })),
 
         deleteBudget: (id) => {
           const state = get();

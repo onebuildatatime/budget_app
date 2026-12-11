@@ -38,6 +38,10 @@ export const getBookCurrency = (state: Pick<BooksState, 'activeBudgetId' | 'pref
 export const materializeBooks = (state: BooksState): BudgetBook[] =>
   state.budgets.map((b) => ({ ...b, months: getBookMonths(state, b), currencyCode: getBookCurrency(state, b) }));
 
+/** Sets one budget's months, wherever they live (the open budget's are in the store's top level). */
+export const setBookMonths = (state: Pick<BooksState, 'budgets' | 'activeBudgetId'>, id: string, months: MonthRecord[]): Partial<BooksState> =>
+  id === state.activeBudgetId ? { months } : { budgets: state.budgets.map((b) => (b.id === id ? { ...b, months } : b)) };
+
 export function switchBook(state: BooksState, id: string): Partial<BooksState> | null {
   const target = state.budgets.find((b) => b.id === id);
   if (!target || id === state.activeBudgetId) return null;

@@ -14,6 +14,7 @@ import { SectionLabel, ProgressBar } from '../../ui/primitives';
 import { Sheet } from '../../ui/Sheet';
 import type { CategoryYear, YearFlow } from '../../logic/yearInsights';
 import { tr, trn } from '../../i18n';
+import { TripsCard } from '../../ui/TripCards';
 import { styles } from './styles';
 import { Story, yearLine, Stat, Pattern } from './shared';
 
@@ -66,6 +67,7 @@ export function YearView({ year, onYear, onOpenMonth, p }: { year: number; onYea
       </View>
 
       <YearSignature year={year} months={months} categories={categories} allMonths={allMonths} p={p} money={money} onMonth={onOpenMonth} />
+      <TripsCard year={year} p={p} />
 
       {categories.length > 0 && (
         <>

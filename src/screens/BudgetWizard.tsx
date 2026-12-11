@@ -1,4 +1,6 @@
 import { TripGoalPicker } from '../ui/TripGoalPicker';
+import { useBooks } from '../ui/useGoalMoney';
+import { tripSummaries, usualDayCost } from '../logic/trips';
 import React, { useMemo, useState, type ReactNode } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -23,7 +25,7 @@ import {
 } from '../budgetTemplate';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { copyMonth } from '../logic/rollover';
-import { formatTripRange, tripLength } from '../logic/period';
+import { formatTripRange, toDateKey, tripLength } from '../logic/period';
 import type { BudgetKind, Conversion, TripDates } from '../logic/books';
 import { ConversionField, parseRate } from '../ui/ConversionField';
 import { usePalette, type as t, space } from '../ui/theme';
@@ -98,6 +100,13 @@ export function BudgetWizard({
 
   const value = toAmount(amount);
   const tripDates: TripDates | null = trip.start && trip.end ? { start: trip.start, end: trip.end } : null;
+  // What a day of your past trips cost, to suggest this one's budget.
+  const books = useBooks();
+  const dayCost = useMemo(() => usualDayCost(tripSummaries(books), toDateKey(new Date())), [books]);
+  const homeToTrip = currencyCode === defaultCurrency ? 1 : convert && parseRate(rate) > 0 ? 1 / parseRate(rate) : 0;
+  const suggestion = kind === 'trip' && tripDates && dayCost && homeToTrip > 0
+    ? { perDay: dayCost.average * homeToTrip, total: Math.round(dayCost.average * homeToTrip * tripLength(tripDates)), days: tripLength(tripDates) }
+    : null;
   const currencies = featuredCurrencyCodes.includes(currencyCode)
     ? featuredCurrencyCodes
     : [currencyCode, ...featuredCurrencyCodes];
@@ -410,6 +419,18 @@ export function BudgetWizard({
                 style={[t.number, styles.amountInput, { color: p.text }]}
               />
             </View>
+            {suggestion && dayCost && (
+              <View style={{ marginTop: space.sm, gap: 2 }}>
+                <Text style={[t.caption, { color: p.textSecondary }]}>
+                  {dayCost.trips > 1 && dayCost.high - dayCost.low >= 1
+                    ? tr('Your trips cost {low} to {high} a day, about {amount} on average.', { low: currency(dayCost.low * homeToTrip, currencyCode), high: currency(dayCost.high * homeToTrip, currencyCode), amount: currency(suggestion.perDay, currencyCode) })
+                    : tr('Your last trip cost about {amount} a day.', { amount: currency(suggestion.perDay, currencyCode) })}
+                </Text>
+                <Pressable onPress={() => setAmount(String(suggestion.total))} hitSlop={8} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
+                  <Text style={[t.bodyStrong, { color: p.accent }]}>{trn(suggestion.days, 'Use {amount} for {n} day', 'Use {amount} for {n} days', { amount: currency(suggestion.total, currencyCode) })}</Text>
+                </Pressable>
+              </View>
+            )}
             {kind === 'monthly' && (
               <Text style={[t.caption, { color: p.textSecondary, marginTop: space.sm }]}>
                 {tr('What lands in your account each month after tax. Starts in {month}.', { month: getMonthLabel(monthId, appLocale()) })}

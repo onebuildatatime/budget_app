@@ -107,6 +107,8 @@ export type Transaction = {
   importId?: string;
   /** The imported row: source file, location, original text and values, review status. */
   raw?: ImportRaw;
+  /** Paid back on this day (YYYY-MM-DD): for what someone else paid for you. */
+  repaidAt?: string;
 };
 
 export type Goal = {

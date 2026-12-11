@@ -64,7 +64,8 @@ export function pdfWorksheetRows(words: PdfWord[]): string[][] | null {
       if (w[1] >= expenseNumberX) return;
       if (i > 0 && DATE.test(line[i - 1][4])) nameStarts.push(w[1]);
       else if (i === 0 && w[1] > dateX + 10 && line.some((n) => n[1] >= expenseNumberX && NUMBER.test(n[4]))) nameStarts.push(w[1]);
-      else if (i > 0 && w[1] - line[i - 1][3] > 8) afterGap.push(w[1]);
+      // Only payment rows: a category's name can have wide gaps of its own ("Spent by others - to repay").
+      else if (i > 0 && w[1] - line[i - 1][3] > 8 && DATE.test(line[0][4])) afterGap.push(w[1]);
     });
   }
   const nameX = (mode(nameStarts) ?? expenseNumberX) - 2;
