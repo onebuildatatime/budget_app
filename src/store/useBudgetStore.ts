@@ -63,6 +63,8 @@ export type AppSettings = {
   /** Group categories as needs, wants and savings (the editor, the category sheet, the year's split). Off: each
    *  budget's own categories, in their own order, as imported. */
   showBuckets?: boolean;
+  /** Lines of a monthly budget you put in or took out of Trips, by line name (lower case); see logic/trips. */
+  tripLines?: Record<string, boolean>;
   /** The look and feel picked in Appearance. Per device. */
   look: LookId;
   /** iCloud sync between this user's devices. Per device: never included in backups. */

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEmptyMonth, type Category, type MonthRecord, type Transaction } from '../budgetModel';
 import type { BudgetBook } from '../src/logic/books';
-import { addTripExtra, isRepayCategory, markRepaid, repayments, tripSummaries, tripsInYear, usualDayCost } from '../src/logic/trips';
+import { addTripExtra, isRepayCategory, isTripLine, lineTrips, markRepaid, repayments, tripSummaries, tripsInYear, usualDayCost } from '../src/logic/trips';
 
 const cat = (id: string, name: string, planned = 0) => ({ id, name, planned, subcategories: [], bucket: 'wants', themeId: 'citrus', recurring: false }) as Category;
 const tx = (id: string, categoryId: string, amount: number, day = '2026-05-15'): Transaction => ({ id, kind: 'expense', categoryId, amount, note: id, happenedAt: `${day}T12:00:00.000Z`, recurring: false });
@@ -55,4 +55,30 @@ test("a trip's overspend goes into the month's travel category, or a new one", (
   const withNew = addTripExtra(plain, '2026-05', extra)!;
   assert.deepEqual(withNew[0].categories.map((c) => c.name), ['Food', 'Trips']);
   assert.equal(addTripExtra(plain, '2026-06', extra), null, 'no such month');
+});
+
+test('trips kept as lines of a monthly budget: named like a trip, with their days, kin lines and choices', () => {
+  const p = (id: string, cat: string, line: string, amount: number, day: string, note = id): Transaction => ({ ...tx(id, cat, amount, day), subcategory: line, note });
+  const nov = month('2026-11', [{ ...cat('pe', 'Planned Expenses', 700), subcategoryBudgets: { 'SPA Getaway': 450 } }, cat('ls', 'Lifestyle', 425)], [
+    p('air', 'pe', 'SPA Getaway', 200, '2026-11-01'),
+    p('train', 'pe', 'SPA Getaway', 21.8, '2026-11-05'),
+    p('food', 'pe', 'SPA Getaway', 13.69, '2026-11-12'),
+    p('bus', 'pe', 'SPA Getaway', 2.8, '2026-11-13'),
+    p('coffee', 'pe', 'SPA Getaway', 5, '2026-11-11'),
+    p('moved', 'pe', 'SPA Getaway', 148.26, '2026-11-13', 'Moved to pocket for next getaway'),
+    p('fund', 'pe', 'India trip fund', 250, '2026-11-01'),
+    p('aside', 'pe', 'Future Getaways', 50, '2026-11-01'),
+    p('b1', 'ls', 'Bulskampveld Trip group', 28.2, '2026-10-25'),
+    p('b2', 'ls', 'Bulskampveld', 9.2, '2026-10-24'),
+    p('eat', 'ls', 'Eating Out', 19.3, '2026-11-16'),
+  ]);
+  const trips = lineTrips([nov]);
+  assert.deepEqual(trips.map((x) => [x.name, x.from, x.start, x.end, x.days, x.total, x.budget]), [
+    ['SPA Getaway', 'Planned Expenses', '2026-11-11', '2026-11-13', 3, 243.29, 450],
+    ['Bulskampveld Trip group', 'Lifestyle', '2026-10-24', '2026-10-25', 2, 37.4, 0],
+  ], 'money moved aside, trip funds and set-asides on the 1st are not trips; booked-ahead payments count but not as days');
+  assert.ok(isTripLine('Eating Out', { 'eating out': true }), 'a line you put in Trips');
+  assert.deepEqual(lineTrips([nov], { 'spa getaway': false }).map((x) => x.name), ['Bulskampveld Trip group'], 'or took out');
+  const withLines = tripSummaries(books, {});
+  assert.equal(withLines.length, tripSummaries(books).length, 'monthly lines only with choices given');
 });

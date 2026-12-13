@@ -55,3 +55,4 @@ The app should answer three questions without effort: *how much is left this mon
 - [x] 36. **Trips in the Year view:** the year's trips with their total, on top of the monthly spending.
 - [x] 37. **Importing a trip again updates it:** a trip sheet whose name or dates match a trip you have replaces that trip's categories and payments instead of adding a second one.
 - [x] 38. **Trip PDFs keep whole names:** a wide gap in a category's name ("Spent by others - to repay") is no longer taken for the detail column, which had split names like "Decathlon Slippers" into a made-up line.
+- [x] 39. **Trips kept in a month:** lines of a monthly budget named like a trip ("SPA Getaway", "Autumn Escape") show in Trips (a trip's Insights, the Year view, the new-trip suggestion) with their days, cost and cost a day, without moving any payment. Trip funds and money put aside aren't trips; each line has a "Show in Trips" switch.

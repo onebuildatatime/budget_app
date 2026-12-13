@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { isOver, isSavingsCategory } from '../logic/over';
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { useBudgetStore } from '../store/useBudgetStore';
+import { useActiveBook, useBudgetStore } from '../store/useBudgetStore';
+import { isTripLine, lineKey } from '../logic/trips';
 import { budgetMonthFor } from '../logic/period';
 import { addMonths, createId, currency, inferThemeId, sortTransactions, transactionLabel, type Category, type Goal, type Transaction } from '../../budgetModel';
 import { relinkGoals, withoutTransaction } from '../logic/goals';
@@ -44,6 +45,24 @@ export function CategoryScreen({
   const p = usePalette();
   const months = useBudgetStore((s) => s.months);
   const goals = useBudgetStore((s) => s.goals);
+  const tripChoices = useBudgetStore((s) => s.settings.tripLines);
+  const inTripBook = useActiveBook()?.kind === 'trip';
+  /** "Show in Trips" for a line of a monthly budget: a trip kept in the month (see logic/trips). */
+  const tripSwitch = (line: string) => {
+    if (inTripBook) return null;
+    const on = isTripLine(line, tripChoices ?? {});
+    const flip = () => {
+      const s = useBudgetStore.getState();
+      s.updateSettings({ tripLines: { ...(s.settings.tripLines ?? {}), [lineKey(line)]: !on } });
+      useToast.getState().show(on ? tr('{name} taken out of Trips', { name: line }) : tr('{name} shown in Trips', { name: line }), 'success');
+    };
+    return (
+      <Pressable onPress={flip} hitSlop={8} style={styles.inlineLink} accessibilityRole="switch" accessibilityState={{ checked: on }}>
+        <Feather name="map-pin" size={14} color={on ? p.accent : p.textTertiary} />
+        <Text style={[t.caption, { color: on ? p.accent : p.textTertiary }]}>{on ? tr('Shown in Trips') : tr('Show in Trips')}</Text>
+      </Pressable>
+    );
+  };
   const updateState = useBudgetStore((s) => s.updateState);
   const currencyCode = useBudgetStore((s) => s.preferences.currencyCode);
   const month = months.find((m) => m.id === monthId);
@@ -493,6 +512,7 @@ export function CategoryScreen({
                     />
                   </View>
                   {goalLink({ sub: g.name }, linked, g.name, g.budget || g.spent)}
+                  {tripSwitch(g.name)}
                   {g.items.map((tx) => (
                     <SwipeToDelete key={tx.id} onDelete={() => deleteTransaction(tx)} radius={10} background={p.bg}>
                       <CompactRow tx={tx} money={money} p={p} onPress={() => onEditTransaction(tx)} />

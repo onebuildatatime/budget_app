@@ -6,14 +6,14 @@ import { useActiveBook, useBudgetStore } from '../store/useBudgetStore';
 import { tripInsights } from '../logic/wrapUps';
 import { tripSpentHome, tripTotal } from '../logic/tripFund';
 import { budgetMonthFor, formatTripRange, fromDateKey, toDateKey } from '../logic/period';
-import { addTripExtra, markRepaid, repayments, tripSummaries, type TripSummary } from '../logic/trips';
+import { addTripExtra, markRepaid, repayments, type TripSummary } from '../logic/trips';
 import { useToast } from './Toast';
 import { appLocale } from '../logic/locale';
 import { tr, trn } from '../i18n';
 import { usePalette, type as t, space, type Palette } from './theme';
 import { ProgressBar } from './primitives';
 import { ChartCard } from '../screens/chartKit';
-import { useBooks, useGoalMoney } from './useGoalMoney';
+import { useBooks, useGoalMoney, useTripSummaries } from './useGoalMoney';
 
 const dayName = (key: string) => fromDateKey(key).toLocaleDateString(appLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -139,7 +139,7 @@ export function RepayCard() {
  */
 export function TripsCard({ year, current, p }: { year?: number; current?: string; p: Palette }) {
   const books = useBooks();
-  const all = tripSummaries(books);
+  const all = useTripSummaries();
   const trips = year === undefined ? all : all.filter((x) => Number(x.start.slice(0, 4)) === year);
   if (!trips.length || (year === undefined && trips.length < 2)) return null;
   const home = books.find((b) => b.kind !== 'trip')?.currencyCode ?? books[0]?.currencyCode ?? 'EUR';
@@ -155,7 +155,7 @@ export function TripsCard({ year, current, p }: { year?: number; current?: strin
     <ChartCard
       title={year !== undefined ? tr('Trips') : tr('Your trips')}
       takeaway={takeaway}
-      caption={year !== undefined ? tr('Paid from their own trip budgets, on top of the months here.') : undefined}
+      caption={year !== undefined ? (trips.some((x) => x.from) ? tr('Trip budgets come on top of the months here; trips kept in a month are already part of it.') : tr('Paid from their own trip budgets, on top of the months here.')) : undefined}
       summary={trips.map((x) => `${x.name} ${fmt(x.total)}, ${fmt(x.perDay)}`).join('; ')}
       p={p}
     >
@@ -179,7 +179,7 @@ function TripRow({ trip, mine, ratio, fmt, p }: { trip: TripSummary; mine: boole
       <ProgressBar ratio={ratio} color={mine ? p.accent : p.textTertiary} />
       <View style={styles.row}>
         <Text style={[t.caption, { color: p.textSecondary, flex: 1 }]} numberOfLines={1}>
-          {formatTripRange({ start: trip.start, end: trip.end })} · {trn(trip.days, '{n} day', '{n} days')}
+          {[trip.from, formatTripRange({ start: trip.start, end: trip.end }), trn(trip.days, '{n} day', '{n} days')].filter(Boolean).join(' · ')}
         </Text>
         <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{amount} a day', { amount: fmt(trip.perDay) })}</Text>
       </View>

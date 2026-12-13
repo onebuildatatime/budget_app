@@ -1,6 +1,6 @@
 import { TripGoalPicker } from '../ui/TripGoalPicker';
-import { useBooks } from '../ui/useGoalMoney';
-import { tripSummaries, usualDayCost } from '../logic/trips';
+import { useTripSummaries } from '../ui/useGoalMoney';
+import { usualDayCost } from '../logic/trips';
 import React, { useMemo, useState, type ReactNode } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -101,8 +101,8 @@ export function BudgetWizard({
   const value = toAmount(amount);
   const tripDates: TripDates | null = trip.start && trip.end ? { start: trip.start, end: trip.end } : null;
   // What a day of your past trips cost, to suggest this one's budget.
-  const books = useBooks();
-  const dayCost = useMemo(() => usualDayCost(tripSummaries(books), toDateKey(new Date())), [books]);
+  const trips = useTripSummaries();
+  const dayCost = useMemo(() => usualDayCost(trips, toDateKey(new Date())), [trips]);
   const homeToTrip = currencyCode === defaultCurrency ? 1 : convert && parseRate(rate) > 0 ? 1 / parseRate(rate) : 0;
   const suggestion = kind === 'trip' && tripDates && dayCost && homeToTrip > 0
     ? { perDay: dayCost.average * homeToTrip, total: Math.round(dayCost.average * homeToTrip * tripLength(tripDates)), days: tripLength(tripDates) }

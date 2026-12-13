@@ -20,11 +20,17 @@ export type TripSummary = {
   budget: number;
   /** What a day of it cost, all in (tickets and stays booked ahead included). */
   perDay: number;
+  /** A trip kept as a line of a monthly budget: that line's category. */
+  from?: string;
 };
 
-/** Every trip that has spending, newest first, in the home currency. */
-export function tripSummaries(books: BudgetBook[]): TripSummary[] {
-  return books
+/**
+ * Every trip that has spending, newest first, in the home currency: trip budgets, and, with `lineChoices`, trips
+ * kept as lines of the monthly budget (see `lineTrips`).
+ */
+export function tripSummaries(books: BudgetBook[], lineChoices?: Record<string, boolean>): TripSummary[] {
+  const lines = lineChoices ? books.filter((b) => b.kind !== 'trip').flatMap((b) => lineTrips(b.months, lineChoices)) : [];
+  return [...lines, ...books
     .filter((b): b is BudgetBook & { trip: NonNullable<BudgetBook['trip']> } => b.kind === 'trip' && !!b.trip)
     .map((b) => {
       const days = Math.max(1, dayCount(b.trip.start, b.trip.end));
@@ -33,8 +39,88 @@ export function tripSummaries(books: BudgetBook[]): TripSummary[] {
       const budget = r2(b.conversion ? ownBudget * b.conversion.rate : ownBudget);
       return { id: b.id, name: b.name, start: b.trip.start, end: b.trip.end, days, total, budget, perDay: r2(total / days) };
     })
-    .filter((x) => x.total > 0)
+    .filter((x) => x.total > 0)]
     .sort((a, b) => b.start.localeCompare(a.start));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Trips kept as lines of a monthly budget ("SPA Getaway" in Planned Expenses)
+
+const TRIP_LINE = /\b(trips?|getaways?|escapes?|vacations?|holidays?|weekend away)\b/i;
+/** A line saving for trips ("India trip fund", "Travel Fund") is not a trip. */
+const FUND_LINE = /\b(funds?|savings?|pot)\b/i;
+/** Money moved aside ("Moved to pocket for next getaway") isn't spent on the trip. */
+const MOVED = /\bmoved to\b|\bto (my |the )?pocket\b|\btransfer(red)? to\b/i;
+
+export const lineKey = (line: string) => line.trim().toLowerCase();
+/** Whether a monthly line is a trip: its name says so, unless you chose otherwise in `choices`. */
+export const isTripLine = (line: string, choices: Record<string, boolean> = {}) =>
+  choices[lineKey(line)] ?? (TRIP_LINE.test(line) && !FUND_LINE.test(line));
+
+const firstWord = (s: string) => lineKey(s).split(/[\s:,-]+/)[0] ?? '';
+const day = (x: Transaction) => x.happenedAt.slice(0, 10);
+const gapDays = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+
+/**
+ * Trips kept as lines of a monthly budget. A line is one when `isTripLine` says so; lines of the same category
+ * starting with the same word, paid within a few days of it ("Bulskampveld" beside "Bulskampveld Trip …"), join
+ * it. Its days are the last run of payments close together; what was paid earlier was booked ahead.
+ */
+export function lineTrips(months: MonthRecord[], choices: Record<string, boolean> = {}): TripSummary[] {
+  type Pay = { x: Transaction; category: string; line: string; month: MonthRecord };
+  const pays: Pay[] = months.flatMap((m) =>
+    m.transactions
+      .filter((x) => x.kind !== 'income' && x.subcategory && x.amount !== 0 && !MOVED.test(x.note ?? ''))
+      .map((x) => ({ x, category: m.categories.find((c) => c.id === x.categoryId)?.name ?? '', line: x.subcategory!, month: m })),
+  );
+  const groups = new Map<string, Pay[]>();
+  for (const pay of pays) {
+    if (!isTripLine(pay.line, choices)) continue;
+    const k = `${lineKey(pay.category)}/${lineKey(pay.line)}`;
+    groups.set(k, [...(groups.get(k) ?? []), pay]);
+  }
+  const out: TripSummary[] = [];
+  const used = new Set<Transaction>();
+  for (const [k, group] of groups) {
+    // The same line in far-apart months is a new trip each time.
+    const sorted = [...group].sort((a, b) => day(a.x).localeCompare(day(b.x)));
+    const runs: Pay[][] = [];
+    for (const pay of sorted) {
+      const run = runs.at(-1);
+      if (run && gapDays(day(run.at(-1)!.x), day(pay.x)) <= 20) run.push(pay);
+      else runs.push([pay]);
+    }
+    for (const run of runs) {
+      // Only paid on the 1st: money put aside for trips ("Future Getaways" €50 a month), not a trip.
+      if (run.every((p) => day(p.x).endsWith('-01'))) continue;
+      const days = run.map((p) => day(p.x));
+      let end = days.at(-1)!;
+      let start = end;
+      for (let i = days.length - 2; i >= 0 && gapDays(days[i], start) <= 2; i--) start = days[i];
+      // Kin lines: same category, same first word, paid around the trip.
+      const head = firstWord(run[0].line);
+      const kin = head.length >= 4
+        ? pays.filter((p) => !run.includes(p) && !isTripLine(p.line, choices) && choices[lineKey(p.line)] !== false && lineKey(p.category) === lineKey(run[0].category) && firstWord(p.line) === head && gapDays(day(p.x), start) <= 3 && gapDays(end, day(p.x)) <= 3)
+        : [];
+      const all = [...run, ...kin].filter((p) => !used.has(p.x));
+      all.forEach((p) => used.add(p.x));
+      for (const p of kin) {
+        if (day(p.x) < start) start = day(p.x);
+        if (day(p.x) > end) end = day(p.x);
+      }
+      const total = r2(all.reduce((s, p) => s + p.x.amount, 0));
+      if (total <= 0) continue;
+      const budgetMonths = new Set(all.map((p) => p.month));
+      const budget = r2([...budgetMonths].reduce((s, m) => {
+        const c = m.categories.find((c) => lineKey(c.name) === lineKey(run[0].category));
+        const own = Object.entries(c?.subcategoryBudgets ?? {}).find(([n]) => lineKey(n) === lineKey(run[0].line))?.[1];
+        return s + (own ?? 0);
+      }, 0));
+      const n = Math.max(1, gapDays(start, end) + 1);
+      out.push({ id: `line:${k}:${start}`, name: run[0].line, start, end, days: n, total, budget, perDay: r2(total / n), from: run[0].category });
+    }
+  }
+  return out;
 }
 
 /** The trips that started in `year`. */

@@ -3,6 +3,14 @@ import type { Goal } from '../../budgetModel';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { materializeBooks, type BudgetBook } from '../logic/books';
 import { goalLeft, tripsPaidFrom } from '../logic/tripFund';
+import { tripSummaries, type TripSummary } from '../logic/trips';
+
+/** Every trip, newest first: trip budgets and trips kept as lines of the monthly budget. */
+export function useTripSummaries(): TripSummary[] {
+  const books = useBooks();
+  const choices = useBudgetStore((s) => s.settings.tripLines);
+  return useMemo(() => tripSummaries(books, choices ?? {}), [books, choices]);
+}
 
 /** Every budget with its real months (the open one's live in the store's top level). */
 export function useBooks(): BudgetBook[] {
