@@ -56,3 +56,8 @@ The app should answer three questions without effort: *how much is left this mon
 - [x] 37. **Importing a trip again updates it:** a trip sheet whose name or dates match a trip you have replaces that trip's categories and payments instead of adding a second one.
 - [x] 38. **Trip PDFs keep whole names:** a wide gap in a category's name ("Spent by others - to repay") is no longer taken for the detail column, which had split names like "Decathlon Slippers" into a made-up line.
 - [x] 39. **Trips kept in a month:** lines of a monthly budget named like a trip ("SPA Getaway", "Autumn Escape") show in Trips (a trip's Insights, the Year view, the new-trip suggestion) with their days, cost and cost a day, without moving any payment. Trip funds and money put aside aren't trips; each line has a "Show in Trips" switch.
+
+## The year, goals and trips
+- [x] 40. **Your year in review:** at the top of the Year view, the year in plain facts: spent against plan, saved, the best and hardest month, where most of it went, what went over most often, trips (put aside against spent) and goals. From mid-December to mid-January, Home offers it.
+- [x] 41. **Lines linked to their goals:** lines named like a goal ("India trip fund") and not linked are offered on Goals; one tap links them from this month on, so each month's saving reaches its goal. Money already in the goals stays as it is.
+- [x] 42. **Clearer trips:** the year's trips as twelve months with a dot where each trip happened (bigger for dearer ones); each trip's bar shows what it cost, with a suitcase for trip budgets and a pin for trips kept in a month.

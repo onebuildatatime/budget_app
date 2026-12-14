@@ -150,7 +150,7 @@ export function TripsCard({ year, current, p }: { year?: number; current?: strin
     year !== undefined
       ? trn(trips.length, '{n} trip in {year}, {amount} in all.', '{n} trips in {year}, {amount} in all.', { year, amount: fmt(total) })
       : tr('{name} cost the most a day: {amount}.', { name: dear[0].name, amount: fmt(dear[0].perDay) });
-  const max = Math.max(...trips.map((x) => x.perDay));
+  const max = Math.max(...trips.map((x) => x.total));
   return (
     <ChartCard
       title={year !== undefined ? tr('Trips') : tr('Your trips')}
@@ -160,11 +160,40 @@ export function TripsCard({ year, current, p }: { year?: number; current?: strin
       p={p}
     >
       <View style={{ gap: space.md }}>
+        {year !== undefined && <TripYearStrip year={year} trips={trips} p={p} />}
         {trips.map((x) => (
-          <TripRow key={x.id} trip={x} mine={x.id === current} ratio={max > 0 ? x.perDay / max : 0} fmt={fmt} p={p} />
+          <TripRow key={x.id} trip={x} mine={x.id === current} ratio={max > 0 ? x.total / max : 0} fmt={fmt} p={p} />
         ))}
       </View>
     </ChartCard>
+  );
+}
+
+/** The year as twelve months, a dot on each month a trip started in: bigger for a dearer trip. */
+function TripYearStrip({ year, trips, p }: { year: number; trips: TripSummary[]; p: Palette }) {
+  const max = Math.max(...trips.map((x) => x.total), 1);
+  const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+  return (
+    <View style={styles.strip} accessible accessibilityLabel={trips.map((x) => x.name).join(', ')}>
+      {months.map((id) => {
+        const here = trips.filter((x) => x.start.slice(0, 7) === id);
+        const total = here.reduce((s, x) => s + x.total, 0);
+        const size = here.length ? 10 + 18 * Math.sqrt(total / max) : 0;
+        const letter = getMonthLabel(id, appLocale()).slice(0, 1).toUpperCase();
+        return (
+          <View key={id} style={styles.stripMonth}>
+            <View style={styles.stripDot}>
+              {here.length > 0 ? (
+                <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: here.some((x) => !x.from) ? p.accent : p.series[1] ?? p.accent }} />
+              ) : (
+                <View style={[styles.stripEmpty, { backgroundColor: p.fill }]} />
+              )}
+            </View>
+            <Text style={[t.caption, { color: here.length ? p.text : p.textTertiary, fontWeight: here.length ? '700' : '400' }]}>{letter}</Text>
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
@@ -173,10 +202,12 @@ function TripRow({ trip, mine, ratio, fmt, p }: { trip: TripSummary; mine: boole
   return (
     <View style={{ gap: 4 }}>
       <View style={styles.row}>
+        {/* A suitcase for a trip budget of its own, a pin for a trip kept in a month's budget. */}
+        <Feather name={trip.from ? 'map-pin' : 'briefcase'} size={14} color={mine ? p.accent : p.textSecondary} />
         <Text style={[t.bodyStrong, { color: mine ? p.accent : p.text, flex: 1 }]} numberOfLines={1}>{trip.name}</Text>
         <Text style={[t.bodyStrong, { color: p.text }]}>{fmt(trip.total)}</Text>
       </View>
-      <ProgressBar ratio={ratio} color={mine ? p.accent : p.textTertiary} />
+      <ProgressBar ratio={ratio} color={mine || !trip.from ? p.accent : p.series[1] ?? p.accent} height={8} />
       <View style={styles.row}>
         <Text style={[t.caption, { color: p.textSecondary, flex: 1 }]} numberOfLines={1}>
           {[trip.from, formatTripRange({ start: trip.start, end: trip.end }), trn(trip.days, '{n} day', '{n} days')].filter(Boolean).join(' · ')}
@@ -291,4 +322,8 @@ const styles = StyleSheet.create({
   dot: { width: 9, height: 9, borderRadius: 5 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   action: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  strip: { flexDirection: 'row', justifyContent: 'space-between' },
+  stripMonth: { alignItems: 'center', gap: 4, flex: 1 },
+  stripDot: { height: 30, alignItems: 'center', justifyContent: 'center' },
+  stripEmpty: { width: 6, height: 6, borderRadius: 3 },
 });

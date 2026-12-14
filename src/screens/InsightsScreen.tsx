@@ -25,9 +25,12 @@ export function InsightsScreen({
   onOpenCategory,
   onEditTransaction,
   openPlan,
+  openYear,
 }: {
   /** Changes when Home asks for Plan, which then opens. */
   openPlan?: number;
+  /** Changes when Home asks for a year (its review), which then opens. */
+  openYear?: { n: number; year: number };
   monthId: string;
   onMonthChange: (id: string) => void;
   onOpenBudgets: () => void;
@@ -38,13 +41,21 @@ export function InsightsScreen({
   const p = usePalette();
   const book = useActiveBook();
   const trip = book?.kind === 'trip' ? book.trip : undefined;
-  const [view, setView] = useState<View_>(openPlan ? 'plan' : 'month');
+  const [view, setView] = useState<View_>(openYear ? 'year' : openPlan ? 'plan' : 'month');
   const [seenPlan, setSeenPlan] = useState(openPlan);
   if (openPlan !== seenPlan) {
     setSeenPlan(openPlan);
     setView('plan');
   }
-  const [year, setYear] = useState(() => Number(monthId.slice(0, 4)));
+  const [year, setYear] = useState(() => openYear?.year ?? Number(monthId.slice(0, 4)));
+  const [seenYear, setSeenYear] = useState(openYear);
+  if (openYear !== seenYear) {
+    setSeenYear(openYear);
+    if (openYear) {
+      setYear(openYear.year);
+      setView('year');
+    }
+  }
   const current = trip ? 'month' : view;
   // Tabs stay mounted once opened, so going back to one is instant and keeps its place.
   const [visited, setVisited] = useState<View_[]>(['month']);

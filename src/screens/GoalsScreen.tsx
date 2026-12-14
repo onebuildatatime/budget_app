@@ -11,6 +11,7 @@ import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space } from '../ui/theme';
 import { Screen, LargeTitle, ProgressBar, Button } from '../ui/primitives';
+import { GoalLinksCard } from '../ui/YearReview';
 import { Sheet } from '../ui/Sheet';
 import { SwipeToDelete } from '../ui/SwipeToDelete';
 import { deleteWithUndo } from '../ui/deleteWithUndo';
@@ -78,6 +79,7 @@ export function GoalsScreen() {
         >
           {tr('Goals')}
         </LargeTitle>
+        <GoalLinksCard />
 
         {goals.length === 0 ? (
           <View style={styles.empty}>

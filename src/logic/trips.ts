@@ -22,6 +22,8 @@ export type TripSummary = {
   perDay: number;
   /** A trip kept as a line of a monthly budget: that line's category. */
   from?: string;
+  /** For a trip kept in a month: its payments. */
+  paymentIds?: string[];
 };
 
 /**
@@ -117,7 +119,7 @@ export function lineTrips(months: MonthRecord[], choices: Record<string, boolean
         return s + (own ?? 0);
       }, 0));
       const n = Math.max(1, gapDays(start, end) + 1);
-      out.push({ id: `line:${k}:${start}`, name: run[0].line, start, end, days: n, total, budget, perDay: r2(total / n), from: run[0].category });
+      out.push({ id: `line:${k}:${start}`, name: run[0].line, start, end, days: n, total, budget, perDay: r2(total / n), from: run[0].category, paymentIds: all.map((p) => p.x.id) });
     }
   }
   return out;

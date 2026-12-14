@@ -21,6 +21,7 @@ import { useAttention } from './PlanView';
 import { ImportNextCard } from '../ui/ImportNextCard';
 import { TripGoalCard } from '../ui/TripGoalCard';
 import { RepayCard, TripWrapCard } from '../ui/TripCards';
+import { YearReviewNotice } from '../ui/YearReview';
 import { BillsToComeCard, MonthWrapCard } from '../ui/MonthCards';
 import { tripTotal } from '../logic/tripFund';
 import { appLocale } from '../logic/locale';
@@ -44,8 +45,11 @@ export function HomeScreen({
   onImportCsv,
   onEditTransaction,
   onOpenPlan,
+  onOpenYear,
 }: {
   onOpenPlan?: () => void;
+  /** Opens Insights on a year (its review). */
+  onOpenYear?: (year: number) => void;
   monthId: string;
   onMonthChange: (id: string) => void;
   onOpenBudgets: () => void;
@@ -140,7 +144,7 @@ export function HomeScreen({
         onOpenCategory={onOpenCategory}
         onPinCategory={togglePin}
         onEditBudget={onEditBudget}
-        notice={trip ? <><TripWrapCard /><RepayCard /><TripGoalCard /></> : <><MonthWrapCard monthId={monthId} onOpenMonth={onMonthChange} /><ImportNextCard monthId={monthId} onImport={onImportCsv} /><BillsToComeCard monthId={monthId} onOpenCategory={onOpenCategory} /></>}
+        notice={trip ? <><TripWrapCard /><RepayCard /><TripGoalCard /></> : <>{onOpenYear && <YearReviewNotice onOpen={onOpenYear} />}<MonthWrapCard monthId={monthId} onOpenMonth={onMonthChange} /><ImportNextCard monthId={monthId} onImport={onImportCsv} /><BillsToComeCard monthId={monthId} onOpenCategory={onOpenCategory} /></>}
       />
     );
   }
@@ -202,7 +206,7 @@ export function HomeScreen({
 
         <HomeHero layout={layout.hero === 'today' ? 'ring' : layout.hero} data={hero} />
 
-        {trip ? <><TripWrapCard /><RepayCard /><TripGoalCard /></> : <><MonthWrapCard monthId={monthId} onOpenMonth={onMonthChange} /><ImportNextCard monthId={monthId} onImport={onImportCsv} /><BillsToComeCard monthId={monthId} onOpenCategory={onOpenCategory} /></>}
+        {trip ? <><TripWrapCard /><RepayCard /><TripGoalCard /></> : <>{onOpenYear && <YearReviewNotice onOpen={onOpenYear} />}<MonthWrapCard monthId={monthId} onOpenMonth={onMonthChange} /><ImportNextCard monthId={monthId} onImport={onImportCsv} /><BillsToComeCard monthId={monthId} onOpenCategory={onOpenCategory} /></>}
 
         {attention.length > 0 && onOpenPlan && !trip && (
           <Pressable

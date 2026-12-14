@@ -15,6 +15,7 @@ import { Sheet } from '../../ui/Sheet';
 import type { CategoryYear, YearFlow } from '../../logic/yearInsights';
 import { tr, trn } from '../../i18n';
 import { TripsCard } from '../../ui/TripCards';
+import { YearReviewCard } from '../../ui/YearReview';
 import { styles } from './styles';
 import { Story, yearLine, Stat, Pattern } from './shared';
 
@@ -51,6 +52,7 @@ export function YearView({ year, onYear, onOpenMonth, p }: { year: number; onYea
       </View>
 
       <Story text={storyLine} p={p} />
+      <YearReviewCard year={year} p={p} />
 
       <YearSearch months={allMonths} year={year} money={money} p={p} />
 

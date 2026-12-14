@@ -65,6 +65,7 @@ export function AppNavigator() {
   const [hydrated, setHydrated] = useState(() => useBudgetStore.persist.hasHydrated());
   const [tab, setTab] = useState<TabName>('Home');
   const [openPlan, setOpenPlan] = useState(0);
+  const [openYear, setOpenYear] = useState<{ n: number; year: number } | undefined>();
   const [stack, setStack] = useState<Route[]>([]);
   const [selectedMonthId, setSelectedMonthId] = useState<string | null>(null);
   const [txSheet, setTxSheet] = useState<{ transaction: Transaction | null; draft?: ExpenseDraft } | null>(null);
@@ -276,11 +277,16 @@ export function AppNavigator() {
                   setOpenPlan((n) => n + 1);
                   setTab('Spend');
                 }}
+                onOpenYear={(year) => {
+                  setOpenYear((x) => ({ n: (x?.n ?? 0) + 1, year }));
+                  setTab('Spend');
+                }}
               />
             )}
             {tab === 'Spend' && (
               <InsightsScreen
                 openPlan={openPlan}
+                openYear={openYear}
                 monthId={monthId}
                 onMonthChange={setSelectedMonthId}
                 onOpenBudgets={openBudgets}
