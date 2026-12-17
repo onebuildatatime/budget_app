@@ -502,6 +502,7 @@ export const hi: Dictionary = {
   "None of these": "इनमें से कोई नहीं",
   "Saved counts only money put aside. Did any of these go to savings?": "\"बचत\" में सिर्फ़ अलग रखा पैसा गिना जाता है। क्या इनमें से कोई बचत में गया?",
   "{name} now counts as saved": "{name} अब बचत में गिना जाएगा",
+  "Add": "जोड़ें",
   "Before deleting a budget": "बजट मिटाने से पहले",
   "About {amount} a day while you were there.": "वहाँ रहते हुए लगभग {amount} प्रति दिन।",
   "After": "बाद में",

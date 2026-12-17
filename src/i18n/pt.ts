@@ -503,6 +503,7 @@ export const pt: Dictionary = {
   "None of these": "Nenhuma",
   "Saved counts only money put aside. Did any of these go to savings?": "«Poupado» só conta dinheiro posto de lado. Alguma destas foi para poupança?",
   "{name} now counts as saved": "{name} agora conta como poupança",
+  "Add": "Adicionar",
   "Before deleting a budget": "Antes de excluir um orçamento",
   "About {amount} a day while you were there.": "Cerca de {amount} por dia enquanto lá estava.",
   "After": "Depois",

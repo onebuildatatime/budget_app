@@ -67,8 +67,9 @@ export function TabBar({
           accessibilityLabel={tr('Add transaction')}
           style={({ pressed }) => [styles.add, today && styles.squareAdd, { backgroundColor: p.accent, opacity: pressed ? 0.85 : 1 }]}
         >
-          <Feather name="plus" size={today ? 26 : 24} color={p.onAccent} />
+          <Feather name="plus" size={today ? 24 : 22} color={p.onAccent} />
         </Pressable>
+        <Text style={[styles.label, { color: today ? p.text : p.accent, fontWeight: '600' }]}>{tr('Add')}</Text>
       </View>
       {tabs.slice(2).map(renderTab)}
     </View>
@@ -93,15 +94,15 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   add: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   squareAdd: {
-    width: 58,
-    height: 58,
-    borderRadius: 20,
+    width: 52,
+    height: 38,
+    borderRadius: 14,
   },
 });

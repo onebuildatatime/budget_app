@@ -67,12 +67,12 @@ export function HomeHero({ layout, data }: { layout: HomeLayout['hero']; data: H
     return (
       <View style={[styles.card, { backgroundColor: p.hero, borderColor: p.heroBorder }]}>
         <View style={styles.row}>
-          <RingLabel data={data} size={116} p={p} color={barColor} />
+          <RingLabel data={data} size={96} p={p} color={barColor} />
           <View style={[styles.divider, { backgroundColor: p.heroBorder }]} />
           <View style={{ flex: 1 }}>
             <Text style={[t.number, styles.amountL, { color: amountColor }]} adjustsFontSizeToFit numberOfLines={1}>{money(data.amount)}</Text>
             <Text style={[t.body, { color: p.onHero }]}>{data.label}</Text>
-            {hasBudget && <Text style={[t.caption, { color: p.onHeroMuted, marginTop: space.xs }]}>{tr('{spent} of {planned} planned', { spent: money(data.spent), planned: money(data.planned) })}</Text>}
+            {hasBudget && <Text style={[t.caption, { color: p.onHeroMuted, marginTop: space.xs }]}>{tr('{spent} spent of {planned}', { spent: money(data.spent), planned: money(data.planned) })}</Text>}
           </View>
         </View>
         {notes}
@@ -146,12 +146,12 @@ export function HomeHero({ layout, data }: { layout: HomeLayout['hero']; data: H
     return (
       <View style={styles.bare}>
         <View style={styles.row}>
-          <RingLabel data={data} size={124} p={p} color={p.accent} />
+          <RingLabel data={data} size={100} p={p} color={p.accent} />
           <View style={[styles.divider, { backgroundColor: p.hairline }]} />
           <View style={{ flex: 1 }}>
             <Text style={[t.body, { color: p.textSecondary }]}>{data.label}</Text>
             <Text style={[t.number, styles.amountL, { color: data.negative ? p.negative : p.text }]} adjustsFontSizeToFit numberOfLines={1}>{money(data.amount)}</Text>
-            {hasBudget && <Text style={[t.body, { color: p.textSecondary }]}>{tr('{spent} of {planned}', { spent: money(data.spent), planned: money(data.planned) })}</Text>}
+            {hasBudget && <Text style={[t.body, { color: p.textSecondary }]}>{tr('{spent} spent of {planned}', { spent: money(data.spent), planned: money(data.planned) })}</Text>}
           </View>
         </View>
         {data.notes.map((note) => <Text key={note} style={[t.caption, { color: p.textSecondary, marginTop: 2 }]}>{note}</Text>)}
@@ -172,15 +172,12 @@ export function HomeHero({ layout, data }: { layout: HomeLayout['hero']; data: H
     const spentShare = Math.max(0, Math.min(1, data.ratio));
     return (
       <View style={styles.bare}>
-        <Stats
-          p={p}
-          large
-          items={[
-            { label: tr('Planned'), value: money(data.planned) },
-            { label: tr('Spent'), value: money(data.spent), color: p.accent },
-            { label: data.negative ? tr('Over') : tr('Left'), value: money(Math.abs(data.planned - data.spent)), color: data.negative ? p.negative : p.positive },
-          ]}
-        />
+        {/* What's left leads; the split bar below shows it against what's spent. */}
+        <View>
+          <Text style={[t.body, { color: p.textSecondary }]}>{data.label}</Text>
+          <Text style={[t.number, styles.amountXL, { color: data.negative ? p.negative : p.text }]} adjustsFontSizeToFit numberOfLines={1}>{money(data.amount)}</Text>
+          {hasBudget && <Text style={[t.body, { color: p.textSecondary }]}>{tr('{spent} spent of {planned}', { spent: money(data.spent), planned: money(data.planned) })}</Text>}
+        </View>
         {hasBudget && (
           <View style={[styles.split, { backgroundColor: p.positive }]}>
             <View style={[styles.splitPart, { flex: spentShare, paddingHorizontal: spentShare >= 0.2 ? space.md : 0, backgroundColor: p.accent }]}>
@@ -359,16 +356,17 @@ export function CategoryRows({
         </View>
         <View style={{ flex: 1, gap: 6 }}>
           <View style={styles.between}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+            {/* The name keeps at least half the row; a long amount wraps instead of cutting the name off. */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: '50%' }}>
               {pinned?.has(s.category.id) && <Feather name="bookmark" size={13} color={p.accent} />}
               <Text style={[t.bodyStrong, { color: p.text, flexShrink: 1 }]} numberOfLines={2}>{s.category.name}</Text>
             </View>
             {layout.amount === 'pill' && !noBudget ? (
-              <View style={[styles.pill, { backgroundColor: extraSaved ? p.positive : over ? p.negative : slightly ? p.warning : p.accent }]}>
-                <Text style={[t.caption, { color: p.onAccent, fontWeight: '700' }]}>{leftLabel}</Text>
+              <View style={[styles.pill, { flexShrink: 1, marginLeft: space.sm, backgroundColor: extraSaved ? p.positive : over ? p.negative : slightly ? p.warning : p.accent }]}>
+                <Text style={[t.caption, { color: p.onAccent, fontWeight: '700', textAlign: 'right' }]}>{leftLabel}</Text>
               </View>
             ) : (
-              <Text style={[t.bodyStrong, { color: extraSaved ? p.positive : over ? p.negative : slightly || ahead ? p.warning : p.text }]}>{leftLabel}</Text>
+              <Text style={[t.bodyStrong, { flexShrink: 1, marginLeft: space.sm, textAlign: 'right', color: extraSaved ? p.positive : over ? p.negative : slightly || ahead ? p.warning : p.text }]}>{leftLabel}</Text>
             )}
           </View>
           <View>

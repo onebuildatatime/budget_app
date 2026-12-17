@@ -208,8 +208,6 @@ export function HomeScreen({
 
         <HomeHero layout={layout.hero === 'today' ? 'ring' : layout.hero} data={hero} />
 
-        {trip ? <OneCardAtATime><TripWrapCard /><RepayCard /><TripGoalCard /></OneCardAtATime> : <OneCardAtATime><MonthWrapCard monthId={monthId} onOpenMonth={onMonthChange} /><ImportNextCard monthId={monthId} onImport={onImportCsv} /><MonthReadyCard monthId={monthId} /><BillsToComeCard monthId={monthId} onOpenCategory={onOpenCategory} />{onOpenYear && <YearReviewNotice onOpen={onOpenYear} />}</OneCardAtATime>}
-
         {attention.length > 0 && onOpenPlan && !trip && (
           <Pressable
             onPress={onOpenPlan}
@@ -240,6 +238,9 @@ export function HomeScreen({
             paceRatio={pace.ratio}
           />
         )}
+        {/* Notes for the month come after the categories, so how much is left and what needs attention are seen first. */}
+        {trip ? <OneCardAtATime><TripWrapCard /><RepayCard /><TripGoalCard /></OneCardAtATime> : <OneCardAtATime><MonthWrapCard monthId={monthId} onOpenMonth={onMonthChange} /><ImportNextCard monthId={monthId} onImport={onImportCsv} /><MonthReadyCard monthId={monthId} /><BillsToComeCard monthId={monthId} onOpenCategory={onOpenCategory} />{onOpenYear && <YearReviewNotice onOpen={onOpenYear} />}</OneCardAtATime>}
+
         {recent.length > 0 && (
           <>
             <HomeSection title={tr('Recent')} />

@@ -175,8 +175,6 @@ export function TodayHome({
           </Text>
         </View>
 
-        {notice}
-
         {/* A forecast needs a few days of spending to mean anything. */}
         {plan.todayIndex >= 5 && !showForecast && (
           <Pressable onPress={() => setShowForecast(true)} accessibilityRole="button" style={({ pressed }) => [styles.card, styles.forecast, { backgroundColor: pressed ? p.fill : p.elevated, borderColor: p.hairline }]}>
@@ -284,6 +282,9 @@ export function TodayHome({
             </ScrollView>
           </>
         )}
+
+        {/* Notes for the month come after the money for today and the envelopes. */}
+        {notice}
       </ScrollView>
     </Screen>
   );
