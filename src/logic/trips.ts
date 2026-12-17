@@ -147,7 +147,7 @@ export function usualDayCost(trips: TripSummary[], today: string): DayCost | nul
 // Paying back what others paid for you
 
 /** A category of what others paid for you, to pay back ("Spent by others – to repay"). */
-export const isRepayCategory = (c: Pick<Category, 'name'>) => /\b(spent by others|to repay|pay(ing)? back|owed?|i owe)\b/i.test(c.name);
+export const isRepayCategory = (c: Pick<Category, 'name' | 'repay'>) => c.repay ?? /\b(spent by others|to repay|pay(ing)? back|owed?|i owe)\b/i.test(c.name);
 
 export type Repayments = {
   category: Category;

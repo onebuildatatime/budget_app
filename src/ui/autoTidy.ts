@@ -1,4 +1,5 @@
 import { useBudgetStore } from '../store/useBudgetStore';
+import { withSkips } from '../logic/skips';
 import { tidyMonth } from '../logic/tidy';
 import { dropEmptyLines, repairSheetLineBudgets } from '../logic/sheetRepair';
 import { budgetMonthFor } from '../logic/period';
@@ -54,7 +55,7 @@ export function tidyNow() {
     label: tr('Undo'),
     run: () => {
       const now = useBudgetStore.getState();
-      now.updateSettings({ tidySkip: [...(now.settings.tidySkip ?? []), ...keys].slice(-500) });
+      now.updateSettings({ tidySkip: withSkips(now.settings.tidySkip, keys, budgetMonthFor()) });
       now.updateState({ months: before });
     },
   });

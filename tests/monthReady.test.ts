@@ -63,3 +63,18 @@ test('which month the card is about', () => {
   assert.equal(readyMonthFor('2026-12', '2026-12', 28, 3, months), '2026-12', 'its own first week');
   assert.equal(readyMonthFor('2026-11', '2026-12', 20, 3, months), null, 'never a past month');
 });
+
+test('a renamed category keeps its history; one within budget lately is left alone', () => {
+  const life = (id: string, name: string, key: string, planned: number) => cat(id, name, planned, { key });
+  const months = [
+    month('2026-08', [life('a', 'Lifestyle and Flex', 'lf', 350)], [tx('1', 'a', 514, '2026-08-05')]),
+    month('2026-09', [life('b', 'Lifestyle and Flex', 'lf', 350)], [tx('2', 'b', 675, '2026-09-05')]),
+    month('2026-10', [life('c', 'Lifestyle', 'l', 425)], [tx('3', 'c', 522, '2026-10-05')]),
+    month('2026-11', [life('d', 'Lifestyle & Personal', 'lp', 300)], [tx('4', 'd', 290, '2026-11-05')]),
+  ];
+  const dec = month('2026-12', [life('e', 'Lifestyle & Personal', 'lp', 300)]);
+  const [tip] = monthReadyTips(dec, months, []);
+  assert.ok(tip?.kind === 'often-over' && tip.over === 3 && tip.of === 4, 'followed through two renames');
+  const fixed = [...months.slice(0, 3), month('2026-11', [life('d', 'Lifestyle & Personal', 'lp', 300)], [tx('4', 'd', 290, '2026-11-05')]), month('2026-12', [life('x', 'Lifestyle & Personal', 'lp', 300)], [tx('5', 'x', 280, '2026-12-05')])];
+  assert.deepEqual(monthReadyTips(month('2027-01', [life('f', 'Lifestyle & Personal', 'lp', 300)]), fixed, []), [], 'within budget in November and December');
+});

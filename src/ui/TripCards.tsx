@@ -1,4 +1,5 @@
 import React from 'react';
+import { withSkips } from '../logic/skips';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { currency, getMonthLabel, type MonthRecord } from '../../budgetModel';
@@ -78,7 +79,7 @@ function TripExtra({ tripId, tripName, end, amount, home }: { tripId: string; tr
     const next = addTripExtra(monthly.months, monthId, { amount, tripName, day: end, label: tr('{trip}: beyond its goal', { trip: tripName }), newCategory: tr('Trips') });
     if (!next) return;
     s.setBudgetMonths(monthly.id, next);
-    s.updateSettings({ tidySkip: [...(s.settings.tidySkip ?? []), key].slice(-500) });
+    s.updateSettings({ tidySkip: withSkips(s.settings.tidySkip, [key], budgetMonthFor()) });
     useToast.getState().show(tr('{amount} added to {month}', { amount: currency(amount, home), month: name }), 'success');
   };
   return (

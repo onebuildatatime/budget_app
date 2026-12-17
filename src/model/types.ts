@@ -81,6 +81,10 @@ export type Category = {
   bucket: CategoryBucket;
   themeId: ThemeId;
   recurring: boolean;
+  /** Your choice: money put aside (savings, a fund), not spent. Without it, its type or name decides. */
+  saving?: boolean;
+  /** Your choice: what others paid for you, to pay back. Without it, its name decides. */
+  repay?: boolean;
 };
 
 export type BankAccountKind = 'spending' | 'recurring' | 'savings' | 'investing';

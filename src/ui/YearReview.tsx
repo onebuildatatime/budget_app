@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { withSkips } from '../logic/skips';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { currency, getMonthLabel } from '../../budgetModel';
@@ -163,7 +164,7 @@ export function YearReviewNotice({ onOpen }: { onOpen: (year: number) => void })
   if (year === null || skip?.includes(key)) return null;
   const hide = () => {
     const s = useBudgetStore.getState();
-    s.updateSettings({ tidySkip: [...(s.settings.tidySkip ?? []), key].slice(-500) });
+    s.updateSettings({ tidySkip: withSkips(s.settings.tidySkip, [key], budgetMonthFor()) });
   };
   return (
     <View style={[styles.notice, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
@@ -205,7 +206,7 @@ export function GoalLinksCard() {
   };
   const notNow = () => {
     const s = useBudgetStore.getState();
-    s.updateSettings({ tidySkip: [...(s.settings.tidySkip ?? []), ...matches.map((x) => `goal-link:${x.goalId}`)].slice(-500) });
+    s.updateSettings({ tidySkip: withSkips(s.settings.tidySkip, matches.map((x) => `goal-link:${x.goalId}`), budgetMonthFor()) });
   };
   return (
     <View style={[styles.notice, { backgroundColor: p.elevated, borderColor: p.hairline }]}>

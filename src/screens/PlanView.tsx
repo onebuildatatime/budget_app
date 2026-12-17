@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { withSkips } from '../logic/skips';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
@@ -242,7 +243,7 @@ function YearPlanCard({ year, p }: { year: number; p: Palette }) {
 /** Dismissals of Plan's suggestions live with the tidy-up ones, so a "Not now" holds on every device. */
 const dismiss = (key: string) => {
   const s = useBudgetStore.getState();
-  s.updateSettings({ tidySkip: [...(s.settings.tidySkip ?? []), key].slice(-500) });
+  s.updateSettings({ tidySkip: withSkips(s.settings.tidySkip, [key], budgetMonthFor()) });
 };
 
 /**

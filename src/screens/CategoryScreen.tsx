@@ -3,6 +3,7 @@ import { isOver, isSavingsCategory } from '../logic/over';
 import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useActiveBook, useBudgetStore } from '../store/useBudgetStore';
+import { setCategoryKind } from '../logic/categoryKind';
 import { isTripLine, lineKey } from '../logic/trips';
 import { budgetMonthFor } from '../logic/period';
 import { addMonths, createId, currency, inferThemeId, sortTransactions, transactionLabel, type Category, type Goal, type Transaction } from '../../budgetModel';
@@ -150,8 +151,8 @@ export function CategoryScreen({
     };
     const renamed = new Map(d.subs.filter((s) => s.original && s.name.trim() && s.original !== s.name.trim()).map((s) => [s.original!, s.name.trim()]));
     const before = useBudgetStore.getState().months;
-    updateState({
-      months: months.map((m) =>
+    const kindChanged = next.saving !== category.saving || next.repay !== category.repay;
+    const updated = months.map((m) =>
         m.id === monthId
           ? {
               ...m,
@@ -160,7 +161,9 @@ export function CategoryScreen({
               updatedAt: Date.now(),
             }
           : m,
-      ),
+      );
+    updateState({
+      months: kindChanged ? setCategoryKind(updated, category, { saving: next.saving, repay: next.repay }) : updated,
       goals: sameLinks(category, next) ? goals : relinkGoals(goals, month.transactions, category, next),
     });
     setEditing(null);

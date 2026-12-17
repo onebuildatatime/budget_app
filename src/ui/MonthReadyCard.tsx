@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { withSkips } from '../logic/skips';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { currency, getMonthLabel } from '../../budgetModel';
@@ -41,7 +42,7 @@ export function MonthReadyCard({ monthId }: { monthId: string }) {
   const label = monthName(month.id);
   const hide = (keys: string[]) => {
     const s = useBudgetStore.getState();
-    s.updateSettings({ tidySkip: [...(s.settings.tidySkip ?? []), ...keys].slice(-500) });
+    s.updateSettings({ tidySkip: withSkips(s.settings.tidySkip, keys, budgetMonthFor()) });
   };
   const change = (tip: ReadyTip) => {
     const s = useBudgetStore.getState();

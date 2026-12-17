@@ -1,4 +1,5 @@
 import React from 'react';
+import { withSkips } from '../logic/skips';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { compareMonthIds, getMonthLabel } from '../../budgetModel';
@@ -44,7 +45,7 @@ export function ImportNextCard({ monthId, onImport }: { monthId: string; onImpor
   };
   const notNow = () => {
     const s = useBudgetStore.getState();
-    s.updateSettings({ tidySkip: [...(s.settings.tidySkip ?? []), importNextKey(next)].slice(-500) });
+    s.updateSettings({ tidySkip: withSkips(s.settings.tidySkip, [importNextKey(next)], budgetMonthFor()) });
   };
   return (
     <View style={[styles.card, { backgroundColor: p.elevated, borderColor: p.hairline }]}>

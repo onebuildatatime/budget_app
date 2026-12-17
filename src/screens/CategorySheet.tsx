@@ -7,6 +7,8 @@ import { usePalette, type as t, space } from '../ui/theme';
 import { Sheet } from '../ui/Sheet';
 import { Segmented, Button, Chip } from '../ui/primitives';
 import { tr } from '../i18n';
+import { isSavingsCategory } from '../logic/over';
+import { isRepayCategory } from '../logic/trips';
 
 /** `original`: the line's name when the sheet opened, so a rename can take its payments along. */
 export type DraftSub = { key: string; name: string; amount: string; goalId?: string; original?: string };
@@ -19,6 +21,9 @@ export type DraftCategory = {
   themeId: ThemeId;
   recurring: boolean;
   goalId?: string;
+  /** Your choice of what the category is; unset, its name decides. */
+  saving?: boolean;
+  repay?: boolean;
   isNew?: boolean;
 };
 
@@ -47,6 +52,8 @@ export function toDraft(c: Category): DraftCategory {
     themeId: c.themeId,
     recurring: c.recurring,
     goalId: c.goalId,
+    ...(c.saving !== undefined ? { saving: c.saving } : {}),
+    ...(c.repay !== undefined ? { repay: c.repay } : {}),
   };
 }
 
@@ -67,6 +74,8 @@ export function fromDraft(d: DraftCategory): Category {
     bucket: d.bucket,
     themeId: d.themeId,
     recurring: d.recurring,
+    ...(d.saving !== undefined ? { saving: d.saving } : {}),
+    ...(d.repay !== undefined ? { repay: d.repay } : {}),
   };
 }
 
@@ -153,6 +162,27 @@ export function CategorySheet({
             <Segmented options={buckets()} value={draft.bucket} onChange={(bucket) => update({ bucket })} />
           </>
         )}
+
+        {(() => {
+          // What the category is, when its name doesn't say: shown checked as the app reads it now.
+          const saving = isSavingsCategory({ name: draft.name, bucket: draft.bucket, saving: draft.saving });
+          const repay = isRepayCategory({ name: draft.name, repay: draft.repay });
+          const row = (on: boolean, label: string, detail: string, flip: () => void) => (
+            <Pressable onPress={flip} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={styles.choice}>
+              <Feather name={on ? 'check-square' : 'square'} size={20} color={on ? p.accent : p.textTertiary} />
+              <View style={{ flex: 1 }}>
+                <Text style={[t.body, { color: p.text }]}>{label}</Text>
+                <Text style={[t.caption, { color: p.textSecondary }]}>{detail}</Text>
+              </View>
+            </Pressable>
+          );
+          return (
+            <View style={{ marginTop: space.md }}>
+              {!isTrip && !showBuckets && row(saving, tr('Money put aside'), tr('Savings or a fund: going above its budget is saving more, not overspending.'), () => update({ saving: !saving }))}
+              {row(repay, tr('To pay back'), tr('What others paid for you: tick each off once paid back.'), () => update({ repay: !repay }))}
+            </View>
+          );
+        })()}
 
         <Text style={[t.overline, styles.label, { color: p.textSecondary }]}>{isTrip ? tr('Budget') : tr('Monthly budget')}</Text>
         <TextInput
@@ -302,6 +332,7 @@ export function CategorySheet({
 }
 
 const styles = StyleSheet.create({
+  choice: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.sm, minHeight: 44 },
   combine: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.md, marginTop: space.md },
   combineChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   content: { paddingHorizontal: space.xl, paddingBottom: space.md },

@@ -1,6 +1,7 @@
 import { addMonths, type Category, type Goal, type MonthRecord } from '../../budgetModel';
 import { monthlyNeeded } from './goals';
 import { isOver, isSavingsCategory } from './over';
+import { categoryLikeness } from './sameCategory';
 import { isTripLine, lineKey, lineTrips } from './trips';
 
 /**
@@ -23,6 +24,27 @@ const identity = (c: Category) => (c.key ? `#${c.key}` : norm(c.name));
 const done = (g: Goal) => g.target > 0 && g.saved >= g.target;
 /** Up to the next €5: a budget reads better as €265 than €262.40. */
 const roundUp5 = (n: number) => Math.ceil(n / 5) * 5;
+
+/**
+ * The same category in each earlier month (newest first), followed one month at a time: by its key, else by a
+ * clearly alike name, so a category renamed along the year ("Lifestyle and Flex" → "Lifestyle" → "Lifestyle &
+ * Personal", each with its own key) keeps its history. A month without it is skipped.
+ */
+export function categoryHistory(c: Category, earlier: MonthRecord[]): { month: MonthRecord; category: Category }[] {
+  const out: { month: MonthRecord; category: Category }[] = [];
+  let now = c;
+  for (const month of earlier) {
+    const found = month.categories.find((x) => identity(x) === identity(now))
+      ?? month.categories
+        .map((x) => ({ x, score: categoryLikeness({ name: x.name, subcategories: x.subcategories }, { name: now.name, subcategories: now.subcategories }) }))
+        .filter((y) => y.score >= 70)
+        .sort((a, b) => b.score - a.score)[0]?.x;
+    if (!found) continue;
+    out.push({ month, category: found });
+    now = found;
+  }
+  return out;
+}
 
 /** How many recent months a category's habits are judged on, and how many of them must have gone over. */
 export const READY_LOOKBACK = 6;
@@ -52,7 +74,8 @@ export function monthReadyTips(month: MonthRecord, months: MonthRecord[], goals:
   const start = new Date(Number(month.id.slice(0, 4)), Number(month.id.slice(5, 7)) - 1, 1);
   const used = new Set<string>();
   for (const c of month.categories) {
-    const before = previous?.categories.find((x) => identity(x) === identity(c));
+    const history = categoryHistory(c, earlier);
+    const before = history[0]?.month === previous ? history[0].category : undefined;
 
     for (const line of c.subcategories) {
       const budget = c.subcategoryBudgets?.[line] ?? 0;
@@ -88,15 +111,16 @@ export function monthReadyTips(month: MonthRecord, months: MonthRecord[], goals:
     // Over in most recent months: what it usually takes (the middle month), rounded up.
     if (c.planned <= 0 || isSavingsCategory(c) || own) continue;
     const spends: number[] = [];
-    let over = 0;
-    for (const m of recent) {
-      const was = m.categories.find((x) => identity(x) === identity(c));
-      if (!was || was.planned <= 0) continue;
+    const overs: boolean[] = [];
+    for (const { month: m, category: was } of history) {
+      if (!recent.includes(m) || was.planned <= 0) continue;
       const spent = m.transactions.filter((x) => x.kind !== 'income' && x.categoryId === was.id).reduce((s, x) => s + x.amount, 0);
       spends.push(spent);
-      if (isOver(spent, was.planned)) over += 1;
+      overs.push(isOver(spent, was.planned));
     }
-    if (over < READY_OVER_MONTHS) continue;
+    const over = overs.filter(Boolean).length;
+    // Within budget the last two months (a budget already fixed): nothing to say.
+    if (over < READY_OVER_MONTHS || !overs.slice(0, 2).some(Boolean)) continue;
     const sorted = [...spends].sort((a, b) => a - b);
     const usual = roundUp5(sorted[Math.floor(sorted.length / 2)]);
     if (isOver(usual, c.planned)) tips.push({ kind: 'often-over', id: `over:${identity(c)}`, categoryId: c.id, name: c.name, planned: c.planned, usual, over, of: spends.length });

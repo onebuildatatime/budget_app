@@ -1,4 +1,5 @@
 import React from 'react';
+import { withSkips } from '../logic/skips';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { addMonths, currency, getMonthLabel } from '../../budgetModel';
@@ -57,7 +58,7 @@ export function MonthWrapCard({ monthId, onOpenMonth }: { monthId: string; onOpe
   const name = getMonthLabel(lastId, appLocale());
   const gotIt = () => {
     const s = useBudgetStore.getState();
-    s.updateSettings({ tidySkip: [...(s.settings.tidySkip ?? []), dismissKey].slice(-500) });
+    s.updateSettings({ tidySkip: withSkips(s.settings.tidySkip, [dismissKey], budgetMonthFor()) });
   };
   const diff = w.planned - w.spent;
   return (
