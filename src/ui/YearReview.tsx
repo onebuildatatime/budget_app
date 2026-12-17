@@ -12,6 +12,9 @@ import { tr, trn } from '../i18n';
 import { usePalette, type as t, space, type Palette } from './theme';
 import { ProgressBar } from './primitives';
 import { useToast } from './Toast';
+import { buildBackup } from '../logic/backup';
+import { exportYearFile } from '../logic/yearFile';
+import { shareTextFile, writeYearBackup } from '../logic/files';
 import { useBooks, useTripSummaries } from './useGoalMoney';
 
 const monthName = (id: string) => getMonthLabel(id, appLocale()).replace(/\s+\d{4}$/, '');
@@ -159,9 +162,26 @@ export function YearReviewNotice({ onOpen }: { onOpen: (year: number) => void })
   const skip = useBudgetStore((s) => s.settings.tidySkip);
   const today = toDateKey(new Date());
   const [y, m, d] = today.split('-').map(Number);
-  const year = m === 12 && d >= 15 ? y : m === 1 && d <= 15 ? y - 1 : null;
+  // From mid-December through January; in January the year is done and can be kept.
+  const year = m === 12 && d >= 15 ? y : m === 1 ? y - 1 : null;
+  const closed = m === 1;
   const key = `review:${year}`;
+  const books = useBooks();
+  const goals = useBudgetStore((s) => s.goals);
+  const monthly = books.find((b) => b.kind !== 'trip');
+  const totals = useMemo(() => (closed && monthly && year !== null ? yearReview(monthly.months, year, [], goals) : null), [closed, monthly, year, goals]);
   if (year === null || skip?.includes(key)) return null;
+  const keep = async () => {
+    const s = useBudgetStore.getState();
+    try {
+      writeYearBackup(JSON.stringify(buildBackup(s), null, 2), year);
+      const months = (monthly?.months ?? []).filter((x) => x.id.startsWith(`${year}-`));
+      await shareTextFile(`budget-buddy-${year}.csv`, exportYearFile(months, s.goals, s.accounts, monthly?.currencyCode ?? s.preferences.currencyCode), 'text/csv');
+      useToast.getState().show(tr('A copy of {year} is kept on this phone.', { year }), 'success');
+    } catch {
+      useToast.getState().show(tr('The copy couldn’t be saved. Try again, or use Menu › Data › Backups.'), 'warning');
+    }
+  };
   const hide = () => {
     const s = useBudgetStore.getState();
     s.updateSettings({ tidySkip: withSkips(s.settings.tidySkip, [key], budgetMonthFor()) });
@@ -170,12 +190,21 @@ export function YearReviewNotice({ onOpen }: { onOpen: (year: number) => void })
     <View style={[styles.notice, { backgroundColor: p.elevated, borderColor: p.hairline }]}>
       <Feather name="award" size={18} color={p.accent} />
       <View style={{ flex: 1, gap: 4 }}>
-        <Text style={[t.bodyStrong, { color: p.text }]}>{tr('Your {year} in review', { year })}</Text>
-        <Text style={[t.caption, { color: p.textSecondary }]}>{tr('What you spent and saved, your best month, your trips and goals.')}</Text>
+        <Text style={[t.bodyStrong, { color: p.text }]}>{closed ? tr('{year} is done', { year }) : tr('Your {year} in review', { year })}</Text>
+        <Text style={[t.caption, { color: p.textSecondary }]}>
+          {totals && totals.months > 0
+            ? tr('You spent {spent} of {planned} and put {saved} aside. Keep a copy of the year, as it stands.', { spent: currency(totals.spent, monthly?.currencyCode ?? 'EUR'), planned: currency(totals.planned, monthly?.currencyCode ?? 'EUR'), saved: currency(totals.saved, monthly?.currencyCode ?? 'EUR') })
+            : tr('What you spent and saved, your best month, your trips and goals.')}
+        </Text>
         <View style={styles.actions}>
           <Pressable onPress={() => onOpen(year)} hitSlop={8} accessibilityRole="button" style={styles.action}>
             <Text style={[t.bodyStrong, { color: p.accent }]}>{tr('See your year')}</Text>
           </Pressable>
+          {closed && (
+            <Pressable onPress={keep} hitSlop={8} accessibilityRole="button" style={styles.action}>
+              <Text style={[t.bodyStrong, { color: p.accent }]}>{tr('Keep a copy')}</Text>
+            </Pressable>
+          )}
           <Pressable onPress={hide} hitSlop={8} accessibilityRole="button" style={styles.action}>
             <Text style={[t.bodyStrong, { color: p.textSecondary }]}>{tr('Later')}</Text>
           </Pressable>

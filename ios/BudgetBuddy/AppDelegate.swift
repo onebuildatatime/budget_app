@@ -1,5 +1,6 @@
 internal import Expo
 import React
+import WidgetKit
 import ReactAppDependencyProvider
 
 @main
@@ -19,6 +20,11 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
 
     reactNativeDelegate = delegate
     reactNativeFactory = factory
+
+    // The Home Screen widget redraws with the latest numbers when you leave the app (written a moment before).
+    NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { WidgetCenter.shared.reloadAllTimelines() }
+    }
 
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }

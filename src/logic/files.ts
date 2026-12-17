@@ -73,6 +73,19 @@ export function writeSafetyBackup(text: string, reason: SafetyReason, now = new 
   for (const old of safety.slice(KEEP_SAFETY_BACKUPS)) old.delete();
 }
 
+/**
+ * A year's copy, kept for good in Documents/Backups (never pruned like the daily ones): the whole budget as it
+ * stood when the year closed. Returns its name. Native only.
+ */
+export function writeYearBackup(text: string, year: number): string | null {
+  if (Platform.OS === 'web') return null;
+  const name = `budget-buddy-year-${year}.json`;
+  writeFile(backupsDir(), name, text);
+  const saved = new File(backupsDir(), name);
+  if (!saved.exists || !saved.size) throw new Error('Backup not saved');
+  return name;
+}
+
 /** The backups kept on this phone, newest first. */
 export function listBackups(): BackupEntry[] {
   if (Platform.OS === 'web') return [];

@@ -66,3 +66,7 @@ The app should answer three questions without effort: *how much is left this mon
 - [x] 45. **A category's history through renames:** "Get ready" follows a category back month by month by its key or a clearly alike name ("Lifestyle and Flex" → "Lifestyle" → "Lifestyle & Personal"), and only suggests a new budget when one of the last two months went over.
 - [x] 46. **Money put aside and to pay back, your choice:** two ticks in the category sheet override what its name suggests ("MeDirect" is savings), in every month it's in.
 - [x] 47. **Dismissed stays dismissed:** "Not now" and "Keep" are no longer dropped once 500 have built up; only choices about months over a year old are let go.
+- [x] 48. **Dates for goals:** a goal without a date offers three (in 6, 12 and 24 months), each with what it needs a month; one with a date says what this month's plan puts into it, and how much short.
+- [x] 49. **Closing the year:** in January, Home's year card says the year is done, with its totals, and "Keep a copy" saves the whole budget on the phone for good and shares the year's file to keep elsewhere.
+- [x] 50. **What's saved follows your choice:** the year's "saved" counts categories you marked as money put aside, not only the Savings type.
+- [ ] 51. **Home Screen widget, "Left this month":** the app writes the numbers, the widget is written (ios/BudgetBuddyWidget). To switch on once Xcode has an Apple account signed in: see its README.

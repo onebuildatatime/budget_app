@@ -1,5 +1,6 @@
 import { addMonths, compareMonthIds, getTotalPlanned, getTotalSpent, transactionLabel, type Category, type Goal, type MonthRecord, type Transaction } from '../../budgetModel';
 import { goalIdFor } from './goals';
+import { isSavingsCategory } from './over';
 import { copyMonth } from './rollover';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -31,7 +32,7 @@ export function rangeMonths(months: MonthRecord[], ids: string[]): YearMonth[] {
   return ids.map((monthId) => {
     const month = months.find((m) => m.id === monthId);
     if (!month) return { monthId, exists: false, planned: 0, spent: 0, saved: 0, toGoals: 0 };
-    const savings = new Set(month.categories.filter((c) => c.bucket === 'savings').map((c) => c.id));
+    const savings = new Set(month.categories.filter((c) => isSavingsCategory(c)).map((c) => c.id));
     let saved = 0;
     let toGoals = 0;
     for (const tx of month.transactions) {

@@ -4,13 +4,15 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Feather } from '@expo/vector-icons';
 import { useBudgetStore } from '../store/useBudgetStore';
 import { createId, currency, inferThemeId, type Goal } from '../../budgetModel';
-import { goalSourcesInBudgets, monthlyNeeded } from '../logic/goals';
-import { useGoalMoney } from '../ui/useGoalMoney';
+import { goalDateChoices, goalSourcesInBudgets, monthlyInto, monthlyNeeded } from '../logic/goals';
+import { budgetMonthFor } from '../logic/period';
+import { useToast } from '../ui/Toast';
+import { useBooks, useGoalMoney } from '../ui/useGoalMoney';
 import { fromDateKey, toDateKey } from '../logic/period';
 import { appLocale } from '../logic/locale';
 import { triggerHaptic } from '../utils/haptics';
 import { usePalette, type as t, space } from '../ui/theme';
-import { Screen, LargeTitle, ProgressBar, Button } from '../ui/primitives';
+import { Screen, LargeTitle, ProgressBar, Button, Chip } from '../ui/primitives';
 import { GoalLinksCard } from '../ui/YearReview';
 import { Sheet } from '../ui/Sheet';
 import { SwipeToDelete } from '../ui/SwipeToDelete';
@@ -369,6 +371,21 @@ function GoalRow({
   const ratio = fund ? (goal.saved > 0 ? Math.max(0, left) / goal.saved : 0) : goal.target > 0 ? goal.saved / goal.target : 0;
   const done = !fund && ratio >= 1;
   const perMonth = monthlyNeeded(goal);
+  // What this month's plan puts into it, to set against what it needs.
+  const books = useBooks();
+  const now = budgetMonthFor();
+  const monthly = books.find((b) => b.kind !== 'trip');
+  const thisMonth = monthly?.months.find((m) => m.id === now);
+  const into = thisMonth ? monthlyInto(goal.id, thisMonth.categories) : 0;
+  const short = perMonth !== null ? Math.ceil(perMonth) - into : 0;
+  const choices = !fund && !done && !goal.targetDate ? goalDateChoices(goal) : [];
+  const setDate = (date: string) => {
+    const s = useBudgetStore.getState();
+    const before = s.goals;
+    s.setGoals(before.map((g) => (g.id === goal.id ? { ...g, targetDate: date } : g)));
+    triggerHaptic('success');
+    useToast.getState().show(tr('{goal}: by {date}', { goal: goal.name, date: formatGoalDate(date) }), 'success', { label: tr('Undo'), run: () => useBudgetStore.getState().setGoals(before) });
+  };
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && { backgroundColor: p.fill }]}>
       <View style={styles.rowLine}>
@@ -402,6 +419,31 @@ function GoalRow({
           </Text>
         </View>
       )}
+      {goal.targetDate && !done && perMonth !== null && thisMonth && (
+        <Text style={[t.caption, { color: short >= 1 ? p.warning : p.textSecondary }]}>
+          {short >= 1
+            ? into > 0
+              ? tr('This month puts {amount} into it, {short} short.', { amount: currency(into, currencyCode), short: currency(short, currencyCode) })
+              : tr('Nothing in this month’s plan goes into it yet.')
+            : tr('This month puts {amount} into it: on track.', { amount: currency(into, currencyCode) })}
+        </Text>
+      )}
+      {choices.length > 0 && (
+        <View style={{ gap: space.xs }}>
+          <Text style={[t.caption, { color: p.textSecondary }]}>{tr('By when? Pick a date to see what it needs each month.')}</Text>
+          <View style={styles.chips}>
+            {choices.map((x) => (
+              <Chip
+                key={x.date}
+                variant="subtle"
+                selected={false}
+                label={`${fromDateKey(x.date).toLocaleDateString(appLocale(), { month: 'short', year: 'numeric' })} · ${tr('{amount} a month', { amount: currency(x.perMonth, currencyCode) })}`}
+                onPress={() => setDate(x.date)}
+              />
+            ))}
+          </View>
+        </View>
+      )}
       {fundedBy && (
         <View style={styles.funded}>
           <Feather name="link" size={12} color={p.textTertiary} />
@@ -430,5 +472,6 @@ const styles = StyleSheet.create({
   input: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: space.md, marginVertical: space.xl },
   delete: { alignItems: 'center', paddingVertical: space.md },
   funded: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   fund: { marginTop: space.md, gap: space.sm, borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: space.md },
 });

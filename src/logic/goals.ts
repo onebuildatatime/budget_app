@@ -114,3 +114,34 @@ export function monthlyNeeded(goal: Goal, today = new Date()): number | null {
 export const fundSpent = (goal: Goal) => Math.round((goal.spends ?? []).reduce((sum, x) => sum + x.amount, 0) * 100) / 100;
 /** What's left in a goal after the payments made from it. */
 export const fundLeft = (goal: Goal) => Math.round((goal.saved - fundSpent(goal)) * 100) / 100;
+
+/** A month's last day, YYYY-MM-DD. */
+const monthEnd = (y: number, m0: number) => {
+  const d = new Date(y, m0 + 1, 0);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/**
+ * Dates to offer a goal without one: the end of the month 6, 12 and 24 months from now, each with what it would
+ * need a month to get there.
+ */
+export function goalDateChoices(goal: Goal, today = new Date()): { date: string; perMonth: number }[] {
+  if (goal.target <= 0 || goal.saved >= goal.target) return [];
+  return [6, 12, 24].map((n) => {
+    const date = monthEnd(today.getFullYear(), today.getMonth() + n);
+    return { date, perMonth: Math.ceil(monthlyNeeded({ ...goal, targetDate: date }, today) ?? 0) };
+  });
+}
+
+/** What a month's plan puts into a goal: its linked lines' budgets and linked categories' budgets. */
+export function monthlyInto(goalId: string, categories: Category[]): number {
+  let sum = 0;
+  for (const c of categories) {
+    if (c.goalId === goalId) {
+      sum += c.planned;
+      continue;
+    }
+    for (const [line, id] of Object.entries(c.subcategoryGoals ?? {})) if (id === goalId) sum += c.subcategoryBudgets?.[line] ?? 0;
+  }
+  return Math.round(sum * 100) / 100;
+}
