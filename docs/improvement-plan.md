@@ -70,3 +70,6 @@ The app should answer three questions without effort: *how much is left this mon
 - [x] 49. **Closing the year:** in January, Home's year card says the year is done, with its totals, and "Keep a copy" saves the whole budget on the phone for good and shares the year's file to keep elsewhere.
 - [x] 50. **What's saved follows your choice:** the year's "saved" counts categories you marked as money put aside, not only the Savings type.
 - [ ] 51. **Home Screen widget, "Left this month":** the app writes the numbers, the widget is written (ios/BudgetBuddyWidget). To switch on once Xcode has an Apple account signed in: see its README.
+- [x] 52. **Days out found by themselves:** a line with several payments in a day or two, one of them for getting there or a souvenir ("Monschau Christmas Market": train tickets, lunch, socks), shows in Trips like one named as a trip. Its "Show in Trips" switch shows it as on.
+- [x] 53. **Where a trip's money went:** tap a trip in Trips to see it in plain groups (food and drink, getting there, places to stay, things to do, things bought, visas and insurance), each with what it was for, and its biggest payment.
+- [x] 54. **A month's trips in its Insights:** a monthly budget's month shows the trips it had, each opening the same way.

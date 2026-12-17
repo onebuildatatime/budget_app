@@ -4,6 +4,7 @@ import { View, Text, ScrollView, Pressable, TextInput, StyleSheet } from 'react-
 import { Feather } from '@expo/vector-icons';
 import { useActiveBook, useBudgetStore } from '../store/useBudgetStore';
 import { setCategoryKind } from '../logic/categoryKind';
+import { useTripSummaries } from '../ui/useGoalMoney';
 import { isTripLine, lineKey } from '../logic/trips';
 import { budgetMonthFor } from '../logic/period';
 import { addMonths, createId, currency, inferThemeId, sortTransactions, transactionLabel, type Category, type Goal, type Transaction } from '../../budgetModel';
@@ -48,10 +49,12 @@ export function CategoryScreen({
   const goals = useBudgetStore((s) => s.goals);
   const tripChoices = useBudgetStore((s) => s.settings.tripLines);
   const inTripBook = useActiveBook()?.kind === 'trip';
+  // Lines shown in Trips: named like a trip, found as a day out, or switched on.
+  const shownTrips = new Set(useTripSummaries().filter((x) => x.from).map((x) => lineKey(x.name)));
   /** "Show in Trips" for a line of a monthly budget: a trip kept in the month (see logic/trips). */
   const tripSwitch = (line: string) => {
     if (inTripBook) return null;
-    const on = isTripLine(line, tripChoices ?? {});
+    const on = tripChoices?.[lineKey(line)] ?? (isTripLine(line) || shownTrips.has(lineKey(line)));
     const flip = () => {
       const s = useBudgetStore.getState();
       s.updateSettings({ tripLines: { ...(s.settings.tripLines ?? {}), [lineKey(line)]: !on } });

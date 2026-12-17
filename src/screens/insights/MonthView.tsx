@@ -141,7 +141,7 @@ export function MonthView({
 
       {!trip && <MonthSignature month={month} months={months} p={p} money={money} />}
       {trip && <TripInsightsCard months={months} dates={trip} p={p} homeTotal={homeTotal} />}
-      {trip && <TripsCard current={activeBook?.id} p={p} />}
+      {trip ? <TripsCard current={activeBook?.id} p={p} /> : <TripsCard month={monthId} p={p} />}
 
       {shares.length > 0 && (
         <>

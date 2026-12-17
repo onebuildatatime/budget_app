@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEmptyMonth, type Category, type MonthRecord, type Transaction } from '../budgetModel';
 import type { BudgetBook } from '../src/logic/books';
-import { addTripExtra, isRepayCategory, isTripLine, lineTrips, markRepaid, repayments, tripSummaries, tripsInYear, usualDayCost } from '../src/logic/trips';
+import { addTripExtra, isRepayCategory, isTripLine, lineTrips, markRepaid, repayments, tripPart, tripParts, tripPayments, tripSummaries, tripsInYear, usualDayCost } from '../src/logic/trips';
 
 const cat = (id: string, name: string, planned = 0) => ({ id, name, planned, subcategories: [], bucket: 'wants', themeId: 'citrus', recurring: false }) as Category;
 const tx = (id: string, categoryId: string, amount: number, day = '2026-05-15'): Transaction => ({ id, kind: 'expense', categoryId, amount, note: id, happenedAt: `${day}T12:00:00.000Z`, recurring: false });
@@ -81,4 +81,23 @@ test('trips kept as lines of a monthly budget: named like a trip, with their day
   assert.deepEqual(lineTrips([nov], { 'spa getaway': false }).map((x) => x.name), ['Bulskampveld Trip group'], 'or took out');
   const withLines = tripSummaries(books, {});
   assert.equal(withLines.length, tripSummaries(books).length, 'monthly lines only with choices given');
+});
+
+test('a day out kept under a place\'s name is a trip; where its money went', () => {
+  const life = { id: 'l', name: 'Lifestyle & Personal', planned: 266, subcategories: ['Monschau Christmas Market', 'Eating Out'], bucket: 'wants', themeId: 'citrus', recurring: false } as Category;
+  const pay = (id: string, note: string, amount: number, day: string, line = 'Monschau Christmas Market'): Transaction => ({ id, kind: 'expense', categoryId: 'l', subcategory: line, amount, note, happenedAt: `${day}T12:00:00.000Z`, recurring: false });
+  const dec: MonthRecord = { ...createEmptyMonth('2026-12', '0', 'EUR'), categories: [life], transactions: [
+    pay('1', 'Lunch', 35.5, '2026-12-12'), pay('2', 'Gluewine', 10, '2026-12-12'), pay('3', 'Socks + Souvenir', 35, '2026-12-12'), pay('4', 'Train tickets', 18, '2026-12-12'), pay('5', 'Thermes', 20, '2026-12-12'),
+    // Four coffees out in a week: no trip.
+    pay('6', 'Coffee', 4, '2026-12-02', 'Eating Out'), pay('7', 'Coffee', 4, '2026-12-03', 'Eating Out'), pay('8', 'Kung pao', 13, '2026-12-03', 'Eating Out'), pay('9', 'Coffee', 4, '2026-12-04', 'Eating Out'),
+  ] };
+  const [trip, ...rest] = lineTrips([dec]);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([trip.name, trip.start, trip.days, trip.total], ['Monschau Christmas Market', '2026-12-12', 1, 118.5]);
+  assert.equal(lineTrips([dec], { 'monschau christmas market': false }).length, 0, 'taken out of Trips');
+  const parts = tripParts(tripPayments(trip, [{ id: 'b', name: 'Personal', kind: 'monthly', currencyCode: 'EUR', months: [dec] } as unknown as BudgetBook]));
+  assert.deepEqual(parts.map((x) => [x.part, x.total]), [['food', 45.5], ['bought', 35], ['do', 20], ['travel', 18]]);
+  assert.equal(tripPart('Flat white coffee during train change'), 'food');
+  assert.equal(tripPart('Soup, sweet', 'SPA Getaway'), 'food', 'the note before the line');
+  assert.equal(tripPart('Visa'), 'papers');
 });

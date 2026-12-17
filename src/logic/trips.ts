@@ -59,6 +59,14 @@ export const lineKey = (line: string) => line.trim().toLowerCase();
 export const isTripLine = (line: string, choices: Record<string, boolean> = {}) =>
   choices[lineKey(line)] ?? (TRIP_LINE.test(line) && !FUND_LINE.test(line));
 
+/** Something only bought away from home: getting there, staying, seeing. */
+const OUTING = /\b(trains?|tickets?|sncb|nmbs|flixbus|bus|tram|metro|taxi|uber|bolt|parking|fuel|petrol|hotel|airbnb|hostel|booking|vacations?|trips?|souvenirs?|museum|entrance|tour|excursion)\b/i;
+/** A day out kept under a place's name ("Monschau Christmas Market"): several payments in a day or two, one of them for getting there or a souvenir. */
+const isOuting = (run: { x: Transaction }[]) =>
+  run.length >= 4 &&
+  gapDays(run[0].x.happenedAt.slice(0, 10), run.at(-1)!.x.happenedAt.slice(0, 10)) <= 2 &&
+  run.some((p) => OUTING.test(p.x.note ?? ''));
+
 const firstWord = (s: string) => lineKey(s).split(/[\s:,-]+/)[0] ?? '';
 const day = (x: Transaction) => x.happenedAt.slice(0, 10);
 const gapDays = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
@@ -77,7 +85,8 @@ export function lineTrips(months: MonthRecord[], choices: Record<string, boolean
   );
   const groups = new Map<string, Pay[]>();
   for (const pay of pays) {
-    if (!isTripLine(pay.line, choices)) continue;
+    // Every line you haven't taken out of Trips: one not named like a trip can still be a day out (`isOuting`).
+    if (choices[lineKey(pay.line)] === false || (!isTripLine(pay.line, choices) && FUND_LINE.test(pay.line))) continue;
     const k = `${lineKey(pay.category)}/${lineKey(pay.line)}`;
     groups.set(k, [...(groups.get(k) ?? []), pay]);
   }
@@ -92,9 +101,11 @@ export function lineTrips(months: MonthRecord[], choices: Record<string, boolean
       if (run && gapDays(day(run.at(-1)!.x), day(pay.x)) <= 20) run.push(pay);
       else runs.push([pay]);
     }
+    const named = isTripLine(group[0].line, choices);
     for (const run of runs) {
       // Only paid on the 1st: money put aside for trips ("Future Getaways" €50 a month), not a trip.
       if (run.every((p) => day(p.x).endsWith('-01'))) continue;
+      if (!named && !isOuting(run)) continue;
       const days = run.map((p) => day(p.x));
       let end = days.at(-1)!;
       let start = end;
@@ -223,4 +234,53 @@ export function addTripExtra(
     recurring: false,
   };
   return months.map((m) => (m.id === monthId ? { ...m, categories, transactions: [...m.transactions, payment], updatedAt: Date.now() } : m));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Where a trip's money went
+
+export type TripPart = 'food' | 'travel' | 'stay' | 'do' | 'bought' | 'papers' | 'other';
+export type TripPayment = { id: string; label: string; amount: number; day: string };
+
+/** Read from what each payment was for: its note first, then its line, then its category; food is checked first ("coffee during train change"). */
+const PARTS: [Exclude<TripPart, 'other'>, RegExp][] = [
+  ['food', /\b(lunch|dinner|breakfast|brunch|coffee|espresso|caf[eé]|sushi|sausages?|gl[uü]e?h?wein|gluewine|wine|beers?|drinks?|food|restaurants?|snacks?|eat(ing)?|pizza|burgers?|ice cream|groceries|bakery|waffles?|fries|tea|soup|sandwich(es)?|oranges?|fruits?|bread|sweets?|dessert|chocolate|meal|kebab|noodles|pasta|rice|wok)\b/i],
+  ['travel', /\b(trains?|sncb|nmbs|eurostar|flixbus|bus|tram|metro|taxi|uber|bolt|parking|fuel|petrol|diesel|flights?|plane|airline|ryanair|transport|car rent(al)?|tolls?|vacations?|tours?|excursions?|ferry)\b/i],
+  ['stay', /\b(hotels?|airbnb|hostel|booking|accommodation|lodge|home\/rent)\b/i],
+  ['do', /\b(thermes?|spa|sauna|massage|wellness|museums?|entrance|zoo|park|concert|show|cinema|activit(y|ies))\b/i],
+  ['papers', /\b(visas?|insurance|vaccin(e|ation)s?|passport|esta|etias)\b/i],
+  ['bought', /\b(souvenirs?|socks|cups?|gifts?|shopping|clothes|jeans|shop|presents?|decathlon|slippers|sandals?|sandles|raincoat)\b/i],
+];
+
+export function tripPart(note: string, line?: string, category?: string): TripPart {
+  for (const text of [note, line ?? '', category ?? '']) {
+    const hit = PARTS.find(([, re]) => re.test(text));
+    if (hit) return hit[0];
+  }
+  return 'other';
+}
+
+/** A trip's payments, in the home currency: its own budget's, or, for one kept in a month, its line's. */
+export function tripPayments(trip: TripSummary, books: BudgetBook[]): (TripPayment & { part: TripPart })[] {
+  const out: (TripPayment & { part: TripPart })[] = [];
+  const add = (x: Transaction, m: MonthRecord, rate: number) => {
+    const category = m.categories.find((c) => c.id === x.categoryId)?.name;
+    out.push({ id: x.id, label: x.note?.trim() || x.subcategory || category || '', amount: r2(x.amount * rate), day: day(x), part: tripPart(x.note ?? '', x.subcategory, category) });
+  };
+  if (trip.paymentIds) {
+    const ids = new Set(trip.paymentIds);
+    for (const b of books) if (b.kind !== 'trip') for (const m of b.months) for (const x of m.transactions) if (ids.has(x.id)) add(x, m, 1);
+  } else {
+    const book = books.find((b) => b.id === trip.id);
+    const rate = book?.conversion?.rate ?? 1;
+    for (const m of book?.months ?? []) for (const x of m.transactions) if (x.kind !== 'income' && x.amount > 0) add(x, m, rate);
+  }
+  return out.sort((a, b) => b.amount - a.amount);
+}
+
+/** The payments by part, biggest part first. */
+export function tripParts(payments: (TripPayment & { part: TripPart })[]): { part: TripPart; total: number; payments: TripPayment[] }[] {
+  const by = new Map<TripPart, TripPayment[]>();
+  for (const x of payments) by.set(x.part, [...(by.get(x.part) ?? []), x]);
+  return [...by].map(([part, list]) => ({ part, total: r2(list.reduce((s, x) => s + x.amount, 0)), payments: list })).sort((a, b) => b.total - a.total);
 }

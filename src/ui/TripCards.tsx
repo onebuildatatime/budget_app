@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { withSkips } from '../logic/skips';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -7,7 +7,7 @@ import { useActiveBook, useBudgetStore } from '../store/useBudgetStore';
 import { tripInsights } from '../logic/wrapUps';
 import { tripSpentHome, tripTotal } from '../logic/tripFund';
 import { budgetMonthFor, formatTripRange, fromDateKey, toDateKey } from '../logic/period';
-import { addTripExtra, markRepaid, repayments, type TripSummary } from '../logic/trips';
+import { addTripExtra, markRepaid, repayments, tripParts, tripPayments, type TripPart, type TripSummary } from '../logic/trips';
 import { useToast } from './Toast';
 import { appLocale } from '../logic/locale';
 import { tr, trn } from '../i18n';
@@ -138,23 +138,26 @@ export function RepayCard() {
  * Trips side by side, in your own currency: what each cost and what a day of it cost. With `year`, only the trips
  * of that year, with their total (the Year view); without, every trip (a trip's insights), `current` marked.
  */
-export function TripsCard({ year, current, p }: { year?: number; current?: string; p: Palette }) {
+export function TripsCard({ year, month, current, p }: { year?: number; month?: string; current?: string; p: Palette }) {
   const books = useBooks();
   const all = useTripSummaries();
-  const trips = year === undefined ? all : all.filter((x) => Number(x.start.slice(0, 4)) === year);
-  if (!trips.length || (year === undefined && trips.length < 2)) return null;
+  const [open, setOpen] = useState<string | null>(null);
+  const trips = month !== undefined ? all.filter((x) => x.start.slice(0, 7) === month) : year === undefined ? all : all.filter((x) => Number(x.start.slice(0, 4)) === year);
+  if (!trips.length || (year === undefined && month === undefined && trips.length < 2)) return null;
   const home = books.find((b) => b.kind !== 'trip')?.currencyCode ?? books[0]?.currencyCode ?? 'EUR';
   const fmt = (n: number) => currency(n, home);
   const total = trips.reduce((s, x) => s + x.total, 0);
   const dear = [...trips].sort((a, b) => b.perDay - a.perDay);
   const takeaway =
-    year !== undefined
+    month !== undefined
+      ? trn(trips.length, '{n} trip this month, {amount} in all. Tap it to see where the money went.', '{n} trips this month, {amount} in all. Tap one to see where the money went.', { amount: fmt(total) })
+      : year !== undefined
       ? trn(trips.length, '{n} trip in {year}, {amount} in all.', '{n} trips in {year}, {amount} in all.', { year, amount: fmt(total) })
       : tr('{name} cost the most a day: {amount}.', { name: dear[0].name, amount: fmt(dear[0].perDay) });
   const max = Math.max(...trips.map((x) => x.total));
   return (
     <ChartCard
-      title={year !== undefined ? tr('Trips') : tr('Your trips')}
+      title={year !== undefined || month !== undefined ? tr('Trips') : tr('Your trips')}
       takeaway={takeaway}
       caption={year !== undefined ? (trips.some((x) => x.from) ? tr('Trip budgets come on top of the months here; trips kept in a month are already part of it.') : tr('Paid from their own trip budgets, on top of the months here.')) : undefined}
       summary={trips.map((x) => `${x.name} ${fmt(x.total)}, ${fmt(x.perDay)}`).join('; ')}
@@ -163,7 +166,12 @@ export function TripsCard({ year, current, p }: { year?: number; current?: strin
       <View style={{ gap: space.md }}>
         {year !== undefined && <TripYearStrip year={year} trips={trips} p={p} />}
         {trips.map((x) => (
-          <TripRow key={x.id} trip={x} mine={x.id === current} ratio={max > 0 ? x.total / max : 0} fmt={fmt} p={p} />
+          <View key={x.id} style={{ gap: space.sm }}>
+            <Pressable onPress={() => setOpen((o) => (o === x.id ? null : x.id))} accessibilityRole="button" accessibilityState={{ expanded: open === x.id }} accessibilityHint={tr('Shows where its money went')}>
+              <TripRow trip={x} mine={x.id === current} ratio={max > 0 ? x.total / max : 0} fmt={fmt} p={p} open={open === x.id} />
+            </Pressable>
+            {open === x.id && <TripBreakdown trip={x} fmt={fmt} p={p} />}
+          </View>
         ))}
       </View>
     </ChartCard>
@@ -198,7 +206,46 @@ function TripYearStrip({ year, trips, p }: { year: number; trips: TripSummary[];
   );
 }
 
-function TripRow({ trip, mine, ratio, fmt, p }: { trip: TripSummary; mine: boolean; ratio: number; fmt: (n: number) => string; p: Palette }) {
+const PART_ICON: Record<TripPart, keyof typeof Feather.glyphMap> = { food: 'coffee', travel: 'navigation', stay: 'home', do: 'star', bought: 'shopping-bag', papers: 'file-text', other: 'more-horizontal' };
+const partName = (part: TripPart) =>
+  ({ food: tr('Food and drink'), travel: tr('Getting there and around'), stay: tr('Places to stay'), do: tr('Things to do'), bought: tr('Things bought'), papers: tr('Visas and insurance'), other: tr('Other') })[part];
+
+/** Where a trip's money went, in a few plain groups, each with what it was for. */
+function TripBreakdown({ trip, fmt, p }: { trip: TripSummary; fmt: (n: number) => string; p: Palette }) {
+  const books = useBooks();
+  const payments = tripPayments(trip, books);
+  const parts = tripParts(payments);
+  if (!parts.length) return null;
+  const top = parts[0];
+  return (
+    <View style={[styles.breakdown, { backgroundColor: p.fill }]}>
+      <Text style={[t.body, { color: p.text }]}>
+        {tr('{part} took the most: {amount} of {total}.', { part: partName(top.part), amount: fmt(top.total), total: fmt(trip.total) })}
+      </Text>
+      {parts.map((x) => (
+        <View key={x.part} style={{ gap: 4 }} accessible accessibilityLabel={`${partName(x.part)} ${fmt(x.total)}`}>
+          <View style={styles.row}>
+            <Feather name={PART_ICON[x.part]} size={14} color={p.textSecondary} />
+            <Text style={[t.bodyStrong, { color: p.text, flex: 1 }]}>{partName(x.part)}</Text>
+            <Text style={[t.bodyStrong, { color: p.text }]}>{fmt(x.total)}</Text>
+          </View>
+          <ProgressBar ratio={trip.total > 0 ? x.total / trip.total : 0} color={p.accent} height={6} />
+          <Text style={[t.caption, { color: p.textSecondary }]} numberOfLines={2}>
+            {x.payments.slice(0, 5).map((y) => `${y.label} ${fmt(y.amount)}`).join(' · ')}
+            {x.payments.length > 5 ? ` · ${trn(x.payments.length - 5, '{n} more', '{n} more')}` : ''}
+          </Text>
+        </View>
+      ))}
+      {payments.length > 0 && (
+        <Text style={[t.caption, { color: p.textTertiary }]}>
+          {tr('Biggest payment: {label}, {amount}.', { label: payments[0].label, amount: fmt(payments[0].amount) })}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function TripRow({ trip, mine, ratio, fmt, p, open }: { trip: TripSummary; mine: boolean; ratio: number; fmt: (n: number) => string; p: Palette; open?: boolean }) {
   const over = trip.budget > 0 && trip.total > trip.budget + 0.5;
   return (
     <View style={{ gap: 4 }}>
@@ -207,6 +254,7 @@ function TripRow({ trip, mine, ratio, fmt, p }: { trip: TripSummary; mine: boole
         <Feather name={trip.from ? 'map-pin' : 'briefcase'} size={14} color={mine ? p.accent : p.textSecondary} />
         <Text style={[t.bodyStrong, { color: mine ? p.accent : p.text, flex: 1 }]} numberOfLines={1}>{trip.name}</Text>
         <Text style={[t.bodyStrong, { color: p.text }]}>{fmt(trip.total)}</Text>
+        <Feather name={open ? 'chevron-up' : 'chevron-down'} size={16} color={p.textTertiary} />
       </View>
       <ProgressBar ratio={ratio} color={mine || !trip.from ? p.accent : p.series[1] ?? p.accent} height={8} />
       <View style={styles.row}>
@@ -327,4 +375,5 @@ const styles = StyleSheet.create({
   stripMonth: { alignItems: 'center', gap: 4, flex: 1 },
   stripDot: { height: 30, alignItems: 'center', justifyContent: 'center' },
   stripEmpty: { width: 6, height: 6, borderRadius: 3 },
+  breakdown: { borderRadius: 12, padding: space.md, gap: space.md },
 });
