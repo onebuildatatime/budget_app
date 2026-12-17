@@ -284,3 +284,22 @@ export function tripParts(payments: (TripPayment & { part: TripPart })[]): { par
   for (const x of payments) by.set(x.part, [...(by.get(x.part) ?? []), x]);
   return [...by].map(([part, list]) => ({ part, total: r2(list.reduce((s, x) => s + x.amount, 0)), payments: list })).sort((a, b) => b.total - a.total);
 }
+
+/** Lines putting money aside for day trips ("Montly Day trips"), or for longer ones ("Future Getaways/Long trips"). */
+const DAY_POT = /\bday[\s-]*trips?\b|\bdays? out\b/i;
+const LONG_POT = /\b(getaways?|long trips?|holidays?|vacations?|travel fund)\b/i;
+
+/**
+ * What the trip's month put aside for trips like it: a day trip against the month's day-trip line, a longer one
+ * against its getaways line. Null when the month has no such line.
+ */
+export function setAsideFor(trip: TripSummary, books: BudgetBook[]): { line: string; amount: number } | null {
+  if (!trip.from) return null;
+  const month = books.find((b) => b.kind !== 'trip')?.months.find((m) => m.id === trip.start.slice(0, 7));
+  if (!month) return null;
+  const pot = trip.days <= 1 ? DAY_POT : LONG_POT;
+  const onTrip = new Set(trip.paymentIds ?? []);
+  const paid = month.transactions.filter((x) => x.kind !== 'income' && x.subcategory && pot.test(x.subcategory) && !onTrip.has(x.id));
+  if (!paid.length) return null;
+  return { line: paid[0].subcategory!, amount: r2(paid.reduce((s, x) => s + x.amount, 0)) };
+}

@@ -56,10 +56,10 @@ function Jar({ id, width, height, fill, state, p }: { id: string; width: number;
   );
 }
 
-const stateOf = (name: string, spent: number, planned: number): JarState => {
+const stateOf = (c: { name: string; bucket?: string; saving?: boolean }, spent: number, planned: number): JarState => {
   if (planned <= 0) return spent > 0 ? 'over' : 'empty';
   const left = planned - spent;
-  if (left < -0.005 && isSavingsCategory({ name })) return 'extra';
+  if (left < -0.005 && isSavingsCategory(c)) return 'extra';
   if (isOver(spent, planned)) return 'over';
   if (Math.abs(left) < 0.005 || (left < 0 && !isOver(spent, planned))) return 'done';
   return 'left';
@@ -85,7 +85,7 @@ function JarRow({ month, p, money }: { month: MonthRecord; p: Palette; money: Mo
   const gap = 14;
   const jw = Math.floor((w - gap * (cols - 1)) / cols);
   const jh = Math.round(jw * 1.15);
-  const over = rows.filter((r) => stateOf(r.name, r.spent, r.planned) === 'over');
+  const over = rows.filter((r) => stateOf(r, r.spent, r.planned) === 'over');
   return (
     <ChartCard
       title={tr('Your jars')}
@@ -96,7 +96,7 @@ function JarRow({ month, p, money }: { month: MonthRecord; p: Palette; money: Mo
     >
       <View style={[styles.grid, { columnGap: gap }]}>
         {rows.map((r, i) => {
-          const state = stateOf(r.name, r.spent, r.planned);
+          const state = stateOf(r, r.spent, r.planned);
           const left = r.planned - r.spent;
           const label =
             state === 'over' ? tr('{amount} over', { amount: money(-left) })

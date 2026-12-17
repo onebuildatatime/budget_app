@@ -10,7 +10,9 @@ import { budgetMonthFor, toDateKey } from '../logic/period';
 import { appLocale } from '../logic/locale';
 import { tr, trn } from '../i18n';
 import { usePalette, type as t, space, type Palette } from './theme';
-import { ProgressBar } from './primitives';
+import { Chip, ProgressBar } from './primitives';
+import { savingsCandidates, setCategoryKind } from '../logic/categoryKind';
+import { isSavingsCategory } from '../logic/over';
 import { useToast } from './Toast';
 import { buildBackup } from '../logic/backup';
 import { exportYearFile } from '../logic/yearFile';
@@ -47,6 +49,7 @@ export function YearReviewCard({ year, p }: { year: number; p: Palette }) {
         {Math.abs(diff) >= 1 ? (diff > 0 ? tr('{amount} under budget.', { amount: fmt(diff) }) : tr('{amount} over budget.', { amount: fmt(-diff) })) : tr('Right on budget.')}
       </Text>
       {r.saved > 0 && <Text style={[t.body, { color: p.positive }]}>{tr('Saved: {amount}', { amount: fmt(r.saved) })}</Text>}
+      {monthly && <SavingsQuestion year={year} bookId={monthly.id} p={p} />}
 
       {(r.bestMonth || r.hardestMonth) && (
         <View style={styles.pair}>
@@ -152,6 +155,40 @@ export function SaveSpend({ putAside, spent, count, fmt, p }: { putAside: number
       <Text style={[t.caption, { color: short > 1 ? p.negative : p.positive }]}>
         {short > 1 ? tr('Trips cost {amount} more than you put aside.', { amount: fmt(short) }) : tr('What you put aside covered your trips.')}
       </Text>
+    </View>
+  );
+}
+
+/**
+ * "Saved" counts only money marked as put aside. Categories that look like transfers (MeDirect: one round amount a
+ * month, no lines) are asked about, never assumed: tap the ones that were saving; "None of these" stops asking.
+ */
+function SavingsQuestion({ year, bookId, p }: { year: number; bookId: string; p: Palette }) {
+  const books = useBooks();
+  const months = books.find((b) => b.id === bookId)?.months ?? [];
+  const names = useMemo(() => savingsCandidates(months, year, isSavingsCategory), [months, year]);
+  if (!names.length) return null;
+  const mark = (picked: string[], saving: boolean) => {
+    const s = useBudgetStore.getState();
+    let next = months;
+    for (const name of picked) {
+      const c = next.flatMap((m) => m.categories).find((x) => x.name === name);
+      if (c) next = setCategoryKind(next, c, { saving });
+    }
+    s.setBudgetMonths(bookId, next);
+    if (saving) useToast.getState().show(tr('{name} now counts as saved', { name: picked[0] }), 'success');
+  };
+  return (
+    <View style={[styles.fact, { backgroundColor: p.fill, gap: space.sm }]}>
+      <Text style={[t.body, { color: p.text }]}>{tr('Saved counts only money put aside. Did any of these go to savings?')}</Text>
+      <View style={styles.chips}>
+        {names.map((name) => (
+          <Chip key={name} variant="subtle" selected={false} label={name} onPress={() => mark([name], true)} />
+        ))}
+      </View>
+      <Pressable onPress={() => mark(names, false)} hitSlop={8} accessibilityRole="button" style={styles.action}>
+        <Text style={[t.caption, { color: p.textSecondary, fontWeight: '600' }]}>{tr('None of these')}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -270,5 +307,6 @@ const styles = StyleSheet.create({
   fact: { flex: 1, borderRadius: 12, padding: space.md, gap: 2 },
   section: { gap: space.sm, paddingTop: space.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, marginTop: space.xs },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   action: { minHeight: 44, justifyContent: 'center' },
 });

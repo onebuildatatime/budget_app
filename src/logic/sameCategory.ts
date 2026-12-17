@@ -245,3 +245,33 @@ export function linkCategoryKeys(months: MonthRecord[]): MonthRecord[] {
   }
   return months.map((m) => done.get(m.id) ?? m);
 }
+
+/**
+ * Which categories across months are the same one, renamed or not ("Recurring" → "Recurring-BeoBank" → "Fixed and
+ * Recurring"): a group for each, by category id. Followed month by month, oldest first: the same key, else a
+ * clearly alike name or lines of a category seen before.
+ */
+export function categoryGroups(months: MonthRecord[]): Map<string, string> {
+  const group = new Map<string, string>();
+  // Every category seen of each group: a new name is compared with all its earlier ones.
+  const seen = new Map<string, Category[]>();
+  for (const m of [...months].sort((a, b) => a.id.localeCompare(b.id))) {
+    const claimed = new Set<string>();
+    for (const c of m.categories) {
+      let g = [...seen].find(([, xs]) => xs.some((x) => x.key && c.key && x.key === c.key))?.[0]
+        ?? [...seen].find(([, xs]) => xs.some((x) => x.name.trim().toLowerCase() === c.name.trim().toLowerCase()))?.[0];
+      if (!g || claimed.has(g)) {
+        const best = [...seen]
+          .filter(([k]) => !claimed.has(k))
+          .map(([k, xs]) => ({ k, score: Math.max(...xs.map((x) => categoryLikeness({ name: x.name, subcategories: x.subcategories }, { name: c.name, subcategories: c.subcategories }))) }))
+          .filter((x) => x.score >= 70)
+          .sort((a, b) => b.score - a.score)[0];
+        g = best?.k ?? `${m.id}/${c.id}`;
+      }
+      claimed.add(g);
+      group.set(c.id, g);
+      seen.set(g, [...(seen.get(g) ?? []), c]);
+    }
+  }
+  return group;
+}

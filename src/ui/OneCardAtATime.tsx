@@ -51,6 +51,7 @@ export function OneCardAtATime({ children }: { children: React.ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  hidden: { height: 0, overflow: 'hidden', opacity: 0 },
+  // Laid out at full size but out of the flow and unseen, so it can still be measured.
+  hidden: { position: 'absolute', left: 0, right: 0, top: 0, opacity: 0 },
   more: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: space.lg },
 });

@@ -7,7 +7,7 @@ import { useActiveBook, useBudgetStore } from '../store/useBudgetStore';
 import { tripInsights } from '../logic/wrapUps';
 import { tripSpentHome, tripTotal } from '../logic/tripFund';
 import { budgetMonthFor, formatTripRange, fromDateKey, toDateKey } from '../logic/period';
-import { addTripExtra, markRepaid, repayments, tripParts, tripPayments, type TripPart, type TripSummary } from '../logic/trips';
+import { addTripExtra, markRepaid, repayments, setAsideFor, tripParts, tripPayments, type TripPart, type TripSummary } from '../logic/trips';
 import { useToast } from './Toast';
 import { appLocale } from '../logic/locale';
 import { tr, trn } from '../i18n';
@@ -217,6 +217,8 @@ function TripBreakdown({ trip, fmt, p }: { trip: TripSummary; fmt: (n: number) =
   const parts = tripParts(payments);
   if (!parts.length) return null;
   const top = parts[0];
+  const pot = setAsideFor(trip, books);
+  const gap = pot ? trip.total - pot.amount : 0;
   return (
     <View style={[styles.breakdown, { backgroundColor: p.fill }]}>
       <Text style={[t.body, { color: p.text }]}>
@@ -236,6 +238,15 @@ function TripBreakdown({ trip, fmt, p }: { trip: TripSummary; fmt: (n: number) =
           </Text>
         </View>
       ))}
+      {pot && (
+        <Text style={[t.body, { color: Math.abs(gap) < 0.5 || gap < 0 ? p.positive : p.text }]}>
+          {Math.abs(gap) < 0.5
+            ? tr('{line} had {amount} for it: just right.', { line: pot.line, amount: fmt(pot.amount) })
+            : gap < 0
+              ? tr('{line} had {amount} for it: {left} to spare.', { line: pot.line, amount: fmt(pot.amount), left: fmt(-gap) })
+              : tr('{line} had {amount} for it: it cost {more} more.', { line: pot.line, amount: fmt(pot.amount), more: fmt(gap) })}
+        </Text>
+      )}
       {payments.length > 0 && (
         <Text style={[t.caption, { color: p.textTertiary }]}>
           {tr('Biggest payment: {label}, {amount}.', { label: payments[0].label, amount: fmt(payments[0].amount) })}
@@ -252,16 +263,19 @@ function TripRow({ trip, mine, ratio, fmt, p, open }: { trip: TripSummary; mine:
       <View style={styles.row}>
         {/* A suitcase for a trip budget of its own, a pin for a trip kept in a month's budget. */}
         <Feather name={trip.from ? 'map-pin' : 'briefcase'} size={14} color={mine ? p.accent : p.textSecondary} />
-        <Text style={[t.bodyStrong, { color: mine ? p.accent : p.text, flex: 1 }]} numberOfLines={1}>{trip.name}</Text>
+        <Text style={[t.bodyStrong, { color: mine ? p.accent : p.text, flex: 1 }]} numberOfLines={2}>{trip.name}</Text>
         <Text style={[t.bodyStrong, { color: p.text }]}>{fmt(trip.total)}</Text>
         <Feather name={open ? 'chevron-up' : 'chevron-down'} size={16} color={p.textTertiary} />
       </View>
       <ProgressBar ratio={ratio} color={mine || !trip.from ? p.accent : p.series[1] ?? p.accent} height={8} />
       <View style={styles.row}>
         <Text style={[t.caption, { color: p.textSecondary, flex: 1 }]} numberOfLines={1}>
-          {[trip.from, formatTripRange({ start: trip.start, end: trip.end }), trn(trip.days, '{n} day', '{n} days')].filter(Boolean).join(' · ')}
+          {(trip.days === 1
+            ? [trip.from, fromDateKey(trip.start).toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' }), tr('Day trip')]
+            : [trip.from, formatTripRange({ start: trip.start, end: trip.end }), trn(trip.days, '{n} day', '{n} days')]
+          ).filter(Boolean).join(' · ')}
         </Text>
-        <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{amount} a day', { amount: fmt(trip.perDay) })}</Text>
+        {trip.days > 1 && <Text style={[t.caption, { color: p.textSecondary }]}>{tr('{amount} a day', { amount: fmt(trip.perDay) })}</Text>}
       </View>
       {trip.budget > 0 && (
         <Text style={[t.caption, { color: over ? p.negative : p.positive }]}>

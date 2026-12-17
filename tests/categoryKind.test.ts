@@ -23,3 +23,12 @@ test('your choice of what a category is beats its name, in every month', () => {
   assert.equal(next[2], months[2], 'months without it untouched');
   assert.equal('saving' in setCategoryKind(next, months[1].categories[0], {})[0].categories[0], false, 'cleared again: the name decides');
 });
+
+test('a month\'s story never calls saving more "over"', async () => {
+  const { monthStory } = await import('../src/logic/story');
+  const m: MonthRecord = { ...month('2026-12', [cat('s', 'Savings & Investments'), cat('f', 'Food')]), transactions: [
+    { id: '1', kind: 'expense', categoryId: 's', amount: 150, note: '', happenedAt: '2026-12-01T12:00:00.000Z', recurring: false },
+    { id: '2', kind: 'expense', categoryId: 'f', amount: 150, note: '', happenedAt: '2026-12-02T12:00:00.000Z', recurring: false },
+  ] };
+  assert.deepEqual(monthStory(m, undefined, new Date(2026, 11, 20)).over.map((x) => x.name), ['Food']);
+});

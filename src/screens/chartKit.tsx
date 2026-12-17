@@ -104,6 +104,8 @@ export function categoryTotals(month: MonthRecord) {
   return month.categories
     .map((c) => ({
       name: c.name,
+      bucket: c.bucket,
+      saving: c.saving,
       planned: c.planned,
       spent: month.transactions.filter((x) => x.kind !== 'income' && x.categoryId === c.id).reduce((s, x) => s + x.amount, 0),
     }))

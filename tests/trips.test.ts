@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEmptyMonth, type Category, type MonthRecord, type Transaction } from '../budgetModel';
 import type { BudgetBook } from '../src/logic/books';
-import { addTripExtra, isRepayCategory, isTripLine, lineTrips, markRepaid, repayments, tripPart, tripParts, tripPayments, tripSummaries, tripsInYear, usualDayCost } from '../src/logic/trips';
+import { addTripExtra, isRepayCategory, isTripLine, lineTrips, markRepaid, repayments, setAsideFor, tripPart, tripParts, tripPayments, tripSummaries, tripsInYear, usualDayCost } from '../src/logic/trips';
 
 const cat = (id: string, name: string, planned = 0) => ({ id, name, planned, subcategories: [], bucket: 'wants', themeId: 'citrus', recurring: false }) as Category;
 const tx = (id: string, categoryId: string, amount: number, day = '2026-05-15'): Transaction => ({ id, kind: 'expense', categoryId, amount, note: id, happenedAt: `${day}T12:00:00.000Z`, recurring: false });
@@ -100,4 +100,17 @@ test('a day out kept under a place\'s name is a trip; where its money went', () 
   assert.equal(tripPart('Flat white coffee during train change'), 'food');
   assert.equal(tripPart('Soup, sweet', 'SPA Getaway'), 'food', 'the note before the line');
   assert.equal(tripPart('Visa'), 'papers');
+});
+
+test('a trip against the money its month put aside for trips like it', () => {
+  const pe = { id: 'p', name: 'Planned Expenses & Goals', planned: 170, subcategories: ['Montly Day trips', 'Future Getaways/Long trips'], bucket: 'needs', themeId: 'citrus', recurring: false } as Category;
+  const dec: MonthRecord = { ...createEmptyMonth('2026-12', '0', 'EUR'), categories: [pe], transactions: [
+    { id: 'd', kind: 'expense', categoryId: 'p', subcategory: 'Montly Day trips', amount: 120, note: '', happenedAt: '2026-12-01T12:00:00.000Z', recurring: false },
+    { id: 'g', kind: 'expense', categoryId: 'p', subcategory: 'Future Getaways/Long trips', amount: 50, note: '', happenedAt: '2026-12-01T12:00:00.000Z', recurring: false },
+  ] };
+  const books = [{ id: 'b', name: 'Personal', kind: 'monthly', currencyCode: 'EUR', months: [dec] } as unknown as BudgetBook];
+  const trip = { id: 'x', name: 'Monschau', start: '2026-12-12', end: '2026-12-12', days: 1, total: 132.88, budget: 0, perDay: 132.88, from: 'Lifestyle', paymentIds: [] };
+  assert.deepEqual(setAsideFor(trip, books), { line: 'Montly Day trips', amount: 120 });
+  assert.deepEqual(setAsideFor({ ...trip, end: '2026-12-14', days: 3 }, books), { line: 'Future Getaways/Long trips', amount: 50 });
+  assert.equal(setAsideFor({ ...trip, from: undefined }, books), null, 'a trip budget of its own has its own budget');
 });

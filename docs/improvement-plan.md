@@ -73,3 +73,9 @@ The app should answer three questions without effort: *how much is left this mon
 - [x] 52. **Days out found by themselves:** a line with several payments in a day or two, one of them for getting there or a souvenir ("Monschau Christmas Market": train tickets, lunch, socks), shows in Trips like one named as a trip. Its "Show in Trips" switch shows it as on.
 - [x] 53. **Where a trip's money went:** tap a trip in Trips to see it in plain groups (food and drink, getting there, places to stay, things to do, things bought, visas and insurance), each with what it was for, and its biggest payment.
 - [x] 54. **A month's trips in its Insights:** a monthly budget's month shows the trips it had, each opening the same way.
+- [x] 55. **Home's cards were all hidden:** the one-at-a-time wrapper measured cards inside a zero-height box, which reports no height; they're now measured out of sight at full size. Found by looking at the screens in the simulator.
+- [x] 56. **Saving more is never "over" in Insights:** the month's story line and the rings now say "extra saved" for savings, as Home does.
+- [x] 57. **Day trips read as day trips:** one date and "Day trip" instead of "Dec 12 – Dec 12", no cost per day, long names on two lines; category names wrap on Home instead of being cut off.
+- [x] 58. **A trip against what you put aside for it:** a day trip is set against its month's day-trip line ("Montly Day trips had €120 for it: it cost €12.88 more"), a longer one against its getaways line.
+- [x] 59. **The year follows renamed categories:** "Recurring" → "Recurring-BeoBank" → "Fixed and Recurring" is one category in the year review and in what went over most often.
+- [x] 60. **Asked, not guessed, what was saving:** the year review lists categories that look like transfers (MeDirect: one round amount a month, no lines) and asks which went to savings, so "Saved" counts them.

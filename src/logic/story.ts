@@ -1,7 +1,7 @@
 import type { MonthRecord } from '../../budgetModel';
 import type { CategoryYear } from './yearInsights';
 import { daysLeftInPeriod, monthPeriod } from './period';
-import { isOver } from './over';
+import { isOver, isSavingsCategory } from './over';
 
 /** The facts behind a month's one-line story: what's left, what's over, and how it compares with last month. */
 export function monthStory(month: MonthRecord, previous: MonthRecord | undefined, today = new Date()) {
@@ -11,6 +11,7 @@ export function monthStory(month: MonthRecord, previous: MonthRecord | undefined
   const period = monthPeriod(month.id);
   const daysLeft = daysLeftInPeriod(period, today);
   const over = month.categories
+    .filter((c) => !isSavingsCategory(c))
     .map((c) => ({ name: c.name, by: expenses(month).filter((x) => x.categoryId === c.id).reduce((s, x) => s + x.amount, 0) - c.planned, planned: c.planned }))
     .filter((c) => isOver(c.by + c.planned, c.planned))
     .sort((a, b) => b.by - a.by)

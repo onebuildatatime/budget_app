@@ -361,7 +361,7 @@ export function CategoryRows({
           <View style={styles.between}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
               {pinned?.has(s.category.id) && <Feather name="bookmark" size={13} color={p.accent} />}
-              <Text style={[t.bodyStrong, { color: p.text, flexShrink: 1 }]} numberOfLines={1}>{s.category.name}</Text>
+              <Text style={[t.bodyStrong, { color: p.text, flexShrink: 1 }]} numberOfLines={2}>{s.category.name}</Text>
             </View>
             {layout.amount === 'pill' && !noBudget ? (
               <View style={[styles.pill, { backgroundColor: extraSaved ? p.positive : over ? p.negative : slightly ? p.warning : p.accent }]}>

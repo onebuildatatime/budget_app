@@ -39,3 +39,17 @@ test('a year in review: spent against plan, best and hardest month, where it wen
   assert.deepEqual(r.goals, [{ name: 'Styling', saved: 1000, target: 1000, done: true }]);
   assert.equal(putAsideForTrips(months, 2025), 0);
 });
+
+test('a category renamed along the year is one in the review; transfer-like categories are asked about', async () => {
+  const { savingsCandidates } = await import('../src/logic/categoryKind');
+  const { isSavingsCategory } = await import('../src/logic/over');
+  const months = [
+    month('2026-01', [cat('a', 'Recurring', 100, { key: 'r1' }), cat('m', 'MeDirect', 500)], [tx('1', 'a', 100, '2026-01-02'), tx('2', 'm', 500, '2026-01-01')]),
+    month('2026-02', [cat('b', 'Recurring-BeoBank', 100, { key: 'r2' }), cat('n', 'MeDirect', 500)], [tx('3', 'b', 100, '2026-02-02'), tx('4', 'n', 600, '2026-02-01')]),
+    month('2026-03', [cat('c', 'Fixed and Recurring', 100, { key: 'r3' }), cat('o', 'MeDirect', 500)], [tx('5', 'c', 100, '2026-03-02'), tx('6', 'o', 300, '2026-03-01')]),
+  ];
+  const r = yearReview(months, 2026, [], []);
+  assert.deepEqual(r.biggest, [{ name: 'MeDirect', spent: 1400 }, { name: 'Fixed and Recurring', spent: 300 }]);
+  assert.deepEqual(savingsCandidates(months, 2026, isSavingsCategory), ['Fixed and Recurring', 'MeDirect'], 'a renamed one counted across its names');
+  assert.deepEqual(savingsCandidates(months.map((m) => ({ ...m, categories: m.categories.map((c) => ({ ...c, saving: c.name === 'MeDirect' })) })), 2026, isSavingsCategory), [], 'once answered, not asked again');
+});

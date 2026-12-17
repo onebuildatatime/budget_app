@@ -2,6 +2,7 @@ import type { Goal, MonthRecord } from '../../budgetModel';
 import { isOver, isSavingsCategory } from './over';
 import { lineTrips, type TripSummary } from './trips';
 import { yearMonths } from './yearInsights';
+import { categoryGroups } from './sameCategory';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const TRAVEL = /\b(trips?|travel|getaways?|holidays?|vacations?|escapes?)\b/i;
@@ -49,12 +50,13 @@ export function yearReview(months: MonthRecord[], year: number, trips: TripSumma
   const best = [...diffs].sort((a, b) => b.by - a.by)[0];
   const hardest = [...diffs].sort((a, b) => a.by - b.by)[0];
   const byName = new Map<string, { name: string; spent: number; over: number }>();
+  // A category renamed along the year is counted as one, under its latest name.
+  const groups = categoryGroups(inYear);
   for (const m of [...inYear].sort((a, b) => a.id.localeCompare(b.id))) {
     for (const c of m.categories) {
       if (isSavingsCategory(c)) continue;
       const spent = m.transactions.filter((x) => x.kind !== 'income' && x.categoryId === c.id).reduce((s, x) => s + x.amount, 0);
-      // A renamed category keeps its key: counted as one, under its latest name.
-      const k = c.key ? `#${c.key}` : c.name.trim().toLowerCase();
+      const k = groups.get(c.id) ?? c.id;
       const row = byName.get(k) ?? { name: c.name, spent: 0, over: 0 };
       row.name = c.name;
       row.spent += spent;

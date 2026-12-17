@@ -1,5 +1,5 @@
 import React from 'react';
-import { isOver } from '../logic/over';
+import { isOver, isSavingsCategory } from '../logic/over';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Circle, G, Line, Path } from 'react-native-svg';
 import { getMonthLabel, type MonthRecord } from '../../budgetModel';
@@ -56,8 +56,8 @@ function NestedRings({ month, colors, p, money }: { month: MonthRecord; colors: 
   const rows = all.slice(0, 5);
   // Budgets past the five rings, still named, so none goes missing.
   const rest = all.slice(5);
-  const state = (r: { spent: number; planned: number }) =>
-    isOver(r.spent, r.planned) ? tr('{amount} over', { amount: money(r.spent - r.planned) }) : r.spent >= r.planned * 0.98 ? tr('Done') : pct(r.spent / r.planned);
+  const state = (r: { name: string; bucket?: string; saving?: boolean; spent: number; planned: number }) =>
+    isOver(r.spent, r.planned) && isSavingsCategory(r) ? tr('{amount} extra saved', { amount: money(r.spent - r.planned) }) : isOver(r.spent, r.planned) ? tr('{amount} over', { amount: money(r.spent - r.planned) }) : r.spent >= r.planned * 0.98 ? tr('Done') : pct(r.spent / r.planned);
   if (!rows.length) return null;
   const size = 164;
   const width = 11;
